@@ -1,4 +1,4 @@
-import { SiteHeader } from "@/components/site-header";
+import { AppHeader } from "@/components/app-header";
 import { requireAdmin } from "@/lib/admin";
 import { UsersScreen } from "./users-screen";
 
@@ -11,13 +11,14 @@ export default async function AdminPage() {
   const session = await requireAdmin();
 
   return (
-    <div className="flex min-h-screen flex-col bg-zinc-50 dark:bg-black">
-      <SiteHeader
+    <div className="flex min-h-screen flex-col bg-background">
+      <AppHeader
         user={{
           name: session.user.name,
           email: session.user.email,
           role: session.user.role,
         }}
+        variant="admin"
         current="admin"
       />
       <UsersScreen adminId={session.user.id} />

@@ -49,9 +49,9 @@ export default function SignInPage() {
         return;
       }
 
-      // Admins caem no painel; usuários comuns voltam para a home.
-      router.push(
-        sessionResult.data?.user?.role === "admin" ? "/admin" : "/",
+      // Admins caem no painel; usuários comuns caem no dashboard protegido.
+      router.replace(
+        sessionResult.data?.user?.role === "admin" ? "/admin" : "/user/dashboard",
       );
       router.refresh();
     } catch {
@@ -62,7 +62,7 @@ export default function SignInPage() {
   }
 
   return (
-    <main className="flex flex-1 items-center justify-center bg-zinc-50 p-6 dark:bg-black">
+    <main className="flex flex-1 items-center justify-center bg-background p-6">
       <Card className="w-full max-w-md">
         <CardHeader>
           <CardTitle>Entrar</CardTitle>

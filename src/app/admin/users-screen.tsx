@@ -1,11 +1,10 @@
 "use client";
 
 import { useState } from "react";
-import Link from "next/link";
 import { useQuery } from "@tanstack/react-query";
 import { RefreshCw, ShieldCheck, UserPlus, Users } from "lucide-react";
 import { cn } from "cn";
-import { Button, buttonVariants } from "@/components/ui/button";
+import { Button } from "@/components/ui/button";
 import {
   Card,
   CardContent,
@@ -13,6 +12,14 @@ import {
   CardHeader,
   CardTitle,
 } from "@/components/ui/card";
+import {
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetHeader,
+  SheetTitle,
+  SheetTrigger,
+} from "@/components/ui/sheet";
 import {
   Table,
   TableBody,
@@ -23,6 +30,7 @@ import {
 } from "@/components/ui/table";
 import { authClient } from "@/lib/auth-client";
 import { ChangePasswordDialog } from "./change-password-dialog";
+import { CreateUserForm } from "./novo-usuario/create-user-form";
 
 type ManagedUser = {
   id: string;
@@ -90,7 +98,7 @@ function UserRow({ user, isSelf }: { user: ManagedUser; isSelf: boolean }) {
             {success ? (
               <p
                 role="status"
-                className="mt-1 text-xs font-medium text-emerald-600 dark:text-emerald-400"
+                className="mt-1 text-xs font-medium text-success"
               >
                 {success}
               </p>
@@ -124,6 +132,8 @@ export function UsersScreen({ adminId }: { adminId: string }) {
     queryFn: listUsers,
   });
 
+  const [isCreateOpen, setIsCreateOpen] = useState(false);
+
   const sortedUsers = [...users].sort((a, b) => {
     const roleDiff = Number(b.role === "admin") - Number(a.role === "admin");
     return roleDiff || a.name.localeCompare(b.name, "pt-BR");
@@ -131,7 +141,7 @@ export function UsersScreen({ adminId }: { adminId: string }) {
   const adminCount = users.filter((user) => user.role === "admin").length;
 
   return (
-    <main className="flex-1 bg-zinc-50 dark:bg-black">
+    <main className="flex-1 bg-background">
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-1">
@@ -167,13 +177,27 @@ export function UsersScreen({ adminId }: { adminId: string }) {
               />
               Atualizar
             </Button>
-            <Link
-              href="/admin/novo-usuario"
-              className={buttonVariants({ size: "sm" })}
-            >
-              <UserPlus data-icon="inline-start" />
-              Registrar usuário
-            </Link>
+            <Sheet open={isCreateOpen} onOpenChange={setIsCreateOpen}>
+              <SheetTrigger render={<Button size="sm" />}>
+                <UserPlus data-icon="inline-start" />
+                Registrar usuário
+              </SheetTrigger>
+              <SheetContent side="right" className="w-full sm:max-w-md">
+                <SheetHeader>
+                  <SheetTitle>Registrar usuário</SheetTitle>
+                  <SheetDescription>
+                    Crie uma nova conta com perfil comum. O usuário entra com
+                    e-mail e senha.
+                  </SheetDescription>
+                </SheetHeader>
+                <div className="flex-1 overflow-y-auto px-4 pb-4">
+                  <CreateUserForm
+                    onSuccess={() => setIsCreateOpen(false)}
+                    onCancel={() => setIsCreateOpen(false)}
+                  />
+                </div>
+              </SheetContent>
+            </Sheet>
           </div>
         </div>
 

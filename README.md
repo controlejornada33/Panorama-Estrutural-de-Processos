@@ -4,7 +4,8 @@ Stack instalada com **Bun**:
 
 - **Next.js 16** (App Router, TypeScript, Tailwind CSS 4)
 - **shadcn/ui** (componentes em `src/components/ui`)
-- **TanStack Query 5** (provider em `src/app/providers.tsx`)
+- **TanStack Query 5** (provider em `src/app/providers.tsx`; usado no admin para
+  listar usuários)
 - **Better Auth 1.7** (e-mail/senha, somente admin cria contas) com Prisma
 - **Zod 4** (validação dos formulários em `src/lib/validation/auth.ts`)
 - **Prisma 7** + SQLite (adapter libSQL, ideal para Bun)
@@ -53,10 +54,9 @@ tabela `account`, não em `user`). A senha inicial está no `.env`.
 Somente um admin autenticado pode gerenciar contas (rotas protegidas no
 servidor pelo role `admin`, via `requireAdmin()`):
 
-- `/admin` redireciona para `/admin/usuarios`.
-- `/admin/usuarios` — tela com a lista de usuários (nome, e-mail, perfil),
-  botão **Registrar usuário** e atualização da lista.
-- `/admin/usuarios/novo` — tela de registro de usuário; a conta é criada como
+- `/admin` — tela com a lista de usuários (nome, e-mail, perfil), botão
+  **Registrar usuário** e atualização da lista.
+- `/admin/novo-usuario` — tela de registro de usuário; a conta é criada como
   perfil comum (`role: "user"`) e senha inicial.
 - API `POST /api/auth/admin/create-user` — exige sessão com permissão `user:create`.
 - API `POST /api/auth/admin/set-user-password` — exige sessão com permissão
@@ -68,8 +68,19 @@ alteração é feita pelo plugin `admin()` do Better Auth. O registro de usuári
 usa `createUserSchema` (Zod).
 
 Rotas de autenticação: `/api/auth/[...all]` (ex.: `GET /api/auth/ok`).
-Páginas: `/sign-in`, `/admin`, `/admin/usuarios`, `/admin/usuarios/novo`.
-A home usa TanStack Query para consultar `/api/auth/get-session`.
+Páginas: `/sign-in`, `/admin`, `/admin/novo-usuario`, `/user/dashboard`.
+A home usa o hook `useSession` do Better Auth, com fallback para carregamento e
+tratamento de erro. A leitura autenticada no servidor usa a DAL com
+`React cache` (`getSession`).
+
+### Rotas de proteção
+
+- `/admin/:path*` e `/user/:path*` são redirecionadas para `/sign-in` quando não
+  existem cookie de sessão.
+- `/admin` valida sessão e permissão no servidor (`requireAdmin`).
+- `/user/dashboard` valida sessão no servidor (`requireUser`).
+- Layouts não são usados como barreira exclusiva de autenticação; o check deve
+  continuar perto da rota/componente que depende da sessão.
 
 ## Outros comandos
 

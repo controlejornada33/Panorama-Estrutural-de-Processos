@@ -1,16 +1,15 @@
 import { NextResponse } from "next/server";
 import type { NextRequest } from "next/server";
+import { getSessionCookie } from "better-auth/cookies";
 
 // Next.js 16: o middleware foi renomeado para "proxy" (runtime Node.js).
-// Serve para redirecionar rotas sem sessão antes de chegarem nas páginas.
+// Redireciona rotas protegidas com base no cookie de sessão antes do carregamento da página.
 export function proxy(request: NextRequest) {
   const { pathname } = request.nextUrl;
-  const isAdminRoute = pathname.startsWith("/admin");
-  const hasSession =
-    request.cookies.has("better-auth.session_token") ||
-    request.cookies.has("__Secure-better-auth.session_token");
+  const isProtectedRoute =
+    pathname.startsWith("/admin") || pathname.startsWith("/user");
 
-  if (isAdminRoute && !hasSession) {
+  if (isProtectedRoute && !getSessionCookie(request)) {
     return NextResponse.redirect(new URL("/sign-in", request.url));
   }
 
@@ -18,5 +17,5 @@ export function proxy(request: NextRequest) {
 }
 
 export const config = {
-  matcher: ["/admin/:path*"],
+  matcher: ["/admin/:path*", "/user/:path*"],
 };

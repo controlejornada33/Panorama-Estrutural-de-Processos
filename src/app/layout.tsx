@@ -18,7 +18,7 @@ const geistMono = Geist_Mono({
 
 export const metadata: Metadata = {
   title: "Panorama Estrutural de Processos",
-  description: "Stack Next.js + shadcn/ui + TanStack Query + Better Auth + Prisma",
+  description: "Stack Next.js + shadcn/ui + Better Auth + Prisma",
 };
 
 export default function RootLayout({ children }: LayoutProps<"/">) {

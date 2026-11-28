@@ -78,7 +78,7 @@ beforeAll(async () => {
 
   server = Bun.spawn(
     [
-      process.execPath,
+      "node",
       "node_modules/next/dist/bin/next",
       "start",
       "--port",
@@ -206,6 +206,38 @@ describe("seed + admin (integração como browser)", () => {
     expect((await response.json()).user.email).toBe(userEmail);
   });
 
+  test("usuário comum pode acessar /user/dashboard", async () => {
+    const response = await fetch(`${origin}/user/dashboard`, {
+      redirect: "manual",
+      headers: { Cookie: userCookie, Accept: "text/html" },
+    });
+    expect(response.status).toBe(200);
+    const html = await response.text();
+    expect(html).toContain("Dashboard");
+  });
+
+  test("usuário anônimo não pode acessar /user/dashboard", async () => {
+    const response = await fetch(`${origin}/user/dashboard`, {
+      redirect: "manual",
+      headers: { Accept: "text/html" },
+    });
+    // Sem cookie a rota protegida responde com redirect para /sign-in.
+    expect(response.status).toBe(307);
+    expect(response.headers.get("location")).toContain("/sign-in");
+  });
+
+  test("usuário comum não pode acessar /admin e é redirecionado ao dashboard", async () => {
+    const response = await fetch(`${origin}/admin`, {
+      redirect: "manual",
+      headers: { Cookie: userCookie, Accept: "text/html" },
+    });
+    // redirect() em rota protegida é transmitido via payload RSC (status 200).
+    const html = await response.text();
+    expect(response.status).toBe(200);
+    expect(html).toContain("NEXT_REDIRECT");
+    expect(html).toContain("/user/dashboard");
+  });
+
   test("admin redefine a senha de um usuário", async () => {
     const response = await browserPost(
       "/api/auth/admin/set-user-password",
@@ -280,6 +312,16 @@ describe("seed + admin (integração como browser)", () => {
     expect(stdout).toContain("já existe");
   });
 
+  test("admin autenticado acessa /admin", async () => {
+    const response = await fetch(`${origin}/admin`, {
+      redirect: "manual",
+      headers: { Cookie: adminCookie, Accept: "text/html" },
+    });
+    expect(response.status).toBe(200);
+    const html = await response.text();
+    expect(html).toContain("Usuários");
+  });
+
   test("sign-out invalida a sessão do admin", async () => {
     const signOut = await browserPost("/api/auth/sign-out", {}, {
       Cookie: adminCookie,
@@ -293,14 +335,10 @@ describe("seed + admin (integração como browser)", () => {
   });
 
   test("página /admin exige login e /sign-up não existe", async () => {
-    const admin = await fetch(`${origin}/admin`, {
-      redirect: "manual",
-      headers: { Accept: "text/html" },
-    });
-    // redirect() em rota bloqueante é transmitido via payload RSC (status 200).
-    const html = await admin.text();
-    expect(html).toContain("/sign-in");
-    expect(html).toContain("NEXT_REDIRECT");
+    const admin = await fetch(`${origin}/admin`, { redirect: "manual" });
+    // O Proxy redireciona rotas protegidas sem sessão para /sign-in.
+    expect(admin.status).toBe(307);
+    expect(admin.headers.get("location")).toContain("/sign-in");
 
     const signUp = await fetch(`${origin}/sign-up`, { redirect: "manual" });
     expect(signUp.status).toBe(404);
