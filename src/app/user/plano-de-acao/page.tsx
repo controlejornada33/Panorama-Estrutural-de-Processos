@@ -346,7 +346,7 @@ export default function PlanoDeAcaoPage() {
 
       <div className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-foreground/10">
         <div className="overflow-x-auto">
-          <table className="w-full min-w-[1120px] text-sm">
+          <table className="w-full min-w-280 text-sm">
             <thead className="bg-navy text-navy-foreground">
               <tr>
                 {COLUMNS.map((column) => {

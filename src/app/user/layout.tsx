@@ -21,7 +21,7 @@ export default async function UserLayout({ children }: { children: ReactNode }) 
               role: session.user.role,
             }}
           />
-          <main className="mx-auto max-w-[1500px] px-4 py-6 sm:px-6">
+          <main className="mx-auto max-w-375 px-4 py-6 sm:px-6">
             {children}
           </main>
         </div>

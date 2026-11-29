@@ -1,24 +1,29 @@
 "use client";
 
 import Link from "next/link";
-import { useMemo, useState } from "react";
+import { useMemo, useState, type CSSProperties } from "react";
 import {
   BarChart3,
   Cpu,
   Filter,
+  Pencil,
   Plus,
   RefreshCw,
   TriangleAlert,
   Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import {
+  HoverCard,
+  HoverCardContent,
+  HoverCardTrigger,
+} from "@/components/ui/hover-card";
 import { PanoramaShell } from "@/components/panorama/panorama-shell";
 import { Donut } from "@/components/panorama/donut";
 import { ProcessDialog } from "@/components/panorama/process-dialog";
 import { ActionDialog } from "@/components/panorama/action-dialog";
 import { QuickStatusPopover } from "@/components/panorama/quick-status-popover";
 import {
-  DimensionChip,
   StatusBadge,
   StatusIcon,
 } from "@/components/panorama/status";
@@ -315,7 +320,7 @@ export default function PanoramaPage() {
           </Button>
         </div>
       ) : (
-        <div className="grid items-start gap-3 lg:grid-cols-2 xl:grid-cols-4">
+        <div className="grid items-start gap-3 lg:grid-cols-2 xl:grid-cols-3">
           {areas.map((area) => {
             const areaProcesses = filteredProcesses.filter(
               (process) => process.areaId === area.id,
@@ -372,10 +377,10 @@ export default function PanoramaPage() {
                       return (
                         <div
                           key={process.id}
-                          className="group flex items-center gap-1 rounded-lg border border-border bg-card py-1.5 pr-1.5 pl-2 shadow-xs transition-shadow hover:border-l-gray-400 hover:shadow-sm"
+                          className="group flex items-center gap-1 rounded-lg border border-border border-l-4 border-l-(--process-accent) bg-card py-1.5 pr-1.5 pl-2 shadow-xs transition-shadow hover:border-l-gray-400 hover:shadow-sm"
                           style={{
-                            borderLeft: `4px solid ${area.color}`,
-                          }}
+                            "--process-accent": area.color,
+                          } as CSSProperties}
                         >
                           <button
                             type="button"
@@ -392,26 +397,39 @@ export default function PanoramaPage() {
                               </span>
                               <span className="mt-1 flex flex-wrap items-center gap-1">
                                 <StatusBadge status={process.status} />
-                                {process.dimensions.map((dimension) => (
-                                  <DimensionChip
-                                    key={dimension}
-                                    dimension={dimension}
-                                  />
-                                ))}
+                                {process.dimensions.map((dimension) => {
+                                  const DimensionIcon =
+                                    DIMENSION_ICON[dimension];
+                                  const meta = DIMENSION_META[dimension];
+                                  return (
+                                    <HoverCard key={dimension}>
+                                      <HoverCardTrigger
+                                        render={
+                                          <span
+                                            aria-label={meta.label}
+                                            className="flex size-6 items-center justify-center rounded border border-border bg-muted/70 text-slate-600"
+                                          />
+                                        }
+                                      >
+                                        <DimensionIcon className="size-3.5" />
+                                      </HoverCardTrigger>
+                                      <HoverCardContent className="w-56">
+                                        <p className="text-xs font-bold text-foreground">
+                                          {meta.label} (
+                                          {meta.shortLabel})
+                                        </p>
+                                        <p className="mt-1 text-xs leading-snug text-muted-foreground">
+                                          {meta.description}
+                                        </p>
+                                      </HoverCardContent>
+                                    </HoverCard>
+                                  );
+                                })}
                               </span>
                             </span>
                           </button>
 
                           <QuickStatusPopover process={process} />
-
-                          {process.dimensions.includes("pe") ? (
-                            <span
-                              title="Envolve Pessoas (Pe)"
-                              className="hidden size-6 shrink-0 items-center justify-center text-slate-500 2xl:flex"
-                            >
-                              <Users className="size-3.5" />
-                            </span>
-                          ) : null}
 
                           <button
                             type="button"
@@ -420,7 +438,7 @@ export default function PanoramaPage() {
                             title="Editar processo"
                             className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                           >
-                            <RefreshCw className="size-3.5" />
+                            <Pencil className="size-3.5" />
                           </button>
                         </div>
                       );
