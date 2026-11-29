@@ -82,6 +82,31 @@ tratamento de erro. A leitura autenticada no servidor usa a DAL com
 - Layouts não são usados como barreira exclusiva de autenticação; o check deve
   continuar perto da rota/componente que depende da sessão.
 
+## Panorama: dados globais e migração para PostgreSQL
+
+As telas `/user/panorama`, `/user/dashboard`, `/user/plano-de-acao` e
+`/user/areas` usam **um único documento compartilhado** por todos os usuários
+autenticados — não há mais `localStorage`, seed nem vínculo com `User`. Os dados
+ficam em tabelas relacionais (`area`, `process`, `process_dimension`, `action`),
+com status, prioridade e dimensões em colunas próprias. A API `GET/PUT
+/api/panorama` exige sessão, mas o conteúdo é o mesmo para qualquer usuário.
+
+Para trocar SQLite por PostgreSQL:
+
+```bash
+# 1. altere DATABASE_URL para postgresql://... no .env
+# 2. altere `provider` em prisma/schema.prisma para "postgresql"
+bun run db:generate
+bunx prisma migrate deploy   # ou: bunx prisma migrate dev --name init_postgres
+bun run build
+```
+
+`src/lib/prisma.ts` já escolhe o adaptador correto pela URL
+(`@prisma/adapter-libsql` para `file:`, `@prisma/adapter-pg` para `postgres://`).
+Nenhuma query da API precisa mudar. As migrations atuais foram escritas em SQL
+SQLite; ao usar Postgres pela primeira vez, gere a migration inicial com
+`prisma migrate dev` (o banco novo começa vazio, sem seed).
+
 ## Outros comandos
 
 ```bash

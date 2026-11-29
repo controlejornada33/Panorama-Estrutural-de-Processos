@@ -81,3 +81,100 @@ model Verification {
   @@index([identifier])
   @@map("verification")
 }
+
+/// Dados globais e compartilhados: não há vínculo com User.
+/// Modelo relacional (provider-agnóstico): funciona em SQLite hoje e em PostgreSQL
+/// depois, bastando trocar o provider/adapter em `src/lib/prisma.ts`.
+/// Status/prioridade/dimensões ficam em colunas/tabelas, validadas pela aplicação.
+
+model Area {
+  id        String    @id
+  name      String
+  color     String
+  order     Int       @default(0)
+  processes Process[]
+  actions   Action[]
+
+  @@map("area")
+}
+
+model Process {
+  id         String              @id
+  areaId     String
+  area       Area                @relation(fields: [areaId], references: [id], onDelete: Cascade)
+  name       String
+  status     String
+  icon       String
+  manager    String
+  scope      String
+  updatedAt  DateTime
+  dimensions ProcessDimension[]
+  actions    Action[]
+
+  @@index([areaId])
+  @@map("process")
+}
+
+model ProcessDimension {
+  processId String
+  dimension String
+  process   Process @relation(fields: [processId], references: [id], onDelete: Cascade)
+
+  @@id([processId, dimension])
+  @@map("process_dimension")
+}
+
+model Action {
+  id          String   @id
+  areaId      String
+  processId   String
+  area        Area     @relation(fields: [areaId], references: [id], onDelete: Cascade)
+  process     Process  @relation(fields: [processId], references: [id], onDelete: Cascade)
+  problem     String
+  action      String
+  responsible String
+  priority    String
+  status      String
+  startDate   String
+  dueDate     String
+  progress    Int
+  notes       String
+  createdAt   DateTime
+
+  @@index([areaId])
+  @@index([processId])
+  @@map("action")
+}
+
+/// Relógio global do documento (atualizado a cada escrita).
+model DocumentMeta {
+  id        String   @id @default("global")
+  updatedAt DateTime @updatedAt
+
+  @@map("document_meta")
+}
+
+/// Catálogo de status operacionais (legenda e filtros do Panorama).
+model OperationalStatus {
+  id          String @id
+  label       String
+  shortLabel  String
+  description String
+  hex         String
+  icon        String @default("circle-dot")
+  order       Int    @default(0)
+
+  @@map("operational_status")
+}
+
+/// Catálogo de dimensões de suporte (ícones Pe / Pr / T).
+model SupportDimension {
+  id          String @id
+  label       String
+  shortLabel  String
+  description String
+  icon        String
+  order       Int    @default(0)
+
+  @@map("support_dimension")
+}

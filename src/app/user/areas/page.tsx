@@ -24,8 +24,6 @@ import { PanoramaShell } from "@/components/panorama/panorama-shell";
 import { usePanorama } from "@/lib/panorama/store";
 import {
   AREA_COLOR_PALETTE,
-} from "@/lib/panorama/seed";
-import {
   contrastLabel,
   isValidHex,
   readableTextColor,

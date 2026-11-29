@@ -4,26 +4,59 @@ import {
   createContext,
   useCallback,
   useContext,
-  useEffect,
   useMemo,
-  useState,
+  useRef,
   type ReactNode,
 } from "react";
-import { createSeedData } from "./seed";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { DEFAULT_CATALOG } from "./catalog";
 import type {
   Action,
   ActionInput,
   Area,
   AreaInput,
   Dimension,
+  OperationalStatus,
   PanoramaData,
+  PanoramaMeta,
   Process,
   ProcessInput,
   ProcessStatus,
+  SupportDimension,
 } from "./types";
 import { DIMENSION_META, STATUS_META } from "./types";
 
-const STORAGE_KEY = "panorama-estrutural:v1";
+const QUERY_KEY = ["panorama-data"] as const;
+const META_QUERY_KEY = ["panorama-meta"] as const;
+
+/** Estado inicial vazio: não existe mais seed nem importação de localStorage. */
+const EMPTY_DATA: PanoramaData = {
+  areas: [],
+  processes: [],
+  actions: [],
+  updatedAt: new Date(0).toISOString(),
+};
+
+type ServerState = {
+  data: PanoramaData | null;
+  updatedAt: string | null;
+};
+
+async function fetchPanorama(): Promise<ServerState> {
+  const response = await fetch("/api/panorama", { cache: "no-store" });
+  if (!response.ok) {
+    throw new Error("Não foi possível carregar os dados do servidor.");
+  }
+  return (await response.json()) as ServerState;
+}
+
+async function fetchPanoramaMeta(): Promise<PanoramaMeta> {
+  const response = await fetch("/api/panorama/meta", { cache: "no-store" });
+  if (!response.ok) {
+    throw new Error("Não foi possível carregar o catálogo do servidor.");
+  }
+  return (await response.json()) as PanoramaMeta;
+}
 
 function nowIso() {
   return new Date().toISOString();
@@ -73,6 +106,8 @@ type PanoramaContextValue = {
   areas: Area[];
   processes: Process[];
   actions: Action[];
+  statuses: OperationalStatus[];
+  dimensionsCatalog: SupportDimension[];
   updatedAt: string;
   hydrated: boolean;
   addArea: (input: AreaInput) => Area;
@@ -88,54 +123,77 @@ type PanoramaContextValue = {
   addAction: (input: ActionInput) => Action;
   updateAction: (id: string, input: ActionInput) => void;
   removeAction: (id: string) => void;
+  removeActions: (ids: string[]) => void;
   resetAll: () => void;
+  saveCatalog: (catalog: PanoramaMeta) => Promise<boolean>;
   exportProcessesCsv: () => void;
-  exportActionsCsv: () => void;
+  exportActionsCsv: (items?: Action[]) => void;
   exportAreasCsv: () => void;
 };
 
 const PanoramaContext = createContext<PanoramaContextValue | null>(null);
 
 export function PanoramaProvider({ children }: { children: ReactNode }) {
-  const [data, setData] = useState<PanoramaData>(() => createSeedData());
-  const [hydrated, setHydrated] = useState(false);
+  const queryClient = useQueryClient();
+  const { data: serverState, isSuccess } = useQuery({
+    queryKey: QUERY_KEY,
+    queryFn: fetchPanorama,
+    staleTime: 30_000,
+  });
+  const { data: metaState } = useQuery({
+    queryKey: META_QUERY_KEY,
+    queryFn: fetchPanoramaMeta,
+    staleTime: 60_000,
+  });
 
-  useEffect(() => {
-    try {
-      const raw = window.localStorage.getItem(STORAGE_KEY);
-      if (raw) {
-        const parsed = JSON.parse(raw) as PanoramaData;
-        if (
-          Array.isArray(parsed.areas) &&
-          Array.isArray(parsed.processes) &&
-          Array.isArray(parsed.actions)
-        ) {
-          setData(parsed);
-        }
-      }
-    } catch {
-      // Dados inválidos no armazenamento: segue com o seed.
-    }
-    setHydrated(true);
-  }, []);
+  const data = serverState?.data ?? EMPTY_DATA;
+  const statuses =
+    metaState?.statuses?.length ? metaState.statuses : DEFAULT_CATALOG.statuses;
+  const dimensionsCatalog = metaState?.dimensions?.length
+    ? metaState.dimensions
+    : DEFAULT_CATALOG.dimensions;
 
-  useEffect(() => {
-    if (!hydrated) return;
-    try {
-      window.localStorage.setItem(STORAGE_KEY, JSON.stringify(data));
-    } catch {
-      // Armazenamento indisponível (modo privado etc.).
-    }
-  }, [data, hydrated]);
+  /**
+   * Fila de persistência: garante que várias alterações rápidas cheguem ao servidor
+   * na mesma ordem em que foram feitas (última escrita sempre vence).
+   */
+  const persistQueue = useRef<Promise<void>>(Promise.resolve());
+  const persist = useCallback(
+    (next: PanoramaData) => {
+      persistQueue.current = persistQueue.current
+        .then(async () => {
+          const response = await fetch("/api/panorama", {
+            method: "PUT",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify(next),
+          });
+          if (!response.ok) {
+            throw new Error("Não foi possível salvar os dados.");
+          }
+          const saved = (await response.json()) as ServerState;
+          queryClient.setQueryData<ServerState>(QUERY_KEY, {
+            data: saved.data ?? next,
+            updatedAt: saved.updatedAt,
+          });
+        })
+        .catch(() => {
+          // Volta ao estado do servidor se alguma escrita falhar.
+          void queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+        });
+    },
+    [queryClient],
+  );
 
   const mutate = useCallback(
     (updater: (previous: PanoramaData) => PanoramaData) => {
-      setData((previous) => ({
-        ...updater(previous),
-        updatedAt: nowIso(),
+      const next = { ...updater(data), updatedAt: nowIso() };
+      queryClient.setQueryData<ServerState>(QUERY_KEY, (current) => ({
+        data: next,
+        updatedAt: current?.updatedAt ?? null,
       }));
+      persist(next);
     },
-    [],
+    [data, queryClient, persist],
   );
 
   const addArea = useCallback(
@@ -355,19 +413,44 @@ export function PanoramaProvider({ children }: { children: ReactNode }) {
     [mutate],
   );
 
-  const removeAction = useCallback(
-    (id: string) => {
+  const removeActions = useCallback(
+    (ids: string[]) => {
+      const toRemove = new Set(ids);
       mutate((previous) => ({
         ...previous,
-        actions: previous.actions.filter((action) => action.id !== id),
+        actions: previous.actions.filter((action) => !toRemove.has(action.id)),
       }));
     },
     [mutate],
   );
 
+  const removeAction = useCallback(
+    (id: string) => removeActions([id]),
+    [removeActions],
+  );
+
   const resetAll = useCallback(() => {
-    setData(createSeedData());
-  }, []);
+    mutate(() => EMPTY_DATA);
+  }, [mutate]);
+
+  const saveCatalog = useCallback(
+    async (catalog: PanoramaMeta) => {
+      try {
+        const response = await fetch("/api/panorama/meta", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify(catalog),
+        });
+        if (!response.ok) return false;
+        const saved = (await response.json()) as PanoramaMeta;
+        queryClient.setQueryData(META_QUERY_KEY, saved);
+        return true;
+      } catch {
+        return false;
+      }
+    },
+    [queryClient],
+  );
 
   const exportProcessesCsv = useCallback(() => {
     const areaById = new Map(data.areas.map((area) => [area.id, area.name]));
@@ -396,7 +479,7 @@ export function PanoramaProvider({ children }: { children: ReactNode }) {
     downloadCsv(`panorama-processos-${stamp()}.csv`, rows);
   }, [data.areas, data.processes]);
 
-  const exportActionsCsv = useCallback(() => {
+  const exportActionsCsv = useCallback((items?: Action[]) => {
     const areaById = new Map(data.areas.map((area) => [area.id, area.name]));
     const processById = new Map(
       data.processes.map((process) => [process.id, process.name]),
@@ -416,7 +499,7 @@ export function PanoramaProvider({ children }: { children: ReactNode }) {
         "% concluído",
         "Observações",
       ],
-      ...data.actions.map((action) => [
+      ...(items ?? data.actions).map((action) => [
         action.id,
         areaById.get(action.areaId) ?? "—",
         processById.get(action.processId) ?? "—",
@@ -452,8 +535,10 @@ export function PanoramaProvider({ children }: { children: ReactNode }) {
       areas: data.areas,
       processes: data.processes,
       actions: data.actions,
+      statuses,
+      dimensionsCatalog,
       updatedAt: data.updatedAt,
-      hydrated,
+      hydrated: isSuccess,
       addArea,
       updateArea,
       removeArea,
@@ -467,7 +552,9 @@ export function PanoramaProvider({ children }: { children: ReactNode }) {
       addAction,
       updateAction,
       removeAction,
+      removeActions,
       resetAll,
+      saveCatalog,
       exportProcessesCsv,
       exportActionsCsv,
       exportAreasCsv,
@@ -477,17 +564,21 @@ export function PanoramaProvider({ children }: { children: ReactNode }) {
       addArea,
       addProcess,
       data,
+      dimensionsCatalog,
       exportActionsCsv,
       exportAreasCsv,
       exportProcessesCsv,
-      hydrated,
+      isSuccess,
       moveArea,
       removeAction,
+      removeActions,
       removeArea,
       removeProcess,
       reorderAreas,
       resetAll,
+      saveCatalog,
       setProcessStatus,
+      statuses,
       toggleDimension,
       updateAction,
       updateArea,

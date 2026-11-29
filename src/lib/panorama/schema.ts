@@ -1,0 +1,79 @@
+import { z } from "zod";
+import {
+  ACTION_PRIORITIES,
+  ACTION_STATUSES,
+  DIMENSIONS,
+  PROCESS_STATUSES,
+} from "./types";
+
+/**
+ * Validação compartilhada (cliente/servidor) do documento enviado à API.
+ * No backend, os dados são gravados em tabelas relacionais (áreas, processos,
+ * dimensões e ações), sem seed e sem vínculo com usuário.
+ */
+
+const areaSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  color: z.string().min(1),
+});
+
+const processSchema = z.object({
+  id: z.string().min(1),
+  name: z.string().min(1),
+  areaId: z.string().min(1),
+  status: z.enum(PROCESS_STATUSES),
+  dimensions: z.array(z.enum(DIMENSIONS)),
+  icon: z.string(),
+  manager: z.string(),
+  scope: z.string(),
+  updatedAt: z.string().min(1),
+});
+
+const actionSchema = z.object({
+  id: z.string().min(1),
+  processId: z.string().min(1),
+  areaId: z.string().min(1),
+  problem: z.string(),
+  action: z.string(),
+  responsible: z.string(),
+  priority: z.enum(ACTION_PRIORITIES),
+  status: z.enum(ACTION_STATUSES),
+  startDate: z.string(),
+  dueDate: z.string(),
+  progress: z.number().int().min(0).max(100),
+  notes: z.string(),
+  createdAt: z.string().min(1),
+});
+
+export const panoramaDataSchema = z.object({
+  areas: z.array(areaSchema),
+  processes: z.array(processSchema),
+  actions: z.array(actionSchema),
+  updatedAt: z.string().min(1),
+});
+
+const operationalStatusSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  shortLabel: z.string().min(1),
+  description: z.string(),
+  hex: z.string().min(1),
+  icon: z.string().min(1),
+  order: z.number().int(),
+});
+
+const supportDimensionSchema = z.object({
+  id: z.string().min(1),
+  label: z.string().min(1),
+  shortLabel: z.string().min(1),
+  description: z.string(),
+  icon: z.string().min(1),
+  order: z.number().int(),
+});
+
+/** Catálogo editável de status operacionais e dimensões de suporte. */
+export const panoramaMetaSchema = z.object({
+  statuses: z.array(operationalStatusSchema),
+  dimensions: z.array(supportDimensionSchema),
+});

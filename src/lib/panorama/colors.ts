@@ -1,3 +1,22 @@
+/** Cores sugeridas para novas áreas (sem qualquer dado inicial). */
+export const AREA_COLOR_PALETTE = [
+  "#15803D",
+  "#0F766E",
+  "#0369A1",
+  "#1D4ED8",
+  "#6D28D9",
+  "#7E22CE",
+  "#A21CAF",
+  "#BE185D",
+  "#B91C1C",
+  "#C2410C",
+  "#B45309",
+  "#A16207",
+  "#FBBF24",
+  "#475569",
+  "#0F172A",
+];
+
 function normalizeHex(hex: string) {
   const value = hex.trim().replace(/^#/, "");
   if (value.length === 3) {

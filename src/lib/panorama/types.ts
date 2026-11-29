@@ -55,6 +55,32 @@ export type PanoramaData = {
   updatedAt: string;
 };
 
+/** Registro do catálogo de status operacional (tabela operational_status). */
+export type OperationalStatus = {
+  id: string;
+  label: string;
+  shortLabel: string;
+  description: string;
+  hex: string;
+  icon: string;
+  order: number;
+};
+
+/** Registro do catálogo de dimensões (tabela support_dimension). */
+export type SupportDimension = {
+  id: string;
+  label: string;
+  shortLabel: string;
+  description: string;
+  icon: string;
+  order: number;
+};
+
+export type PanoramaMeta = {
+  statuses: OperationalStatus[];
+  dimensions: SupportDimension[];
+};
+
 export type ProcessInput = {
   name: string;
   areaId: string;
@@ -98,7 +124,9 @@ export const STATUS_META: Record<
   {
     label: string;
     shortLabel: string;
+    description: string;
     hex: string;
+    icon: string;
     chipClass: string;
     solidClass: string;
     textClass: string;
@@ -108,7 +136,9 @@ export const STATUS_META: Record<
   critico: {
     label: "Crítico",
     shortLabel: "Crítico",
+    description: "Interrupção ou alto impacto no processo",
     hex: "#dc2626",
+    icon: "circle-x",
     chipClass: "bg-red-100 text-red-700 ring-red-200",
     solidClass: "bg-red-600 text-white",
     textClass: "text-red-600",
@@ -117,7 +147,9 @@ export const STATUS_META: Record<
   alerta: {
     label: "Em alerta",
     shortLabel: "Em alerta",
+    description: "Risco ou desvio que requer atenção",
     hex: "#f59e0b",
+    icon: "triangle-alert",
     chipClass: "bg-amber-100 text-amber-800 ring-amber-200",
     solidClass: "bg-amber-500 text-white",
     textClass: "text-amber-600",
@@ -126,7 +158,9 @@ export const STATUS_META: Record<
   estruturando: {
     label: "Estruturando",
     shortLabel: "Estruturando",
+    description: "Em estruturação ou implantação",
     hex: "#0284c7",
+    icon: "info",
     chipClass: "bg-sky-100 text-sky-800 ring-sky-200",
     solidClass: "bg-sky-600 text-white",
     textClass: "text-sky-600",
@@ -135,7 +169,9 @@ export const STATUS_META: Record<
   funcionando: {
     label: "Funcionando",
     shortLabel: "Funcionando",
+    description: "Operando conforme o esperado",
     hex: "#16a34a",
+    icon: "circle-check",
     chipClass: "bg-emerald-100 text-emerald-800 ring-emerald-200",
     solidClass: "bg-emerald-600 text-white",
     textClass: "text-emerald-600",
@@ -145,22 +181,25 @@ export const STATUS_META: Record<
 
 export const DIMENSION_META: Record<
   Dimension,
-  { label: string; shortLabel: string; description: string }
+  { label: string; shortLabel: string; description: string; icon: string }
 > = {
   pe: {
     label: "Pessoas",
     shortLabel: "Pe",
     description: "Envolvimento de pessoas, capacitação e rotina",
+    icon: "users",
   },
   pr: {
     label: "Processo",
     shortLabel: "Pr",
     description: "Fluxo, regras e padronização do processo",
+    icon: "refresh-cw",
   },
   t: {
     label: "Tecnologia",
     shortLabel: "T",
     description: "Sistemas e automações envolvidos (ERP / GoBrax)",
+    icon: "cpu",
   },
 };
 

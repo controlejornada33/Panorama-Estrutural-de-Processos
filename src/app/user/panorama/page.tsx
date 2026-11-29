@@ -4,14 +4,11 @@ import Link from "next/link";
 import { useMemo, useState, type CSSProperties } from "react";
 import {
   BarChart3,
-  Cpu,
   Filter,
   ListChecks,
   Pencil,
   Plus,
-  RefreshCw,
   TriangleAlert,
-  Users,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -57,19 +54,6 @@ const STATUS_FILTERS: { value: "todos" | ProcessStatus; label: string }[] = [
   })),
 ];
 
-const STATUS_DESCRIPTION: Record<ProcessStatus, string> = {
-  critico: "Interrupção ou alto impacto no processo",
-  alerta: "Risco ou desvio que requer atenção",
-  estruturando: "Em estruturação ou implantação",
-  funcionando: "Operando conforme o esperado",
-};
-
-const DIMENSION_ICON = {
-  pe: Users,
-  pr: RefreshCw,
-  t: Cpu,
-} satisfies Record<Dimension, typeof Users>;
-
 type ProcessDialogState = {
   process: Process | null;
   areaId?: string;
@@ -86,6 +70,8 @@ export default function PanoramaPage() {
     areas,
     processes,
     actions,
+    statuses,
+    dimensionsCatalog,
     updatedAt,
   } = usePanorama();
 
@@ -362,6 +348,7 @@ export default function PanoramaPage() {
           </p>
           <Button
             render={<Link href="/user/areas" />}
+            nativeButton={false}
             className="mt-2 bg-navy text-navy-foreground hover:bg-navy/90"
           >
             Cadastrar áreas
@@ -471,8 +458,11 @@ export default function PanoramaPage() {
                               <span className="mt-1 flex flex-wrap items-center gap-1">
                                 <StatusBadge status={process.status} />
                                 {process.dimensions.map((dimension) => {
-                                  const DimensionIcon =
-                                    DIMENSION_ICON[dimension];
+                                  const DimensionIcon = getIcon(
+                                    dimensionsCatalog.find(
+                                      (item) => item.id === dimension,
+                                    )?.icon,
+                                  );
                                   const meta = DIMENSION_META[dimension];
                                   return (
                                     <HoverCard key={dimension}>
@@ -541,15 +531,15 @@ export default function PanoramaPage() {
                 Status operacional
               </p>
               <ul className="mt-3 flex flex-col gap-3">
-                {PROCESS_STATUSES.map((status) => (
-                  <li key={status} className="flex gap-2">
-                    <StatusIcon status={status} size="lg" className="mt-0.5" />
+                {statuses.map((status) => (
+                  <li key={status.id} className="flex gap-2">
+                    <StatusIcon status={status.id} size="lg" className="mt-0.5" />
                     <div>
                       <p className="text-sm leading-tight font-bold">
-                        {STATUS_META[status].label}
+                        {status.label}
                       </p>
                       <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
-                        {STATUS_DESCRIPTION[status]}
+                        {status.description}
                       </p>
                     </div>
                   </li>
@@ -562,20 +552,19 @@ export default function PanoramaPage() {
                 Ícones de suporte (dimensões)
               </p>
               <ul className="mt-3 flex flex-col gap-3">
-                {DIMENSIONS.map((dimension) => {
-                  const Icon = DIMENSION_ICON[dimension];
+                {dimensionsCatalog.map((dimension) => {
+                  const Icon = getIcon(dimension.icon);
                   return (
-                    <li key={dimension} className="flex gap-2">
+                    <li key={dimension.id} className="flex gap-2">
                       <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-muted/40">
                         <Icon className="size-4" />
                       </span>
                       <div>
                         <p className="text-sm leading-tight font-bold">
-                          {DIMENSION_META[dimension].label} (
-                          {DIMENSION_META[dimension].shortLabel})
+                          {dimension.label} ({dimension.shortLabel})
                         </p>
                         <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
-                          {DIMENSION_META[dimension].description}
+                          {dimension.description}
                         </p>
                       </div>
                     </li>

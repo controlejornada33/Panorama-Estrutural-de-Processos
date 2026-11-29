@@ -3,6 +3,7 @@
 import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
+  Activity,
   Home,
   Layers,
   LayoutDashboard,
@@ -43,8 +44,20 @@ const APP_LINKS = [
 ];
 
 const ADMIN_LINKS = [
-  { key: "home", href: "/", label: "Início", icon: Home },
+  { key: "home", href: "/user/dashboard", label: "Início", icon: Home },
   { key: "admin", href: "/admin", label: "Usuários", icon: Users },
+  {
+    key: "status",
+    href: "/admin/status-operacional",
+    label: "Status operacional",
+    icon: Activity,
+  },
+  {
+    key: "dimensions",
+    href: "/admin/dimensoes",
+    label: "Ícones de suporte",
+    icon: Shapes,
+  },
 ];
 
 export function AppHeader({
@@ -54,7 +67,7 @@ export function AppHeader({
 }: {
   user: HeaderUser | null;
   variant?: "app" | "admin";
-  current?: "home" | "admin";
+  current?: "home" | "admin" | "status" | "dimensions";
 }) {
   const pathname = usePathname();
   const links = variant === "admin" ? ADMIN_LINKS : APP_LINKS;
@@ -99,7 +112,7 @@ export function AppHeader({
         )}
       >
         <Link
-          href="/"
+          href={variant === "admin" ? "/user/dashboard" : "/"}
           className="flex min-w-0 shrink-0 items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-white/40"
         >
           <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/10 ring-1 ring-white/20">
