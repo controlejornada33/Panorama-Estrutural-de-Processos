@@ -6,20 +6,39 @@ import {
   Home,
   Layers,
   LayoutDashboard,
+  ListChecks,
   LogIn,
   Network,
+  Shapes,
   Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { UserMenu, type HeaderUser } from "@/components/user-menu";
 
 const APP_LINKS = [
-  { key: "home", href: "/", label: "Panorama", icon: Network },
+  {
+    key: "panorama",
+    href: "/user/panorama",
+    label: "1. Panorama",
+    icon: Network,
+  },
   {
     key: "dashboard",
     href: "/user/dashboard",
-    label: "Dashboard",
+    label: "2. Dashboard",
     icon: LayoutDashboard,
+  },
+  {
+    key: "plano",
+    href: "/user/plano-de-acao",
+    label: "3. Plano de Ação",
+    icon: ListChecks,
+  },
+  {
+    key: "areas",
+    href: "/user/areas",
+    label: "4. Áreas",
+    icon: Shapes,
   },
 ];
 

@@ -1,0 +1,468 @@
+"use client";
+
+import { useEffect, useRef, useState } from "react";
+import { Trash2 } from "lucide-react";
+import {
+  AlertDialog,
+  AlertDialogClose,
+  AlertDialogContent,
+  AlertDialogDescription,
+  AlertDialogHeader,
+  AlertDialogTitle,
+} from "@/components/ui/alert-dialog";
+import {
+  Dialog,
+  DialogContent,
+  DialogDescription,
+  DialogFooter,
+  DialogHeader,
+  DialogTitle,
+} from "@/components/ui/dialog";
+import { Button } from "@/components/ui/button";
+import { useToast } from "@/components/ui/toast";
+import { Input } from "@/components/ui/input";
+import { Label } from "@/components/ui/label";
+import { Select } from "@/components/ui/select";
+import { Textarea } from "@/components/ui/textarea";
+import { usePanorama } from "@/lib/panorama/store";
+import { todayISO } from "@/lib/panorama/format";
+import {
+  ACTION_PRIORITIES,
+  ACTION_STATUSES,
+  ACTION_STATUS_META,
+  PRIORITY_META,
+  STATUS_META,
+  type Action,
+  type ActionPriority,
+  type ActionStatus,
+} from "@/lib/panorama/types";
+
+function addDaysISO(days: number) {
+  const date = new Date();
+  date.setDate(date.getDate() + days);
+  const offset = date.getTimezoneOffset();
+  return new Date(date.getTime() - offset * 60_000)
+    .toISOString()
+    .slice(0, 10);
+}
+
+export function ActionDialog({
+  open,
+  onOpenChange,
+  action,
+  defaultProcessId,
+  defaultAreaId,
+}: {
+  open: boolean;
+  onOpenChange: (open: boolean) => void;
+  action: Action | null;
+  defaultProcessId?: string;
+  defaultAreaId?: string;
+}) {
+  const { areas, processes, addAction, updateAction, removeAction } =
+    usePanorama();
+  const { toast } = useToast();
+
+  const [areaId, setAreaId] = useState("");
+  const [processId, setProcessId] = useState("");
+  const [problem, setProblem] = useState("");
+  const [actionText, setActionText] = useState("");
+  const [responsible, setResponsible] = useState("");
+  const [priority, setPriority] = useState<ActionPriority>("alta");
+  const [status, setStatus] = useState<ActionStatus>("pendente");
+  const [startDate, setStartDate] = useState(todayISO());
+  const [dueDate, setDueDate] = useState(addDaysISO(30));
+  const [progress, setProgress] = useState(0);
+  const [notes, setNotes] = useState("");
+  const [errors, setErrors] = useState<Record<string, string>>({});
+  const [confirmOpen, setConfirmOpen] = useState(false);
+
+  const formKey = `${open ? "open" : "closed"}:${action?.id ?? "new"}:${
+    defaultProcessId ?? ""
+  }:${defaultAreaId ?? ""}`;
+  const lastKey = useRef("");
+
+  useEffect(() => {
+    if (!open || lastKey.current === formKey) return;
+    lastKey.current = formKey;
+
+    const initialProcess =
+      processes.find((item) => item.id === defaultProcessId) ??
+      processes.find((item) => item.id === action?.processId) ??
+      null;
+    const initialAreaId =
+      action?.areaId ??
+      defaultAreaId ??
+      initialProcess?.areaId ??
+      areas[0]?.id ??
+      "";
+    const initialProcessId =
+      action?.processId ??
+      defaultProcessId ??
+      processes.find((item) => item.areaId === initialAreaId)?.id ??
+      "";
+
+    setAreaId(initialAreaId);
+    setProcessId(initialProcessId);
+    setProblem(action?.problem ?? "");
+    setActionText(action?.action ?? "");
+    setResponsible(action?.responsible ?? "");
+    setPriority(action?.priority ?? "alta");
+    setStatus(action?.status ?? "pendente");
+    setStartDate(action?.startDate ?? todayISO());
+    setDueDate(action?.dueDate ?? addDaysISO(30));
+    setProgress(action?.progress ?? 0);
+    setNotes(action?.notes ?? "");
+    setErrors({});
+    setConfirmOpen(false);
+  }, [action, areas, defaultAreaId, defaultProcessId, formKey, open, processes]);
+
+  const areaProcesses = processes.filter(
+    (process) => process.areaId === areaId,
+  );
+
+  function handleAreaChange(nextAreaId: string) {
+    setAreaId(nextAreaId);
+    const current = processes.find((item) => item.id === processId);
+    if (!current || current.areaId !== nextAreaId) {
+      setProcessId(
+        processes.find((item) => item.areaId === nextAreaId)?.id ?? "",
+      );
+    }
+  }
+
+  function handleStatusChange(nextStatus: ActionStatus) {
+    setStatus(nextStatus);
+    if (nextStatus === "concluida") setProgress(100);
+  }
+
+  function handleProgressChange(nextProgress: number) {
+    setProgress(nextProgress);
+    if (nextProgress === 100) {
+      setStatus("concluida");
+    } else if (status === "concluida") {
+      setStatus("em-andamento");
+    }
+  }
+
+  function handleSave() {
+    const nextErrors: Record<string, string> = {};
+    if (!areaId) nextErrors.areaId = "Selecione a área operacional.";
+    if (!processId) nextErrors.processId = "Selecione o processo relacionado.";
+    if (!problem.trim())
+      nextErrors.problem = "Descreva o problema ou oportunidade.";
+    if (!actionText.trim()) nextErrors.action = "Descreva a ação proposta.";
+    if (!responsible.trim())
+      nextErrors.responsible = "Informe o responsável pela ação.";
+    if (startDate && dueDate && dueDate < startDate) {
+      nextErrors.dueDate = "O prazo deve ser posterior à data de início.";
+    }
+
+    setErrors(nextErrors);
+    if (Object.keys(nextErrors).length > 0) return;
+
+    const input = {
+      areaId,
+      processId,
+      problem: problem.trim(),
+      action: actionText.trim(),
+      responsible: responsible.trim(),
+      priority,
+      status,
+      startDate,
+      dueDate,
+      progress,
+      notes: notes.trim(),
+    };
+
+    if (action) {
+      updateAction(action.id, input);
+      toast({
+        title: "Ação atualizada com sucesso.",
+        type: "success",
+      });
+    } else {
+      addAction(input);
+      toast({
+        title: "Ação cadastrada com sucesso.",
+        type: "success",
+      });
+    }
+
+    onOpenChange(false);
+  }
+
+  function handleRemoveAction() {
+    if (!action) return;
+    removeAction(action.id);
+    setConfirmOpen(false);
+    onOpenChange(false);
+    toast({
+      title: "Ação removida com sucesso.",
+      type: "success",
+    });
+  }
+
+  return (
+    <Dialog open={open} onOpenChange={onOpenChange}>
+      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl">
+        <DialogHeader>
+          <DialogTitle className="text-base font-bold">
+            {action ? "Editar Iniciativa no Plano de Ação" : "Nova Iniciativa no Plano de Ação"}
+          </DialogTitle>
+          <DialogDescription>
+            Os indicadores desta iniciativa atualizam automaticamente o
+            Dashboard Executivo.
+          </DialogDescription>
+        </DialogHeader>
+
+        <div className="grid gap-4 sm:grid-cols-2">
+          <div className="grid gap-1.5">
+            <Label htmlFor="action-area">
+              Área Operacional <span className="text-destructive">*</span>
+            </Label>
+            <Select
+              id="action-area"
+              value={areaId}
+              onChange={(event) => handleAreaChange(event.target.value)}
+              aria-invalid={Boolean(errors.areaId)}
+            >
+              <option value="">Selecione…</option>
+              {areas.map((area) => (
+                <option key={area.id} value={area.id}>
+                  {area.name}
+                </option>
+              ))}
+            </Select>
+            {errors.areaId ? (
+              <p className="text-xs text-destructive">{errors.areaId}</p>
+            ) : null}
+          </div>
+
+          <div className="grid gap-1.5">
+            <Label htmlFor="action-process">
+              Processo Relacionado <span className="text-destructive">*</span>
+            </Label>
+            <Select
+              id="action-process"
+              value={processId}
+              onChange={(event) => setProcessId(event.target.value)}
+              aria-invalid={Boolean(errors.processId)}
+            >
+              <option value="">Selecione…</option>
+              {areaProcesses.map((process) => (
+                <option key={process.id} value={process.id}>
+                  {process.name} ({STATUS_META[process.status].label})
+                </option>
+              ))}
+            </Select>
+            {errors.processId ? (
+              <p className="text-xs text-destructive">{errors.processId}</p>
+            ) : null}
+          </div>
+        </div>
+
+        <div className="grid gap-1.5">
+          <Label htmlFor="action-problem">
+            Problema / Oportunidade Identificada{" "}
+            <span className="text-destructive">*</span>
+          </Label>
+          <Textarea
+            id="action-problem"
+            value={problem}
+            onChange={(event) => setProblem(event.target.value)}
+            placeholder="Descreva o gargalo, risco ou oportunidade no processo…"
+            className="min-h-20"
+            aria-invalid={Boolean(errors.problem)}
+          />
+          {errors.problem ? (
+            <p className="text-xs text-destructive">{errors.problem}</p>
+          ) : null}
+        </div>
+
+        <div className="grid gap-1.5">
+          <Label htmlFor="action-plan">
+            Ação Proposta (Plano de Execução){" "}
+            <span className="text-destructive">*</span>
+          </Label>
+          <Textarea
+            id="action-plan"
+            value={actionText}
+            onChange={(event) => setActionText(event.target.value)}
+            placeholder="Detalhe a ação prática a ser executada…"
+            className="min-h-20"
+            aria-invalid={Boolean(errors.action)}
+          />
+          {errors.action ? (
+            <p className="text-xs text-destructive">{errors.action}</p>
+          ) : null}
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-1.5">
+            <Label htmlFor="action-responsible">
+              Responsável <span className="text-destructive">*</span>
+            </Label>
+            <Input
+              id="action-responsible"
+              value={responsible}
+              onChange={(event) => setResponsible(event.target.value)}
+              placeholder="Nome do responsável"
+              aria-invalid={Boolean(errors.responsible)}
+            />
+            {errors.responsible ? (
+              <p className="text-xs text-destructive">{errors.responsible}</p>
+            ) : null}
+          </div>
+
+          <div className="grid gap-1.5">
+            <Label htmlFor="action-priority">Prioridade</Label>
+            <Select
+              id="action-priority"
+              value={priority}
+              onChange={(event) =>
+                setPriority(event.target.value as ActionPriority)
+              }
+            >
+              {ACTION_PRIORITIES.map((item) => (
+                <option key={item} value={item}>
+                  {PRIORITY_META[item].label}
+                </option>
+              ))}
+            </Select>
+          </div>
+
+          <div className="grid gap-1.5">
+            <Label htmlFor="action-status">Status de Execução</Label>
+            <Select
+              id="action-status"
+              value={status}
+              onChange={(event) =>
+                handleStatusChange(event.target.value as ActionStatus)
+              }
+            >
+              {ACTION_STATUSES.map((item) => (
+                <option key={item} value={item}>
+                  {ACTION_STATUS_META[item].label}
+                </option>
+              ))}
+            </Select>
+          </div>
+        </div>
+
+        <div className="grid gap-4 sm:grid-cols-3">
+          <div className="grid gap-1.5">
+            <Label htmlFor="action-start">Data de Início</Label>
+            <Input
+              id="action-start"
+              type="date"
+              value={startDate}
+              onChange={(event) => setStartDate(event.target.value)}
+            />
+          </div>
+
+          <div className="grid gap-1.5">
+            <Label htmlFor="action-due">Prazo Limite</Label>
+            <Input
+              id="action-due"
+              type="date"
+              value={dueDate}
+              onChange={(event) => setDueDate(event.target.value)}
+              aria-invalid={Boolean(errors.dueDate)}
+            />
+            {errors.dueDate ? (
+              <p className="text-xs text-destructive">{errors.dueDate}</p>
+            ) : null}
+          </div>
+
+          <div className="grid gap-1.5">
+            <Label htmlFor="action-progress">
+              % Concluído ({progress}%)
+            </Label>
+            <input
+              id="action-progress"
+              type="range"
+              min={0}
+              max={100}
+              step={5}
+              value={progress}
+              onChange={(event) =>
+                handleProgressChange(Number(event.target.value))
+              }
+              className="mt-2 h-2 w-full cursor-pointer accent-[#0f172a]"
+            />
+            <div className="flex justify-between text-[10px] text-muted-foreground">
+              <span>0%</span>
+              <span>100%</span>
+            </div>
+          </div>
+        </div>
+
+        <div className="grid gap-1.5">
+          <Label htmlFor="action-notes">Observações / Evidências</Label>
+          <Textarea
+            id="action-notes"
+            value={notes}
+            onChange={(event) => setNotes(event.target.value)}
+            placeholder="Registre evidências, links de POP, indicadores alcançados ou bloqueios…"
+            className="min-h-20"
+          />
+        </div>
+
+        <DialogFooter className="flex-wrap items-center gap-2 sm:justify-between">
+          <div className="flex flex-wrap items-center gap-2">
+            {action ? (
+              <Button
+                variant="destructive"
+                size="sm"
+                onClick={() => setConfirmOpen(true)}
+                className="gap-1.5"
+              >
+                <Trash2 className="size-3.5" />
+                Remover
+              </Button>
+            ) : null}
+          </div>
+
+          <div className="ml-auto flex items-center gap-2">
+            <Button variant="outline" onClick={() => onOpenChange(false)}>
+              Cancelar
+            </Button>
+            <Button
+              onClick={handleSave}
+              className="bg-navy text-navy-foreground hover:bg-navy/90"
+            >
+              {action ? "Salvar Alterações" : "Cadastrar Ação"}
+            </Button>
+          </div>
+        </DialogFooter>
+      </DialogContent>
+      {action ? (
+        <AlertDialog open={confirmOpen} onOpenChange={setConfirmOpen}>
+          <AlertDialogContent>
+              <AlertDialogHeader>
+                <AlertDialogTitle>Remover ação?</AlertDialogTitle>
+                <AlertDialogDescription>
+                  A iniciativa{" "}
+                  <strong>{action ? `${action.id} · ${action.problem}` : ""}</strong>{" "}
+                  será removida do Plano de Ação. Esta ação não pode ser
+                  desfeita.
+                </AlertDialogDescription>
+              </AlertDialogHeader>
+              <div className="flex flex-wrap justify-end gap-2">
+                <AlertDialogClose onClick={() => setConfirmOpen(false)}>
+                  Cancelar
+                </AlertDialogClose>
+                <AlertDialogClose
+                  onClick={handleRemoveAction}
+                  className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+                >
+                  Remover
+                </AlertDialogClose>
+              </div>
+            </AlertDialogContent>
+        </AlertDialog>
+      ) : null}
+    </Dialog>
+  );
+}

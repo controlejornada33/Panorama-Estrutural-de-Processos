@@ -1,0 +1,135 @@
+"use client";
+
+import * as React from "react";
+import { Toast as ToastPrimitive } from "@base-ui/react/toast";
+import { cn } from "cn";
+import { XIcon } from "lucide-react";
+
+export type ToastVariant = "info" | "success" | "error";
+
+export interface ToastInput {
+  title?: React.ReactNode;
+  description?: React.ReactNode;
+  type?: ToastVariant;
+  timeout?: number;
+  action?: {
+    label: React.ReactNode;
+    onClick?: () => void;
+  };
+}
+
+interface ToastContextValue {
+  toast: (input: ToastInput) => string;
+}
+
+const ToastContext = React.createContext<ToastContextValue | null>(null);
+
+function ToastViewport() {
+  const { toasts } = ToastPrimitive.useToastManager();
+
+  return (
+    <ToastPrimitive.Portal>
+      <ToastPrimitive.Viewport
+        data-slot="toast-viewport"
+        className="fixed top-auto right-[1rem] bottom-[1rem] z-50 mx-auto flex w-[calc(100vw-2rem)] flex-col gap-2 sm:right-[2rem] sm:bottom-[2rem] sm:w-[22.5rem]"
+      >
+        {toasts.map((toast) => {
+          const variant: ToastVariant =
+            toast.type === "success" || toast.type === "error"
+              ? toast.type
+              : "info";
+          const actionProps = toast.actionProps;
+
+          return (
+            <ToastPrimitive.Root
+              key={toast.id}
+              toast={toast}
+              data-slot="toast"
+              className={cn(
+                "pointer-events-auto flex w-full items-start gap-2.5 rounded-xl border p-3 text-left shadow-lg ring-1 ring-foreground/10",
+                variant === "success" &&
+                  "border-emerald-200 bg-emerald-50 text-emerald-950",
+                variant === "error" &&
+                  "border-red-200 bg-red-50 text-red-950",
+                variant === "info" &&
+                  "border-border bg-card text-card-foreground",
+              )}
+            >
+              <ToastPrimitive.Content className="flex min-w-0 flex-1 flex-col gap-0.5">
+                <ToastPrimitive.Title className="text-sm font-bold">
+                  {toast.title ?? "Aviso"}
+                </ToastPrimitive.Title>
+                {toast.description ? (
+                  <ToastPrimitive.Description className="text-xs leading-snug text-muted-foreground">
+                    {toast.description}
+                  </ToastPrimitive.Description>
+                ) : null}
+              </ToastPrimitive.Content>
+
+              <ToastPrimitive.Close
+                aria-label="Fechar notificação"
+                className="shrink-0 rounded-md p-0.5 text-muted-foreground transition-colors hover:bg-black/5 hover:text-foreground focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none"
+              >
+                <XIcon className="size-3.5" />
+              </ToastPrimitive.Close>
+            </ToastPrimitive.Root>
+          );
+        })}
+      </ToastPrimitive.Viewport>
+    </ToastPrimitive.Portal>
+  );
+}
+
+export function ToastProvider({
+  children,
+  ...props
+}: React.ComponentProps<typeof ToastPrimitive.Provider>) {
+  const toastManager = React.useMemo(
+    () => ToastPrimitive.createToastManager<object>(),
+    [],
+  );
+
+  const value = React.useMemo<ToastContextValue>(
+    () => ({
+      toast: (input: ToastInput) =>
+        toastManager.add({
+          title: input.title,
+          description: input.description,
+          type: input.type ?? "info",
+          timeout: input.timeout ?? 4500,
+          ...(input.action
+            ? {
+                actionProps: {
+                  children: input.action.label,
+                  onClick: input.action.onClick,
+                },
+              }
+            : {}),
+        }),
+    }),
+    [toastManager],
+  );
+
+  return (
+    <ToastPrimitive.Provider
+      data-slot="toast-provider"
+      toastManager={toastManager}
+      {...props}
+    >
+      <ToastContext.Provider value={value}>
+        {children}
+        <ToastViewport />
+      </ToastContext.Provider>
+    </ToastPrimitive.Provider>
+  );
+}
+
+export function useToast() {
+  const context = React.useContext(ToastContext);
+  if (!context) {
+    throw new Error("useToast deve ser usado dentro de <ToastProvider>.");
+  }
+  return context;
+}
+
+export { ToastViewport };
