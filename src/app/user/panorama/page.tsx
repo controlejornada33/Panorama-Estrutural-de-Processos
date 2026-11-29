@@ -372,7 +372,7 @@ export default function PanoramaPage() {
                       return (
                         <div
                           key={process.id}
-                          className="group flex items-center gap-1 rounded-lg border border-border bg-card py-1.5 pr-1.5 pl-2 shadow-xs transition-shadow hover:shadow-sm"
+                          className="group flex items-center gap-1 rounded-lg border border-border bg-card py-1.5 pr-1.5 pl-2 shadow-xs transition-shadow hover:border-l-gray-400 hover:shadow-sm"
                           style={{
                             borderLeft: `4px solid ${area.color}`,
                           }}
@@ -387,7 +387,7 @@ export default function PanoramaPage() {
                               <Icon className="size-4" />
                             </span>
                             <span className="min-w-0">
-                              <span className="block truncate text-[12px] font-bold text-primary transition-colors group-hover:underline group-hover:text-primary/80">
+                              <span className="block truncate text-[12px] font-bold text-black transition-colors group-hover:text-primary">
                                 {process.name}
                               </span>
                               <span className="mt-1 flex flex-wrap items-center gap-1">
