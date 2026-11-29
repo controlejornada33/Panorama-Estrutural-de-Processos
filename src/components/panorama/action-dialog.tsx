@@ -30,6 +30,7 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { statusInfo } from "@/lib/panorama/lookup";
 import { usePanorama } from "@/lib/panorama/store";
 import { todayISO } from "@/lib/panorama/format";
 import {
@@ -37,7 +38,6 @@ import {
   ACTION_STATUSES,
   ACTION_STATUS_META,
   PRIORITY_META,
-  STATUS_META,
   type Action,
   type ActionPriority,
   type ActionStatus,
@@ -65,8 +65,14 @@ export function ActionDialog({
   defaultProcessId?: string;
   defaultAreaId?: string;
 }) {
-  const { areas, processes, addAction, updateAction, removeAction } =
-    usePanorama();
+  const {
+    areas,
+    processes,
+    statuses,
+    addAction,
+    updateAction,
+    removeAction,
+  } = usePanorama();
   const { toast } = useToast();
 
   const [areaId, setAreaId] = useState("");
@@ -263,7 +269,7 @@ export function ActionDialog({
             <Select
               items={areaProcesses.map((process) => ({
                 value: process.id,
-                label: `${process.name} (${STATUS_META[process.status].label})`,
+                label: `${process.name} (${statusInfo(process.status, statuses).label})`,
               }))}
               value={processId || null}
               onValueChange={(nextValue) => setProcessId(nextValue ?? "")}
@@ -279,7 +285,7 @@ export function ActionDialog({
               <SelectContent>
                 {areaProcesses.map((process) => (
                   <SelectItem key={process.id} value={process.id}>
-                    {process.name} ({STATUS_META[process.status].label})
+                    {process.name} ({statusInfo(process.status, statuses).label})
                   </SelectItem>
                 ))}
               </SelectContent>

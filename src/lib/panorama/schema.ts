@@ -1,10 +1,5 @@
 import { z } from "zod";
-import {
-  ACTION_PRIORITIES,
-  ACTION_STATUSES,
-  DIMENSIONS,
-  PROCESS_STATUSES,
-} from "./types";
+import { ACTION_PRIORITIES, ACTION_STATUSES } from "./types";
 
 /**
  * Validação compartilhada (cliente/servidor) do documento enviado à API.
@@ -22,8 +17,9 @@ const processSchema = z.object({
   id: z.string().min(1),
   name: z.string().min(1),
   areaId: z.string().min(1),
-  status: z.enum(PROCESS_STATUSES),
-  dimensions: z.array(z.enum(DIMENSIONS)),
+  // IDs livres: status e dimensões são definidos no catálogo administrativo.
+  status: z.string().min(1),
+  dimensions: z.array(z.string().min(1)),
   icon: z.string(),
   manager: z.string(),
   scope: z.string(),

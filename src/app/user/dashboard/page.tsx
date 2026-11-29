@@ -1,7 +1,7 @@
 "use client";
 
 import Link from "next/link";
-import { useState } from "react";
+import { useMemo, useState } from "react";
 import {
   CircleCheck,
   ClipboardList,
@@ -12,16 +12,12 @@ import { Switch } from "@/components/ui/switch";
 import { PanoramaShell } from "@/components/panorama/panorama-shell";
 import { Donut } from "@/components/panorama/donut";
 import { StatusIcon } from "@/components/panorama/status";
+import { catalogIds, statusInfo } from "@/lib/panorama/lookup";
 import { usePanorama } from "@/lib/panorama/store";
 import {
   formatPercent,
   percent,
 } from "@/lib/panorama/format";
-import {
-  PROCESS_STATUSES,
-  STATUS_META,
-  type ProcessStatus,
-} from "@/lib/panorama/types";
 import { cn } from "@/lib/utils";
 
 const KPI_BAND: Record<"mapeados" | "funcionando" | "atencao" | "criticos", string> =
@@ -81,36 +77,47 @@ export default function DashboardPage() {
     areas,
     processes,
     actions,
+    statuses,
   } = usePanorama();
   const [includeStructuring, setIncludeStructuring] = useState(false);
 
   const total = processes.length;
-  const counts = {} as Record<ProcessStatus, number>;
-  for (const status of PROCESS_STATUSES) {
-    counts[status] = processes.filter(
-      (process) => process.status === status,
-    ).length;
+  const statusIds = useMemo(
+    () =>
+      catalogIds(
+        statuses.map((status) => status.id),
+        processes.map((process) => process.status),
+      ),
+    [processes, statuses],
+  );
+
+  const counts: Record<string, number> = {};
+  for (const statusId of statusIds) counts[statusId] = 0;
+  for (const process of processes) {
+    counts[process.status] = (counts[process.status] ?? 0) + 1;
   }
+
+  const critico = statusInfo("critico", statuses);
+  const alerta = statusInfo("alerta", statuses);
+  const estruturando = statusInfo("estruturando", statuses);
+  const funcionando = statusInfo("funcionando", statuses);
 
   const areaRows = areas.map((area) => {
     const areaProcesses = processes.filter(
       (process) => process.areaId === area.id,
     );
+    const byStatus: Record<string, number> = {};
+    for (const process of areaProcesses) {
+      byStatus[process.status] = (byStatus[process.status] ?? 0) + 1;
+    }
     return {
       area,
       total: areaProcesses.length,
-      critico: areaProcesses.filter(
-        (process) => process.status === "critico",
-      ).length,
-      alerta: areaProcesses.filter(
-        (process) => process.status === "alerta",
-      ).length,
-      estruturando: areaProcesses.filter(
-        (process) => process.status === "estruturando",
-      ).length,
-      funcionando: areaProcesses.filter(
-        (process) => process.status === "funcionando",
-      ).length,
+      byStatus,
+      critico: byStatus[critico.id] ?? 0,
+      alerta: byStatus[alerta.id] ?? 0,
+      estruturando: byStatus[estruturando.id] ?? 0,
+      funcionando: byStatus[funcionando.id] ?? 0,
     };
   });
 
@@ -156,20 +163,20 @@ export default function DashboardPage() {
         />
         <KpiCard
           tone="funcionando"
-          label="Funcionando"
-          value={counts.funcionando}
-          hint={`${formatPercent(percent(counts.funcionando, total))} do total mapeado`}
+          label={funcionando.label}
+          value={counts[funcionando.id] ?? 0}
+          hint={`${formatPercent(percent(counts[funcionando.id] ?? 0, total))} do total mapeado`}
         />
         <KpiCard
           tone="atencao"
-          label="Em atenção"
-          value={counts.alerta}
-          hint={`+ ${counts.estruturando} em estruturação`}
+          label={alerta.label}
+          value={counts[alerta.id] ?? 0}
+          hint={`+ ${counts[estruturando.id] ?? 0} em estruturação`}
         />
         <KpiCard
           tone="criticos"
-          label="Críticos"
-          value={counts.critico}
+          label={critico.label}
+          value={counts[critico.id] ?? 0}
           hint="Prioridade imediata no Plano de Ação"
         />
       </div>
@@ -196,27 +203,29 @@ export default function DashboardPage() {
                 </tr>
               </thead>
               <tbody>
-                {PROCESS_STATUSES.map((status) => {
-                  const value = percent(counts[status], total);
+                {statusIds.map((statusId) => {
+                  const info = statusInfo(statusId, statuses);
+                  const count = counts[statusId] ?? 0;
+                  const value = percent(count, total);
                   return (
                     <tr
-                      key={status}
+                      key={statusId}
                       className="border-b border-border last:border-0"
                     >
                       <td className="px-4 py-2.5">
                         <span className="flex items-center gap-2 font-medium">
-                          <StatusIcon status={status} size="sm" />
-                          {STATUS_META[status].label}
+                          <StatusIcon status={statusId} size="sm" />
+                          {info.label}
                         </span>
                       </td>
                       <td className="px-4 py-2.5 text-right font-semibold tabular-nums">
-                        {counts[status]}
+                        {count}
                       </td>
                       <td className="px-4 py-2.5">
                         <div className="flex items-center gap-2">
                           <DistributionBar
                             value={value}
-                            color={STATUS_META[status].hex}
+                            color={info.hex}
                           />
                           <span className="w-10 text-right text-xs font-semibold tabular-nums">
                             {Math.round(value)}%
@@ -256,12 +265,15 @@ export default function DashboardPage() {
                 <tr className="border-b border-border text-[10px] font-bold tracking-wide text-muted-foreground uppercase">
                   <th className="px-4 py-2 text-left font-bold">Área</th>
                   <th className="px-2 py-2 text-right font-bold">Total</th>
-                  <th className="px-2 py-2 text-right font-bold">Crítico</th>
-                  <th className="px-2 py-2 text-right font-bold">Em alerta</th>
-                  <th className="px-2 py-2 text-right font-bold">
-                    Estruturando
-                  </th>
-                  <th className="px-4 py-2 text-right font-bold">Funcionando</th>
+                  {statusIds.map((statusId) => (
+                    <th
+                      key={statusId}
+                      title={statusInfo(statusId, statuses).description}
+                      className="px-2 py-2 text-right font-bold"
+                    >
+                      {statusInfo(statusId, statuses).shortLabel}
+                    </th>
+                  ))}
                 </tr>
               </thead>
               <tbody>
@@ -283,54 +295,30 @@ export default function DashboardPage() {
                     <td className="px-2 py-2.5 text-right tabular-nums">
                       {row.total}
                     </td>
-                    <td className="px-2 py-2.5 text-right">
-                      <span
-                        className={cn(
-                          "inline-flex min-w-6 justify-center rounded px-1.5 py-0.5 text-xs font-semibold tabular-nums",
-                          row.critico > 0
-                            ? "bg-red-50 text-red-700"
-                            : "text-muted-foreground",
-                        )}
-                      >
-                        {row.critico}
-                      </span>
-                    </td>
-                    <td className="px-2 py-2.5 text-right">
-                      <span
-                        className={cn(
-                          "inline-flex min-w-6 justify-center rounded px-1.5 py-0.5 text-xs font-semibold tabular-nums",
-                          row.alerta > 0
-                            ? "bg-amber-50 text-amber-700"
-                            : "text-muted-foreground",
-                        )}
-                      >
-                        {row.alerta}
-                      </span>
-                    </td>
-                    <td className="px-2 py-2.5 text-right">
-                      <span
-                        className={cn(
-                          "inline-flex min-w-6 justify-center rounded px-1.5 py-0.5 text-xs font-semibold tabular-nums",
-                          row.estruturando > 0
-                            ? "bg-sky-50 text-sky-700"
-                            : "text-muted-foreground",
-                        )}
-                      >
-                        {row.estruturando}
-                      </span>
-                    </td>
-                    <td className="px-4 py-2.5 text-right">
-                      <span
-                        className={cn(
-                          "inline-flex min-w-6 justify-center rounded px-1.5 py-0.5 text-xs font-semibold tabular-nums",
-                          row.funcionando > 0
-                            ? "bg-emerald-50 text-emerald-700"
-                            : "text-muted-foreground",
-                        )}
-                      >
-                        {row.funcionando}
-                      </span>
-                    </td>
+                    {statusIds.map((statusId) => {
+                      const info = statusInfo(statusId, statuses);
+                      const count = row.byStatus[statusId] ?? 0;
+                      return (
+                        <td key={statusId} className="px-2 py-2.5 text-right">
+                          <span
+                            className={cn(
+                              "inline-flex min-w-6 justify-center rounded px-1.5 py-0.5 text-xs font-semibold tabular-nums",
+                              count === 0 && "text-muted-foreground",
+                            )}
+                            style={
+                              count > 0
+                                ? {
+                                    backgroundColor: `${info.hex}1a`,
+                                    color: info.hex,
+                                  }
+                                : undefined
+                            }
+                          >
+                            {count}
+                          </span>
+                        </td>
+                      );
+                    })}
                   </tr>
                 ))}
                 <tr className="border-t-2 border-border bg-muted/30 font-bold">
@@ -338,18 +326,14 @@ export default function DashboardPage() {
                   <td className="px-2 py-2.5 text-right tabular-nums">
                     {total}
                   </td>
-                  <td className="px-2 py-2.5 text-right tabular-nums">
-                    {counts.critico}
-                  </td>
-                  <td className="px-2 py-2.5 text-right tabular-nums">
-                    {counts.alerta}
-                  </td>
-                  <td className="px-2 py-2.5 text-right tabular-nums">
-                    {counts.estruturando}
-                  </td>
-                  <td className="px-4 py-2.5 text-right tabular-nums">
-                    {counts.funcionando}
-                  </td>
+                  {statusIds.map((statusId) => (
+                    <td
+                      key={statusId}
+                      className="px-2 py-2.5 text-right tabular-nums"
+                    >
+                      {counts[statusId] ?? 0}
+                    </td>
+                  ))}
                 </tr>
               </tbody>
             </table>
@@ -373,11 +357,14 @@ export default function DashboardPage() {
 
           <div className="flex flex-col items-center gap-5 p-4 sm:flex-row sm:items-center">
             <Donut
-              segments={PROCESS_STATUSES.map((status) => ({
-                label: STATUS_META[status].label,
-                value: counts[status],
-                color: STATUS_META[status].hex,
-              }))}
+              segments={statusIds.map((statusId) => {
+                const info = statusInfo(statusId, statuses);
+                return {
+                  label: info.label,
+                  value: counts[statusId] ?? 0,
+                  color: info.hex,
+                };
+              })}
               size={170}
               thickness={30}
               centerLabel={total}
@@ -385,50 +372,47 @@ export default function DashboardPage() {
             />
 
             <ul className="w-full flex-1">
-              {PROCESS_STATUSES.map((status) => (
-                <li
-                  key={status}
-                  className="flex items-center gap-2 border-b border-border py-2 last:border-0"
-                  style={{
-                    borderLeft: `4px solid ${STATUS_META[status].hex}`,
-                    paddingLeft: 10,
-                  }}
-                >
-                  <div className="min-w-0 flex-1">
-                    <p className="text-xs font-bold">
-                      Quantidade; {STATUS_META[status].label}
-                    </p>
-                    <p className="text-[11px] text-muted-foreground">
-                      {status === "critico"
-                        ? "Interrupção ou alto impacto no processo"
-                        : status === "alerta"
-                          ? "Risco ou desvio que requer atenção"
-                          : status === "estruturando"
-                            ? "Em estruturação ou implantação"
-                            : "Operando conforme o esperado"}
-                    </p>
-                  </div>
-                  <strong className="text-sm tabular-nums">
-                    {counts[status]}
-                  </strong>
-                  <span className="w-14 text-right text-[11px] text-muted-foreground tabular-nums">
-                    ({formatPercent(percent(counts[status], total))})
-                  </span>
-                </li>
-              ))}
+              {statusIds.map((statusId) => {
+                const info = statusInfo(statusId, statuses);
+                const count = counts[statusId] ?? 0;
+                return (
+                  <li
+                    key={statusId}
+                    className="flex items-center gap-2 border-b border-border py-2 last:border-0"
+                    style={{
+                      borderLeft: `4px solid ${info.hex}`,
+                      paddingLeft: 10,
+                    }}
+                  >
+                    <div className="min-w-0 flex-1">
+                      <p className="text-xs font-bold">Quantidade; {info.label}</p>
+                      <p className="text-[11px] text-muted-foreground">
+                        {info.description}
+                      </p>
+                    </div>
+                    <strong className="text-sm tabular-nums">{count}</strong>
+                    <span className="w-14 text-right text-[11px] text-muted-foreground tabular-nums">
+                      ({formatPercent(percent(count, total))})
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           </div>
 
           <div className="flex flex-wrap items-center justify-center gap-4 border-t border-border px-4 py-2.5 text-[11px]">
-            {PROCESS_STATUSES.map((status) => (
-              <span key={status} className="flex items-center gap-1.5">
-                <span
-                  className="size-2 rounded-full"
-                  style={{ backgroundColor: STATUS_META[status].hex }}
-                />
-                {STATUS_META[status].label}
-              </span>
-            ))}
+            {statusIds.map((statusId) => {
+              const info = statusInfo(statusId, statuses);
+              return (
+                <span key={statusId} className="flex items-center gap-1.5">
+                  <span
+                    className="size-2 rounded-full"
+                    style={{ backgroundColor: info.hex }}
+                  />
+                  {info.label}
+                </span>
+              );
+            })}
           </div>
         </section>
 
@@ -437,7 +421,8 @@ export default function DashboardPage() {
             <div>
               <h2 className="text-sm font-bold">Pontos de atenção por área</h2>
               <p className="mt-0.5 text-xs text-muted-foreground">
-                Comparativo de processos Críticos e Em alerta por macro-área
+                Comparativo de processos {critico.label} e {alerta.label} por
+                macro-área
               </p>
             </div>
             <label className="flex cursor-pointer items-center gap-2 text-xs font-medium">
@@ -445,7 +430,7 @@ export default function DashboardPage() {
                 checked={includeStructuring}
                 onCheckedChange={setIncludeStructuring}
               />
-              Incluir Estruturando
+              Incluir {estruturando.label}
             </label>
           </header>
 
@@ -460,14 +445,18 @@ export default function DashboardPage() {
                   <div className="flex flex-wrap items-baseline justify-between gap-2">
                     <p className="text-sm font-bold">{row.area.name}</p>
                     <p className="text-[11px] text-muted-foreground">
-                      Críticos:{" "}
-                      <strong className="text-red-600">{row.critico}</strong>
-                      {" • "}Em alerta:{" "}
-                      <strong className="text-amber-600">{row.alerta}</strong>
+                      {critico.label}:{" "}
+                      <strong style={{ color: critico.hex }}>
+                        {row.critico}
+                      </strong>
+                      {" • "}
+                      {alerta.label}:{" "}
+                      <strong style={{ color: alerta.hex }}>{row.alerta}</strong>
                       {includeStructuring ? (
                         <>
-                          {" • "}Estruturando:{" "}
-                          <strong className="text-sky-600">
+                          {" • "}
+                          {estruturando.label}:{" "}
+                          <strong style={{ color: estruturando.hex }}>
                             {row.estruturando}
                           </strong>
                         </>
@@ -478,12 +467,13 @@ export default function DashboardPage() {
                   <div className="mt-1.5 flex flex-col gap-1">
                     <div className="flex items-center gap-2">
                       <span className="w-16 text-[11px] text-muted-foreground">
-                        Críticos
+                        {critico.label}
                       </span>
                       <div className="h-3 flex-1 overflow-hidden rounded-full bg-muted">
                         <div
-                          className="h-full rounded-full bg-red-600"
+                          className="h-full rounded-full"
                           style={{
+                            backgroundColor: critico.hex,
                             width: `${(row.critico / maxAttention) * 100}%`,
                           }}
                         />
@@ -494,12 +484,13 @@ export default function DashboardPage() {
                     </div>
                     <div className="flex items-center gap-2">
                       <span className="w-16 text-[11px] text-muted-foreground">
-                        Em alerta
+                        {alerta.label}
                       </span>
                       <div className="h-3 flex-1 overflow-hidden rounded-full bg-muted">
                         <div
-                          className="h-full rounded-full bg-amber-500"
+                          className="h-full rounded-full"
                           style={{
+                            backgroundColor: alerta.hex,
                             width: `${(row.alerta / maxAttention) * 100}%`,
                           }}
                         />
@@ -511,12 +502,13 @@ export default function DashboardPage() {
                     {includeStructuring ? (
                       <div className="flex items-center gap-2">
                         <span className="w-16 text-[11px] text-muted-foreground">
-                          Estruturando
+                          {estruturando.label}
                         </span>
                         <div className="h-3 flex-1 overflow-hidden rounded-full bg-muted">
                           <div
-                            className="h-full rounded-full bg-sky-600"
+                            className="h-full rounded-full"
                             style={{
+                              backgroundColor: estruturando.hex,
                               width: `${(row.estruturando / maxAttention) * 100}%`,
                             }}
                           />
@@ -534,17 +526,26 @@ export default function DashboardPage() {
 
           <div className="flex flex-wrap items-center justify-end gap-4 border-t border-border px-4 py-2.5 text-[11px]">
             <span className="flex items-center gap-1.5">
-              <span className="size-2 rounded-full bg-amber-500" />
-              Em alerta
+              <span
+                className="size-2 rounded-full"
+                style={{ backgroundColor: alerta.hex }}
+              />
+              {alerta.label}
             </span>
             <span className="flex items-center gap-1.5">
-              <span className="size-2 rounded-full bg-red-600" />
-              Críticos
+              <span
+                className="size-2 rounded-full"
+                style={{ backgroundColor: critico.hex }}
+              />
+              {critico.label}
             </span>
             {includeStructuring ? (
               <span className="flex items-center gap-1.5">
-                <span className="size-2 rounded-full bg-sky-600" />
-                Estruturando
+                <span
+                  className="size-2 rounded-full"
+                  style={{ backgroundColor: estruturando.hex }}
+                />
+                {estruturando.label}
               </span>
             ) : null}
           </div>

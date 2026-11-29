@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useRef, useState } from "react";
-import { Cpu, RefreshCw, Trash2, Users } from "lucide-react";
+import { Trash2 } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogClose,
@@ -32,30 +32,10 @@ import {
 import { Textarea } from "@/components/ui/textarea";
 import { IconPicker } from "@/components/panorama/icon-picker";
 import { ActionStatusBadge, StatusIcon } from "@/components/panorama/status";
+import { getIcon } from "@/lib/panorama/icons";
 import { usePanorama } from "@/lib/panorama/store";
-import {
-  DIMENSIONS,
-  DIMENSION_META,
-  PROCESS_STATUSES,
-  STATUS_META,
-  type Dimension,
-  type Process,
-  type ProcessStatus,
-} from "@/lib/panorama/types";
+import type { Process } from "@/lib/panorama/types";
 import { cn } from "@/lib/utils";
-
-const STATUS_CARD_CLASS: Record<ProcessStatus, string> = {
-  critico: "border-red-500 bg-red-50 text-red-700",
-  alerta: "border-amber-500 bg-amber-50 text-amber-800",
-  estruturando: "border-sky-500 bg-sky-50 text-sky-800",
-  funcionando: "border-emerald-500 bg-emerald-50 text-emerald-800",
-};
-
-const DIMENSION_ICON = {
-  pe: Users,
-  pr: RefreshCw,
-  t: Cpu,
-} satisfies Record<Dimension, typeof Users>;
 
 export function ProcessDialog({
   open,
@@ -73,6 +53,8 @@ export function ProcessDialog({
   const {
     areas,
     actions,
+    statuses,
+    dimensionsCatalog,
     addProcess,
     updateProcess,
     removeProcess,
@@ -81,8 +63,8 @@ export function ProcessDialog({
 
   const [name, setName] = useState("");
   const [areaId, setAreaId] = useState("");
-  const [status, setStatus] = useState<ProcessStatus>("estruturando");
-  const [dimensions, setDimensions] = useState<Dimension[]>([]);
+  const [status, setStatus] = useState<string>("");
+  const [dimensions, setDimensions] = useState<string[]>([]);
   const [icon, setIcon] = useState("layers");
   const [manager, setManager] = useState("");
   const [scope, setScope] = useState("");
@@ -100,21 +82,21 @@ export function ProcessDialog({
 
     setName(process?.name ?? "");
     setAreaId(process?.areaId ?? defaultAreaId ?? areas[0]?.id ?? "");
-    setStatus(process?.status ?? "estruturando");
+    setStatus(process?.status ?? statuses[0]?.id ?? "");
     setDimensions(process?.dimensions ?? []);
     setIcon(process?.icon ?? "layers");
     setManager(process?.manager ?? "");
     setScope(process?.scope ?? "");
     setErrors({});
     setConfirmOpen(false);
-  }, [areas, defaultAreaId, formKey, open, process]);
+  }, [areas, defaultAreaId, formKey, open, process, statuses]);
 
   const linkedActions = process
     ? actions.filter((action) => action.processId === process.id)
     : [];
   const area = areas.find((item) => item.id === areaId);
 
-  function toggleDimension(dimension: Dimension) {
+  function toggleDimension(dimension: string) {
     setDimensions((previous) =>
       previous.includes(dimension)
         ? previous.filter((item) => item !== dimension)
@@ -126,6 +108,7 @@ export function ProcessDialog({
     const nextErrors: Record<string, string> = {};
     if (!name.trim()) nextErrors.name = "Informe o nome do processo.";
     if (!areaId) nextErrors.areaId = "Selecione a macro-área.";
+    if (!status) nextErrors.status = "Selecione o status do processo.";
 
     setErrors(nextErrors);
     if (Object.keys(nextErrors).length > 0) return;
@@ -178,8 +161,8 @@ export function ProcessDialog({
               : "Novo Processo"}
           </DialogTitle>
           <DialogDescription>
-            Configure o status de maturidade e as dimensões de suporte
-            (Pessoas, Processo, Tecnologia).
+            Configure o status operacional e as dimensões de suporte
+            cadastrados no administrador.
           </DialogDescription>
         </DialogHeader>
 
@@ -240,43 +223,54 @@ export function ProcessDialog({
             <span className="text-destructive">*</span>
           </Label>
           <div className="grid grid-cols-2 gap-2 sm:grid-cols-4">
-            {PROCESS_STATUSES.map((item) => {
-              const active = status === item;
+            {statuses.map((item) => {
+              const active = status === item.id;
               return (
                 <button
-                  key={item}
+                  key={item.id}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => setStatus(item)}
+                  onClick={() => setStatus(item.id)}
                   className={cn(
                     "flex flex-col items-center justify-center gap-1.5 rounded-lg border-2 px-2 py-3 transition-colors",
                     active
-                      ? STATUS_CARD_CLASS[item]
+                      ? "bg-card text-foreground shadow-sm"
                       : "border-border bg-card text-foreground hover:bg-muted/60",
                   )}
+                  style={
+                    active
+                      ? {
+                          borderColor: item.hex,
+                          backgroundColor: `${item.hex}1a`,
+                          color: item.hex,
+                        }
+                      : undefined
+                  }
                 >
-                  <StatusIcon status={item} size="lg" />
-                  <span className="text-xs font-semibold">
-                    {STATUS_META[item].label}
-                  </span>
+                  <StatusIcon status={item.id} size="lg" />
+                  <span className="text-xs font-semibold">{item.label}</span>
                 </button>
               );
             })}
           </div>
+          {errors.status ? (
+            <p className="text-xs text-destructive">{errors.status}</p>
+          ) : null}
         </div>
 
         <div className="grid gap-2">
-          <Label>Dimensões de Suporte Envolvidas (Pe • Pr • T)</Label>
+          <Label>Dimensões de Suporte Envolvidas</Label>
           <div className="grid gap-2 sm:grid-cols-3">
-            {DIMENSIONS.map((dimension) => {
-              const active = dimensions.includes(dimension);
-              const Icon = DIMENSION_ICON[dimension];
+            {dimensionsCatalog.map((dimension) => {
+              const active = dimensions.includes(dimension.id);
+              const Icon = getIcon(dimension.icon);
               return (
                 <button
-                  key={dimension}
+                  key={dimension.id}
                   type="button"
                   aria-pressed={active}
-                  onClick={() => toggleDimension(dimension)}
+                  title={dimension.description}
+                  onClick={() => toggleDimension(dimension.id)}
                   className={cn(
                     "flex items-start gap-2.5 rounded-lg border-2 px-3 py-2.5 text-left transition-colors",
                     active
@@ -296,15 +290,10 @@ export function ProcessDialog({
                   </span>
                   <span className="min-w-0">
                     <span className="block text-sm font-semibold">
-                      {DIMENSION_META[dimension].label} (
-                      {DIMENSION_META[dimension].shortLabel})
+                      {dimension.label} ({dimension.shortLabel})
                     </span>
                     <span className="mt-0.5 block text-[11px] leading-snug text-muted-foreground">
-                      {dimension === "pe"
-                        ? "Equipe e capacitação"
-                        : dimension === "pr"
-                          ? "Fluxo e regras POP"
-                          : "Sistemas e automação"}
+                      {dimension.description}
                     </span>
                   </span>
                 </button>

@@ -32,27 +32,11 @@ import {
   percent,
   pluralize,
 } from "@/lib/panorama/format";
-import {
-  DIMENSIONS,
-  DIMENSION_META,
-  PROCESS_STATUSES,
-  STATUS_META,
-  type Action,
-  type Dimension,
-  type Process,
-  type ProcessStatus,
-} from "@/lib/panorama/types";
+import type { Action, Process } from "@/lib/panorama/types";
+import { catalogIds, dimensionInfo, statusInfo } from "@/lib/panorama/lookup";
 import { getIcon } from "@/lib/panorama/icons";
 import { readableTextColor } from "@/lib/panorama/colors";
 import { cn } from "@/lib/utils";
-
-const STATUS_FILTERS: { value: "todos" | ProcessStatus; label: string }[] = [
-  { value: "todos", label: "Todos" },
-  ...PROCESS_STATUSES.map((status) => ({
-    value: status,
-    label: STATUS_META[status].label,
-  })),
-];
 
 type ProcessDialogState = {
   process: Process | null;
@@ -75,12 +59,8 @@ export default function PanoramaPage() {
     updatedAt,
   } = usePanorama();
 
-  const [statusFilter, setStatusFilter] = useState<"todos" | ProcessStatus>(
-    "todos",
-  );
-  const [dimensionFilter, setDimensionFilter] = useState<"todas" | Dimension>(
-    "todas",
-  );
+  const [statusFilter, setStatusFilter] = useState<string>("todos");
+  const [dimensionFilter, setDimensionFilter] = useState<string>("todas");
   const [processDialog, setProcessDialog] = useState<ProcessDialogState>(null);
   const [actionDialog, setActionDialog] = useState<ActionDialogState>(null);
 
@@ -98,15 +78,31 @@ export default function PanoramaPage() {
     [dimensionFilter, processes, statusFilter],
   );
 
+  const statusIds = useMemo(
+    () =>
+      catalogIds(
+        statuses.map((status) => status.id),
+        processes.map((process) => process.status),
+      ),
+    [processes, statuses],
+  );
+  const dimensionIds = useMemo(
+    () =>
+      catalogIds(
+        dimensionsCatalog.map((dimension) => dimension.id),
+        processes.flatMap((process) => process.dimensions),
+      ),
+    [dimensionsCatalog, processes],
+  );
+
   const countsByStatus = useMemo(() => {
-    const counts = {} as Record<ProcessStatus, number>;
-    for (const status of PROCESS_STATUSES) {
-      counts[status] = processes.filter(
-        (process) => process.status === status,
-      ).length;
+    const counts: Record<string, number> = {};
+    for (const status of statusIds) counts[status] = 0;
+    for (const process of processes) {
+      counts[process.status] = (counts[process.status] ?? 0) + 1;
     }
     return counts;
-  }, [processes]);
+  }, [processes, statusIds]);
 
   const critical = processes.filter(
     (process) => process.status === "critico",
@@ -115,7 +111,7 @@ export default function PanoramaPage() {
   const structuring = processes.filter(
     (process) => process.status === "estruturando",
   );
-  const functioning = countsByStatus.funcionando;
+  const functioning = countsByStatus.funcionando ?? 0;
 
   const criticalWithoutAction = critical.filter(
     (process) =>
@@ -182,17 +178,18 @@ export default function PanoramaPage() {
           Processos
         </div>
         <div className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
-          {PROCESS_STATUSES.map((status) => {
-            const count = countsByStatus[status];
-            const active = statusFilter === status;
+          {statusIds.map((statusId) => {
+            const info = statusInfo(statusId, statuses);
+            const count = countsByStatus[statusId] ?? 0;
+            const active = statusFilter === statusId;
             return (
               <button
-                key={status}
+                key={statusId}
                 type="button"
                 aria-pressed={active}
-                title={`Filtrar processos ${STATUS_META[status].label.toLowerCase()}`}
+                title={`Filtrar processos ${info.label.toLowerCase()}`}
                 onClick={() =>
-                  setStatusFilter(active ? "todos" : status)
+                  setStatusFilter(active ? "todos" : statusId)
                 }
                 className={cn(
                   "overflow-hidden rounded-lg border bg-card text-left transition-shadow hover:shadow-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
@@ -203,14 +200,14 @@ export default function PanoramaPage() {
               >
                 <div
                   className="py-2 text-center text-sm font-bold text-white"
-                  style={{ backgroundColor: STATUS_META[status].hex }}
+                  style={{ backgroundColor: info.hex }}
                 >
-                  {STATUS_META[status].label}
+                  {info.label}
                 </div>
                 <div className="py-3 text-center">
                   <div
                     className="text-3xl leading-none font-bold tabular-nums"
-                    style={{ color: STATUS_META[status].hex }}
+                    style={{ color: info.hex }}
                   >
                     {count}
                   </div>
@@ -230,18 +227,38 @@ export default function PanoramaPage() {
             <Filter className="size-3.5" />
             Filtro Status:
           </span>
-          {STATUS_FILTERS.map((item) => {
-            const active = statusFilter === item.value;
-            const count =
-              item.value === "todos"
-                ? total
-                : countsByStatus[item.value];
+          <button
+            type="button"
+            aria-pressed={statusFilter === "todos"}
+            onClick={() => setStatusFilter("todos")}
+            className={cn(
+              "inline-flex h-7 items-center gap-1.5 rounded-md border px-1.5 text-[11px] font-medium transition-colors",
+              statusFilter === "todos"
+                ? "border-navy bg-navy text-navy-foreground"
+                : "border-transparent text-foreground/80 hover:bg-muted",
+            )}
+          >
+            Todos
+            <span
+              className={cn(
+                "rounded px-1 text-[10px] font-bold",
+                statusFilter === "todos"
+                  ? "bg-white/15 text-navy-foreground"
+                  : "bg-muted text-muted-foreground",
+              )}
+            >
+              {total}
+            </span>
+          </button>
+          {statusIds.map((statusId) => {
+            const info = statusInfo(statusId, statuses);
+            const active = statusFilter === statusId;
             return (
               <button
-                key={item.value}
+                key={statusId}
                 type="button"
                 aria-pressed={active}
-                onClick={() => setStatusFilter(item.value)}
+                onClick={() => setStatusFilter(statusId)}
                 className={cn(
                   "inline-flex h-7 items-center gap-1.5 rounded-md border px-1.5 text-[11px] font-medium transition-colors",
                   active
@@ -249,16 +266,12 @@ export default function PanoramaPage() {
                     : "border-transparent text-foreground/80 hover:bg-muted",
                 )}
               >
-                {item.value !== "todos" ? (
-                  <span
-                    aria-hidden="true"
-                    className="size-2 rounded-full"
-                    style={{
-                      backgroundColor: STATUS_META[item.value].hex,
-                    }}
-                  />
-                ) : null}
-                {item.label}
+                <span
+                  aria-hidden="true"
+                  className="size-2 rounded-full"
+                  style={{ backgroundColor: info.hex }}
+                />
+                {info.label}
                 <span
                   className={cn(
                     "rounded px-1 text-[10px] font-bold",
@@ -267,7 +280,7 @@ export default function PanoramaPage() {
                       : "bg-muted text-muted-foreground",
                   )}
                 >
-                  {count}
+                  {countsByStatus[statusId] ?? 0}
                 </span>
               </button>
             );
@@ -291,15 +304,17 @@ export default function PanoramaPage() {
           >
             Todas
           </button>
-          {DIMENSIONS.map((dimension) => {
-            const active = dimensionFilter === dimension;
+          {dimensionIds.map((dimensionId) => {
+            const info = dimensionInfo(dimensionId, dimensionsCatalog);
+            const Icon = getIcon(info.icon);
+            const active = dimensionFilter === dimensionId;
             return (
               <button
-                key={dimension}
+                key={dimensionId}
                 type="button"
                 aria-pressed={active}
-                title={DIMENSION_META[dimension].description}
-                onClick={() => setDimensionFilter(dimension)}
+                title={info.description}
+                onClick={() => setDimensionFilter(dimensionId)}
                 className={cn(
                   "inline-flex h-7 items-center gap-1 rounded-md border px-1.5 text-[11px] font-medium transition-colors",
                   active
@@ -307,8 +322,8 @@ export default function PanoramaPage() {
                     : "border-transparent text-foreground/80 hover:bg-muted",
                 )}
               >
-                {DIMENSION_META[dimension].shortLabel} (
-                {DIMENSION_META[dimension].label})
+                <Icon className="size-3" />
+                {info.shortLabel} ({info.label})
               </button>
             );
           })}
@@ -458,18 +473,17 @@ export default function PanoramaPage() {
                               <span className="mt-1 flex flex-wrap items-center gap-1">
                                 <StatusBadge status={process.status} />
                                 {process.dimensions.map((dimension) => {
-                                  const DimensionIcon = getIcon(
-                                    dimensionsCatalog.find(
-                                      (item) => item.id === dimension,
-                                    )?.icon,
+                                  const info = dimensionInfo(
+                                    dimension,
+                                    dimensionsCatalog,
                                   );
-                                  const meta = DIMENSION_META[dimension];
+                                  const DimensionIcon = getIcon(info.icon);
                                   return (
                                     <HoverCard key={dimension}>
                                       <HoverCardTrigger
                                         render={
                                           <span
-                                            aria-label={meta.label}
+                                            aria-label={info.label}
                                             className="flex size-6 items-center justify-center rounded border border-border bg-muted/70 text-slate-600"
                                           />
                                         }
@@ -478,11 +492,11 @@ export default function PanoramaPage() {
                                       </HoverCardTrigger>
                                       <HoverCardContent className="w-56">
                                         <p className="text-xs font-bold text-foreground">
-                                          {meta.label} (
-                                          {meta.shortLabel})
+                                          {info.label} (
+                                          {info.shortLabel})
                                         </p>
                                         <p className="mt-1 text-xs leading-snug text-muted-foreground">
-                                          {meta.description}
+                                          {info.description}
                                         </p>
                                       </HoverCardContent>
                                     </HoverCard>
@@ -521,7 +535,9 @@ export default function PanoramaPage() {
               Legenda – Status do Processo
             </h2>
             <span className="text-[10px] opacity-80">
-              Pe = Pessoas • Pr = Processo • T = Tecnologia
+              {dimensionsCatalog
+                .map((item) => `${item.shortLabel} = ${item.label}`)
+                .join(" • ")}
             </span>
           </header>
 
@@ -581,32 +597,37 @@ export default function PanoramaPage() {
           </header>
           <div className="flex flex-col items-center gap-4 p-4">
             <Donut
-              segments={PROCESS_STATUSES.map((status) => ({
-                label: STATUS_META[status].label,
-                value: countsByStatus[status],
-                color: STATUS_META[status].hex,
-              }))}
+              segments={statusIds.map((statusId) => {
+                const info = statusInfo(statusId, statuses);
+                return {
+                  label: info.label,
+                  value: countsByStatus[statusId] ?? 0,
+                  color: info.hex,
+                };
+              })}
               size={158}
               thickness={26}
               centerLabel={total}
               centerSub="processos"
             />
             <ul className="w-full">
-              {PROCESS_STATUSES.map((status) => (
-                <li
-                  key={status}
-                  className="flex items-center gap-2 border-b border-border py-1.5 text-xs last:border-0"
-                >
-                  <StatusIcon status={status} size="sm" />
-                  <span className="flex-1">{STATUS_META[status].label}</span>
-                  <strong className="tabular-nums">
-                    {countsByStatus[status]}
-                  </strong>
-                  <span className="w-14 text-right text-muted-foreground tabular-nums">
-                    ({formatPercent(percent(countsByStatus[status], total))})
-                  </span>
-                </li>
-              ))}
+              {statusIds.map((statusId) => {
+                const info = statusInfo(statusId, statuses);
+                const count = countsByStatus[statusId] ?? 0;
+                return (
+                  <li
+                    key={statusId}
+                    className="flex items-center gap-2 border-b border-border py-1.5 text-xs last:border-0"
+                  >
+                    <StatusIcon status={statusId} size="sm" />
+                    <span className="flex-1">{info.label}</span>
+                    <strong className="tabular-nums">{count}</strong>
+                    <span className="w-14 text-right text-muted-foreground tabular-nums">
+                      ({formatPercent(percent(count, total))})
+                    </span>
+                  </li>
+                );
+              })}
             </ul>
           </div>
         </section>

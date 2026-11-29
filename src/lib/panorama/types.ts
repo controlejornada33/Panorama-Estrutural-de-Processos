@@ -1,10 +1,7 @@
-export type ProcessStatus =
-  | "critico"
-  | "alerta"
-  | "estruturando"
-  | "funcionando";
+/** IDs livres: status e dimensões vêm do catálogo editável do administrador. */
+export type ProcessStatus = string;
 
-export type Dimension = "pe" | "pr" | "t";
+export type Dimension = string;
 
 export type ActionPriority = "alta" | "media" | "baixa";
 
@@ -119,20 +116,20 @@ export const PROCESS_STATUSES: ProcessStatus[] = [
 
 export const DIMENSIONS: Dimension[] = ["pe", "pr", "t"];
 
-export const STATUS_META: Record<
-  ProcessStatus,
-  {
-    label: string;
-    shortLabel: string;
-    description: string;
-    hex: string;
-    icon: string;
-    chipClass: string;
-    solidClass: string;
-    textClass: string;
-    borderClass: string;
-  }
-> = {
+export type StatusMeta = {
+  label: string;
+  shortLabel: string;
+  description: string;
+  hex: string;
+  icon: string;
+  chipClass: string;
+  solidClass: string;
+  textClass: string;
+  borderClass: string;
+};
+
+/** Metadados padrão, usados apenas como fallback quando o catálogo não trouxer o ID. */
+export const STATUS_META: Record<string, StatusMeta> = {
   critico: {
     label: "Crítico",
     shortLabel: "Crítico",
@@ -179,10 +176,15 @@ export const STATUS_META: Record<
   },
 };
 
-export const DIMENSION_META: Record<
-  Dimension,
-  { label: string; shortLabel: string; description: string; icon: string }
-> = {
+export type DimensionMeta = {
+  label: string;
+  shortLabel: string;
+  description: string;
+  icon: string;
+};
+
+/** Metadados padrão, usados apenas como fallback quando o catálogo não trouxer o ID. */
+export const DIMENSION_META: Record<string, DimensionMeta> = {
   pe: {
     label: "Pessoas",
     shortLabel: "Pe",

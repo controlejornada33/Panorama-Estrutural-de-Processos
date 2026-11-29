@@ -28,7 +28,7 @@ import {
   isValidHex,
   readableTextColor,
 } from "@/lib/panorama/colors";
-import { STATUS_META } from "@/lib/panorama/types";
+import { statusInfo } from "@/lib/panorama/lookup";
 import { cn } from "@/lib/utils";
 
 type Mode = "edit" | "new";
@@ -37,6 +37,7 @@ export default function AreasPage() {
   const {
     areas,
     processes,
+    statuses,
     addArea,
     updateArea,
     removeArea,
@@ -576,12 +577,10 @@ export default function AreasPage() {
                       {process.name}
                     </span>
                     <span
-                      className={cn(
-                        "shrink-0 text-[11px] font-semibold",
-                        STATUS_META[process.status].textClass,
-                      )}
+                      className="shrink-0 text-[11px] font-semibold"
+                      style={{ color: statusInfo(process.status, statuses).hex }}
                     >
-                      {STATUS_META[process.status].label}
+                      {statusInfo(process.status, statuses).label}
                     </span>
                   </div>
                 ))}

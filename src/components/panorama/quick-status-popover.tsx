@@ -3,18 +3,18 @@
 import { Popover } from "@base-ui/react/popover";
 import { Check } from "lucide-react";
 import { StatusIcon } from "@/components/panorama/status";
+import { getIcon } from "@/lib/panorama/icons";
 import { usePanorama } from "@/lib/panorama/store";
-import {
-  DIMENSIONS,
-  DIMENSION_META,
-  PROCESS_STATUSES,
-  STATUS_META,
-  type Process,
-} from "@/lib/panorama/types";
+import type { Process } from "@/lib/panorama/types";
 import { cn } from "@/lib/utils";
 
 export function QuickStatusPopover({ process }: { process: Process }) {
-  const { setProcessStatus, toggleDimension } = usePanorama();
+  const {
+    statuses,
+    dimensionsCatalog,
+    setProcessStatus,
+    toggleDimension,
+  } = usePanorama();
 
   return (
     <Popover.Root>
@@ -34,13 +34,13 @@ export function QuickStatusPopover({ process }: { process: Process }) {
             </p>
 
             <div className="mt-2 flex flex-col gap-0.5">
-              {PROCESS_STATUSES.map((status) => {
-                const active = process.status === status;
+              {statuses.map((status) => {
+                const active = process.status === status.id;
                 return (
                   <button
-                    key={status}
+                    key={status.id}
                     type="button"
-                    onClick={() => setProcessStatus(process.id, status)}
+                    onClick={() => setProcessStatus(process.id, status.id)}
                     className={cn(
                       "flex items-center gap-2 rounded-lg px-2 py-1.5 text-left text-sm transition-colors",
                       active
@@ -48,8 +48,8 @@ export function QuickStatusPopover({ process }: { process: Process }) {
                         : "hover:bg-muted/70",
                     )}
                   >
-                    <StatusIcon status={status} size="sm" />
-                    <span className="flex-1">{STATUS_META[status].label}</span>
+                    <StatusIcon status={status.id} size="sm" />
+                    <span className="flex-1">{status.label}</span>
                     {active ? (
                       <Check className="size-4 text-sky-600" />
                     ) : null}
@@ -60,26 +60,28 @@ export function QuickStatusPopover({ process }: { process: Process }) {
 
             <div className="mt-3 border-t border-border pt-2">
               <p className="text-[11px] font-bold tracking-wide text-muted-foreground uppercase">
-                Dimensões (Pe / Pr / T)
+                Dimensões
               </p>
-              <div className="mt-2 flex gap-1.5">
-                {DIMENSIONS.map((dimension) => {
-                  const active = process.dimensions.includes(dimension);
+              <div className="mt-2 flex flex-wrap gap-1.5">
+                {dimensionsCatalog.map((dimension) => {
+                  const active = process.dimensions.includes(dimension.id);
+                  const Icon = getIcon(dimension.icon);
                   return (
                     <button
-                      key={dimension}
+                      key={dimension.id}
                       type="button"
                       aria-pressed={active}
-                      title={DIMENSION_META[dimension].description}
-                      onClick={() => toggleDimension(process.id, dimension)}
+                      title={dimension.description}
+                      onClick={() => toggleDimension(process.id, dimension.id)}
                       className={cn(
-                        "h-8 min-w-12 rounded-md border px-2.5 text-sm font-semibold transition-colors",
+                        "inline-flex h-8 items-center gap-1.5 rounded-md border px-2.5 text-sm font-semibold transition-colors",
                         active
                           ? "border-navy bg-navy text-navy-foreground"
                           : "border-border bg-card text-foreground hover:bg-muted",
                       )}
                     >
-                      {DIMENSION_META[dimension].shortLabel}
+                      <Icon className="size-3.5" />
+                      {dimension.shortLabel}
                     </button>
                   );
                 })}

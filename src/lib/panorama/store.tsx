@@ -15,16 +15,14 @@ import type {
   ActionInput,
   Area,
   AreaInput,
-  Dimension,
   OperationalStatus,
   PanoramaData,
   PanoramaMeta,
   Process,
   ProcessInput,
-  ProcessStatus,
   SupportDimension,
 } from "./types";
-import { DIMENSION_META, STATUS_META } from "./types";
+import { dimensionInfo, statusInfo } from "./lookup";
 
 const QUERY_KEY = ["panorama-data"] as const;
 const META_QUERY_KEY = ["panorama-meta"] as const;
@@ -118,8 +116,8 @@ type PanoramaContextValue = {
   addProcess: (input: ProcessInput) => Process;
   updateProcess: (id: string, input: ProcessInput) => void;
   removeProcess: (id: string) => void;
-  setProcessStatus: (id: string, status: ProcessStatus) => void;
-  toggleDimension: (id: string, dimension: Dimension) => void;
+  setProcessStatus: (id: string, status: string) => void;
+  toggleDimension: (id: string, dimension: string) => void;
   addAction: (input: ActionInput) => Action;
   updateAction: (id: string, input: ActionInput) => void;
   removeAction: (id: string) => void;
@@ -339,7 +337,7 @@ export function PanoramaProvider({ children }: { children: ReactNode }) {
   );
 
   const setProcessStatus = useCallback(
-    (id: string, status: ProcessStatus) => {
+    (id: string, status: string) => {
       mutate((previous) => ({
         ...previous,
         processes: previous.processes.map((process) =>
@@ -353,7 +351,7 @@ export function PanoramaProvider({ children }: { children: ReactNode }) {
   );
 
   const toggleDimension = useCallback(
-    (id: string, dimension: Dimension) => {
+    (id: string, dimension: string) => {
       mutate((previous) => ({
         ...previous,
         processes: previous.processes.map((process) => {
@@ -467,9 +465,11 @@ export function PanoramaProvider({ children }: { children: ReactNode }) {
       ...data.processes.map((process) => [
         areaById.get(process.areaId) ?? "—",
         process.name,
-        STATUS_META[process.status].label,
+        statusInfo(process.status, statuses).label,
         process.dimensions
-          .map((dimension) => DIMENSION_META[dimension].shortLabel)
+          .map(
+            (dimension) => dimensionInfo(dimension, dimensionsCatalog).shortLabel,
+          )
           .join(" · "),
         process.manager,
         process.scope,
@@ -477,7 +477,7 @@ export function PanoramaProvider({ children }: { children: ReactNode }) {
       ]),
     ];
     downloadCsv(`panorama-processos-${stamp()}.csv`, rows);
-  }, [data.areas, data.processes]);
+  }, [data.areas, data.processes, dimensionsCatalog, statuses]);
 
   const exportActionsCsv = useCallback((items?: Action[]) => {
     const areaById = new Map(data.areas.map((area) => [area.id, area.name]));
