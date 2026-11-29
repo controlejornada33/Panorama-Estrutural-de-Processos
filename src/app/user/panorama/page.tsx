@@ -86,7 +86,6 @@ export default function PanoramaPage() {
     processes,
     actions,
     updatedAt,
-    exportProcessesCsv,
   } = usePanorama();
 
   const [statusFilter, setStatusFilter] = useState<"todos" | ProcessStatus>(
@@ -189,7 +188,7 @@ export default function PanoramaPage() {
     statusFilter !== "todos" || dimensionFilter !== "todas";
 
   return (
-    <PanoramaShell onExport={exportProcessesCsv}>
+    <PanoramaShell>
       <div className="flex flex-wrap items-center gap-2 rounded-xl bg-card px-3 py-1.5 ring-1 ring-foreground/10">
         <div className="flex flex-wrap items-center gap-1">
           <span className="mr-1 flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">

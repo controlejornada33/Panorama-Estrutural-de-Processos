@@ -44,7 +44,6 @@ export default function AreasPage() {
     removeArea,
     moveArea,
     reorderAreas,
-    exportAreasCsv,
   } = usePanorama();
 
   const [mode, setMode] = useState<Mode>("edit");
@@ -222,16 +221,6 @@ export default function AreasPage() {
     <PanoramaShell
       title="Áreas | Cadastro"
       subtitle="Cadastre as macro-áreas e defina o nome e a cor de cada uma."
-      onExport={exportAreasCsv}
-      titleActions={
-        <Button
-          onClick={startNewArea}
-          className="gap-1.5 bg-navy text-navy-foreground hover:bg-navy/90"
-        >
-          <Plus className="size-4" />
-          Nova Área
-        </Button>
-      }
     >
       <div className="grid items-start gap-4 xl:grid-cols-[1.05fr_1.25fr_0.95fr]">
         <section className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-foreground/10">
@@ -387,11 +376,16 @@ export default function AreasPage() {
 
         <section className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-foreground/10">
           <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
-            <h2 className="text-sm font-bold tracking-wide uppercase">
+            <h2 className="flex items-center gap-2 text-sm font-bold tracking-wide uppercase">
               {mode === "new" ? "Nova Área" : "Editar Área"}
+              {mode === "new" ? (
+                <span className="rounded-full bg-primary px-2 py-0.5 text-[10px] font-bold tracking-wide text-primary-foreground normal-case">
+                  criando
+                </span>
+              ) : null}
             </h2>
             <span className="text-xs text-muted-foreground">
-              {mode === "new" ? "Nova área" : (selectedArea?.name ?? "—")}
+              {mode === "new" ? "Preencha os campos abaixo" : (selectedArea?.name ?? "—")}
             </span>
           </header>
 
@@ -532,13 +526,13 @@ export default function AreasPage() {
 
               <div className="ml-auto flex flex-wrap items-center gap-2">
                 <Button variant="outline" onClick={discardChanges}>
-                  Descartar alterações
+                  {mode === "new" ? "Cancelar" : "Descartar alterações"}
                 </Button>
                 <Button
                   onClick={handleSave}
                   className="bg-navy text-navy-foreground hover:bg-navy/90"
                 >
-                  Salvar área
+                  {mode === "new" ? "Criar área" : "Salvar alterações"}
                 </Button>
               </div>
             </div>

@@ -16,7 +16,6 @@ import { usePanorama } from "@/lib/panorama/store";
 import {
   formatPercent,
   percent,
-  pluralize,
 } from "@/lib/panorama/format";
 import {
   PROCESS_STATUSES,
@@ -82,11 +81,8 @@ export default function DashboardPage() {
     areas,
     processes,
     actions,
-    exportProcessesCsv,
-    loadRecommendedActions,
   } = usePanorama();
   const [includeStructuring, setIncludeStructuring] = useState(false);
-  const [feedback, setFeedback] = useState<string | null>(null);
 
   const total = processes.length;
   const counts = {} as Record<ProcessStatus, number>;
@@ -146,20 +142,10 @@ export default function DashboardPage() {
       )
     : 0;
 
-  function handleLoadRecommended() {
-    const loaded = loadRecommendedActions();
-    setFeedback(
-      loaded > 0
-        ? `${loaded} ${pluralize(loaded, "ação recomendada carregada", "ações recomendadas carregadas")}.`
-        : "Todas as ações recomendadas já foram carregadas.",
-    );
-  }
-
   return (
     <PanoramaShell
       title="Dashboard | Panorama Estrutural"
       subtitle="Visão executiva dos processos, status e evolução do plano de ação"
-      onExport={exportProcessesCsv}
     >
       <div className="grid gap-3 sm:grid-cols-2 xl:grid-cols-4">
         <KpiCard
@@ -572,13 +558,6 @@ export default function DashboardPage() {
             Acompanhamento do Plano de Ação
           </h2>
           <div className="flex flex-wrap items-center gap-3">
-            <button
-              type="button"
-              onClick={handleLoadRecommended}
-              className="text-xs font-semibold text-primary hover:underline"
-            >
-              Carregar 8 Ações Estratégicas de Exemplo
-            </button>
             <Link
               href="/user/plano-de-acao"
               className="rounded-md border border-border bg-card px-2.5 py-1 text-xs font-semibold text-foreground no-underline transition-colors hover:bg-muted"
@@ -637,18 +616,6 @@ export default function DashboardPage() {
               {late} atrasadas
             </span>
           </div>
-
-          {feedback ? (
-            <p className="mt-3 rounded-md bg-sky-50 px-2.5 py-1.5 text-xs font-medium text-sky-800">
-              {feedback}{" "}
-              <Link
-                href="/user/plano-de-acao"
-                className="font-bold underline underline-offset-2"
-              >
-                Abrir Plano de Ação →
-              </Link>
-            </p>
-          ) : null}
         </div>
       </section>
     </PanoramaShell>

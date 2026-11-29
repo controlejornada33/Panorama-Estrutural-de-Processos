@@ -9,7 +9,7 @@ import {
   useState,
   type ReactNode,
 } from "react";
-import { createSeedData, buildRecommendedActions } from "./seed";
+import { createSeedData } from "./seed";
 import type {
   Action,
   ActionInput,
@@ -88,7 +88,6 @@ type PanoramaContextValue = {
   addAction: (input: ActionInput) => Action;
   updateAction: (id: string, input: ActionInput) => void;
   removeAction: (id: string) => void;
-  loadRecommendedActions: () => number;
   resetAll: () => void;
   exportProcessesCsv: () => void;
   exportActionsCsv: () => void;
@@ -366,33 +365,6 @@ export function PanoramaProvider({ children }: { children: ReactNode }) {
     [mutate],
   );
 
-  const loadRecommendedActions = useCallback(() => {
-    const recommendations = buildRecommendedActions(data.processes).filter(
-      (recommendation) =>
-        !data.actions.some(
-          (action) => action.processId === recommendation.processId,
-        ),
-    );
-
-    if (recommendations.length === 0) return 0;
-
-    mutate((previous) => {
-      const actions = [...previous.actions];
-
-      for (const recommendation of recommendations) {
-        actions.push({
-          id: nextActionId(actions),
-          ...recommendation,
-          createdAt: nowIso(),
-        });
-      }
-
-      return { ...previous, actions };
-    });
-
-    return recommendations.length;
-  }, [data.actions, data.processes, mutate]);
-
   const resetAll = useCallback(() => {
     setData(createSeedData());
   }, []);
@@ -495,7 +467,6 @@ export function PanoramaProvider({ children }: { children: ReactNode }) {
       addAction,
       updateAction,
       removeAction,
-      loadRecommendedActions,
       resetAll,
       exportProcessesCsv,
       exportActionsCsv,
@@ -510,7 +481,6 @@ export function PanoramaProvider({ children }: { children: ReactNode }) {
       exportAreasCsv,
       exportProcessesCsv,
       hydrated,
-      loadRecommendedActions,
       moveArea,
       removeAction,
       removeArea,

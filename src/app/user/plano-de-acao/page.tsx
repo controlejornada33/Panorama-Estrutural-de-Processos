@@ -7,11 +7,19 @@ import {
   ChevronsUpDown,
   Plus,
   Search,
-  Sparkles,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
 import { Select } from "@/components/ui/select";
+import {
+  Combobox,
+  createComboboxItems,
+  ComboboxInput,
+  ComboboxContent,
+  ComboboxList,
+  ComboboxItem,
+  ComboboxEmpty,
+} from "@/components/ui/combobox";
 import { PanoramaShell } from "@/components/panorama/panorama-shell";
 import { ActionDialog } from "@/components/panorama/action-dialog";
 import {
@@ -65,8 +73,6 @@ export default function PlanoDeAcaoPage() {
     areas,
     processes,
     actions,
-    exportActionsCsv,
-    loadRecommendedActions,
   } = usePanorama();
 
   const [search, setSearch] = useState("");
@@ -83,7 +89,6 @@ export default function PlanoDeAcaoPage() {
     direction: "asc" | "desc";
   }>({ key: "id", direction: "asc" });
   const [dialog, setDialog] = useState<ActionDialogState>(null);
-  const [feedback, setFeedback] = useState<string | null>(null);
 
   const areaById = useMemo(
     () => new Map(areas.map((area) => [area.id, area])),
@@ -102,14 +107,38 @@ export default function PlanoDeAcaoPage() {
   ).length;
   const late = actions.filter((action) => action.status === "atrasada").length;
 
-  const recommendedCount = processes.filter(
-    (process) =>
-      (process.status === "critico" || process.status === "alerta") &&
-      !actions.some((action) => action.processId === process.id),
-  ).length;
-
   const processOptions = processes.filter(
     (process) => areaFilter === "todas" || process.areaId === areaFilter,
+  );
+
+  const areaItems = useMemo(
+    () =>
+      createComboboxItems(
+        [
+          { value: "todas", label: `Todas as Áreas (${areas.length})` },
+          ...areas.map((area) => ({ value: area.id, label: area.name })),
+        ],
+        { getValue: (option) => option.value, getLabel: (option) => option.label },
+      ),
+    [areas],
+  );
+
+  const processItems = useMemo(
+    () =>
+      createComboboxItems(
+        [
+          {
+            value: "todos",
+            label: `Todos os Processos (${processOptions.length})`,
+          },
+          ...processOptions.map((process) => ({
+            value: process.id,
+            label: process.name,
+          })),
+        ],
+        { getValue: (option) => option.value, getLabel: (option) => option.label },
+      ),
+    [processOptions],
   );
 
   const filtered = useMemo(() => {
@@ -212,20 +241,10 @@ export default function PlanoDeAcaoPage() {
     }
   }
 
-  function handleLoadRecommended() {
-    const loaded = loadRecommendedActions();
-    setFeedback(
-      loaded > 0
-        ? `${loaded} ${loaded === 1 ? "ação recomendada carregada" : "ações recomendadas carregadas"}.`
-        : "Todas as ações recomendadas já foram carregadas.",
-    );
-  }
-
   return (
     <PanoramaShell
       title="Plano de Ação | Gestão e Acompanhamento"
       subtitle="Registre cada iniciativa, defina responsáveis e prazos e acompanhe a execução"
-      onExport={exportActionsCsv}
     >
       <div className="flex flex-wrap items-center gap-3 rounded-xl bg-card px-4 py-3 ring-1 ring-foreground/10">
         <p className="min-w-64 flex-1 text-sm text-muted-foreground italic">
@@ -269,33 +288,51 @@ export default function PlanoDeAcaoPage() {
           />
         </div>
 
-        <Select
+        <Combobox
+          items={areaItems}
           value={areaFilter}
-          onChange={(event) => handleAreaChange(event.target.value)}
-          aria-label="Filtrar por área"
+          onValueChange={(nextValue) => handleAreaChange(nextValue ?? "todas")}
         >
-          <option value="todas">Todas as Áreas ({areas.length})</option>
-          {areas.map((area) => (
-            <option key={area.id} value={area.id}>
-              {area.name}
-            </option>
-          ))}
-        </Select>
+          <ComboboxInput
+            aria-label="Filtrar por área"
+            placeholder="Todas as Áreas"
+            className="w-full"
+            showClear
+          />
+          <ComboboxContent>
+            <ComboboxList>
+              {(option: { value: string; label: string }) => (
+                <ComboboxItem key={option.value} value={option.value}>
+                  {option.label}
+                </ComboboxItem>
+              )}
+            </ComboboxList>
+            <ComboboxEmpty>Nenhuma área encontrada.</ComboboxEmpty>
+          </ComboboxContent>
+        </Combobox>
 
-        <Select
+        <Combobox
+          items={processItems}
           value={processFilter}
-          onChange={(event) => setProcessFilter(event.target.value)}
-          aria-label="Filtrar por processo"
+          onValueChange={(nextValue) => setProcessFilter(nextValue ?? "todos")}
         >
-          <option value="todos">
-            Todos os Processos ({processOptions.length})
-          </option>
-          {processOptions.map((process) => (
-            <option key={process.id} value={process.id}>
-              {process.name}
-            </option>
-          ))}
-        </Select>
+          <ComboboxInput
+            aria-label="Filtrar por processo"
+            placeholder="Todos os Processos"
+            className="w-full"
+            showClear
+          />
+          <ComboboxContent>
+            <ComboboxList>
+              {(option: { value: string; label: string }) => (
+                <ComboboxItem key={option.value} value={option.value}>
+                  {option.label}
+                </ComboboxItem>
+              )}
+            </ComboboxList>
+            <ComboboxEmpty>Nenhum processo encontrado.</ComboboxEmpty>
+          </ComboboxContent>
+        </Combobox>
 
         <Select
           value={statusFilter}
@@ -319,7 +356,7 @@ export default function PlanoDeAcaoPage() {
           }
           aria-label="Filtrar por prioridade"
         >
-          <option value="todas">Prioridades</option>
+          <option value="todas">Todas as prioridades</option>
           {ACTION_PRIORITIES.map((priority) => (
             <option key={priority} value={priority}>
               {PRIORITY_META[priority].label}
@@ -400,31 +437,13 @@ export default function PlanoDeAcaoPage() {
                       </p>
                       <p className="max-w-2xl text-sm text-muted-foreground">
                         Utilize o botão Nova Ação para cadastrar uma nova
-                        iniciativa ou carregue os planos de ação estratégicos
-                        baseados nos processos Críticos e Em alerta.
+                        iniciativa.
                       </p>
 
-                      {actions.length === 0 && recommendedCount > 0 ? (
-                        <Button
-                          variant="outline"
-                          onClick={handleLoadRecommended}
-                          className="gap-1.5"
-                        >
-                          <Sparkles className="size-3.5" />
-                          {`Carregar Plano de Ação Recomendado (${recommendedCount} ${
-                            recommendedCount === 1 ? "Ação" : "Ações"
-                          })`}
-                        </Button>
-                      ) : (
+                      {actions.length === 0 ? (
                         <Button variant="outline" onClick={clearFilters}>
                           Limpar filtros
                         </Button>
-                      )}
-
-                      {feedback ? (
-                        <p className="text-xs font-medium text-primary">
-                          {feedback}
-                        </p>
                       ) : null}
                     </div>
                   </td>
@@ -534,10 +553,6 @@ export default function PlanoDeAcaoPage() {
           </table>
         </div>
       </div>
-
-      {feedback && filtered.length > 0 ? (
-        <p className="text-xs font-medium text-primary">{feedback}</p>
-      ) : null}
 
       <ActionDialog
         open={dialog !== null}
