@@ -1,6 +1,6 @@
 "use client";
 
-import { useMemo, useState } from "react";
+import { useEffect, useMemo, useState } from "react";
 import { useSearchParams } from "next/navigation";
 import {
   ArrowDown,
@@ -85,10 +85,14 @@ export default function PlanoDeAcaoPage() {
   const searchParams = useSearchParams();
 
   const [search, setSearch] = useState("");
-  const [areaFilter, setAreaFilter] = useState(() => {
-    const requested = searchParams.get("area");
-    return requested && requested !== "todas" ? requested : "todas";
-  });
+  const [areaFilter, setAreaFilter] = useState("todas");
+  const requestedArea = searchParams.get("area");
+
+  useEffect(() => {
+    setAreaFilter(
+      requestedArea && requestedArea !== "todas" ? requestedArea : "todas",
+    );
+  }, [requestedArea]);
   const [processFilter, setProcessFilter] = useState("todos");
   const [statusFilter, setStatusFilter] = useState<"todos" | ActionStatus>(
     "todos",
