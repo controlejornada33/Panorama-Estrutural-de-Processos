@@ -6,6 +6,7 @@ import {
   BarChart3,
   Cpu,
   Filter,
+  ListChecks,
   Pencil,
   Plus,
   RefreshCw,
@@ -372,6 +373,12 @@ export default function PanoramaPage() {
             const areaProcesses = filteredProcesses.filter(
               (process) => process.areaId === area.id,
             );
+            const areaActions = actions.filter((action) => {
+              const process = processes.find(
+                (item) => item.id === action.processId,
+              );
+              return process?.areaId === area.id;
+            });
             const textColor = readableTextColor(area.color);
 
             return (
@@ -406,8 +413,27 @@ export default function PanoramaPage() {
                   </button>
                 </header>
 
-                <div className="flex items-center justify-between border-b border-border px-3 py-1.5 text-[10px] font-bold tracking-wide text-muted-foreground uppercase">
+                <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-1.5 text-[10px] font-bold tracking-wide text-muted-foreground uppercase">
                   <span>Ícone & Processo</span>
+                  {areaActions.length > 0 ? (
+                    <Link
+                      href={`/user/plano-de-acao?area=${encodeURIComponent(area.id)}`}
+                      title={`Ver as ${areaActions.length} ${areaActions.length === 1 ? "ação" : "ações"} no Plano de Ação de ${area.name}`}
+                      className="inline-flex items-center gap-1 rounded-md border border-primary/30 bg-accent px-1.5 py-0.5 text-primary transition-colors hover:bg-primary/10 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+                    >
+                      <ListChecks className="size-3" />
+                      {areaActions.length}{" "}
+                      {areaActions.length === 1 ? "ação" : "ações"}
+                    </Link>
+                  ) : (
+                    <span
+                      title={`Ações no Plano de Ação para processos de ${area.name}`}
+                      className="inline-flex items-center gap-1 rounded-md border border-border px-1.5 py-0.5 text-muted-foreground/70 normal-case"
+                    >
+                      <ListChecks className="size-3" />
+                      0 ações
+                    </span>
+                  )}
                   <span>Status · Dimensões</span>
                 </div>
 
