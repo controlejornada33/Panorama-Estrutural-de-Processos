@@ -580,7 +580,7 @@ export default function AreasPage() {
                     className="flex items-center justify-between gap-2 rounded-md border border-border bg-card px-2 py-1.5"
                     style={{ borderLeft: `4px solid ${displayColor}` }}
                   >
-                    <span className="truncate text-xs font-semibold text-sky-700">
+                    <span className="truncate text-xs font-semibold text-primary transition-colors group-hover:underline group-hover:text-primary/80">
                       {process.name}
                     </span>
                     <span

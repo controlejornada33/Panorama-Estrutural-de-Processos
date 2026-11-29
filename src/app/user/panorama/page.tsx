@@ -387,7 +387,7 @@ export default function PanoramaPage() {
                               <Icon className="size-4" />
                             </span>
                             <span className="min-w-0">
-                              <span className="block truncate text-[12px] font-bold text-sky-700 group-hover:underline">
+                              <span className="block truncate text-[12px] font-bold text-primary transition-colors group-hover:underline group-hover:text-primary/80">
                                 {process.name}
                               </span>
                               <span className="mt-1 flex flex-wrap items-center gap-1">
