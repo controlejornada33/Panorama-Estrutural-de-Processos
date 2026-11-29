@@ -22,7 +22,13 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { IconPicker } from "@/components/panorama/icon-picker";
 import { ActionStatusBadge, StatusIcon } from "@/components/panorama/status";
@@ -199,17 +205,28 @@ export function ProcessDialog({
               Macro-Área <span className="text-destructive">*</span>
             </Label>
             <Select
-              id="process-area"
-              value={areaId}
-              onChange={(event) => setAreaId(event.target.value)}
-              aria-invalid={Boolean(errors.areaId)}
+              items={areas.map((item) => ({
+                value: item.id,
+                label: item.name,
+              }))}
+              value={areaId || null}
+              onValueChange={(nextValue) => setAreaId(nextValue ?? "")}
             >
-              <option value="">Selecione…</option>
-              {areas.map((item) => (
-                <option key={item.id} value={item.id}>
-                  {item.name}
-                </option>
-              ))}
+              <SelectTrigger
+                id="process-area"
+                aria-label="Macro-Área"
+                aria-invalid={Boolean(errors.areaId)}
+                className="w-full"
+              >
+                <SelectValue placeholder="Selecione…" />
+              </SelectTrigger>
+              <SelectContent>
+                {areas.map((item) => (
+                  <SelectItem key={item.id} value={item.id}>
+                    {item.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
             </Select>
             {errors.areaId ? (
               <p className="text-xs text-destructive">{errors.areaId}</p>

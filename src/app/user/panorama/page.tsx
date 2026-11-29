@@ -189,6 +189,54 @@ export default function PanoramaPage() {
 
   return (
     <PanoramaShell>
+      <section className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-foreground/10">
+        <div className="bg-navy px-4 py-2 text-center text-xs font-bold tracking-[0.14em] text-navy-foreground uppercase">
+          Resumo Geral <span className="mx-1 opacity-40">|</span> Status dos
+          Processos
+        </div>
+        <div className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
+          {PROCESS_STATUSES.map((status) => {
+            const count = countsByStatus[status];
+            const active = statusFilter === status;
+            return (
+              <button
+                key={status}
+                type="button"
+                aria-pressed={active}
+                title={`Filtrar processos ${STATUS_META[status].label.toLowerCase()}`}
+                onClick={() =>
+                  setStatusFilter(active ? "todos" : status)
+                }
+                className={cn(
+                  "overflow-hidden rounded-lg border bg-card text-left transition-shadow hover:shadow-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                  active
+                    ? "border-navy ring-2 ring-navy/30"
+                    : "border-border",
+                )}
+              >
+                <div
+                  className="py-2 text-center text-sm font-bold text-white"
+                  style={{ backgroundColor: STATUS_META[status].hex }}
+                >
+                  {STATUS_META[status].label}
+                </div>
+                <div className="py-3 text-center">
+                  <div
+                    className="text-3xl leading-none font-bold tabular-nums"
+                    style={{ color: STATUS_META[status].hex }}
+                  >
+                    {count}
+                  </div>
+                  <div className="mt-1 text-xs text-muted-foreground">
+                    {formatPercent(percent(count, total))}
+                  </div>
+                </div>
+              </button>
+            );
+          })}
+        </div>
+      </section>
+
       <div className="flex flex-wrap items-center gap-2 rounded-xl bg-card px-3 py-1.5 ring-1 ring-foreground/10">
         <div className="flex flex-wrap items-center gap-1">
           <span className="mr-1 flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
@@ -450,43 +498,7 @@ export default function PanoramaPage() {
         </div>
       )}
 
-      <section className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-foreground/10">
-        <div className="bg-navy px-4 py-2 text-center text-xs font-bold tracking-[0.14em] text-navy-foreground uppercase">
-          Resumo Geral <span className="mx-1 opacity-40">|</span> Status dos
-          Processos
-        </div>
-        <div className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
-          {PROCESS_STATUSES.map((status) => {
-            const count = countsByStatus[status];
-            return (
-              <div
-                key={status}
-                className="overflow-hidden rounded-lg border border-border bg-card"
-              >
-                <div
-                  className="py-2 text-center text-sm font-bold text-white"
-                  style={{ backgroundColor: STATUS_META[status].hex }}
-                >
-                  {STATUS_META[status].label}
-                </div>
-                <div className="py-3 text-center">
-                  <div
-                    className="text-3xl leading-none font-bold tabular-nums"
-                    style={{ color: STATUS_META[status].hex }}
-                  >
-                    {count}
-                  </div>
-                  <div className="mt-1 text-xs text-muted-foreground">
-                    {formatPercent(percent(count, total))}
-                  </div>
-                </div>
-              </div>
-            );
-          })}
-        </div>
-      </section>
-
-      <div className="grid items-start gap-4 xl:grid-cols-[1.15fr_0.9fr_1.25fr]">
+      <div className="grid items-start gap-4 xl:grid-cols-[1.15fr_1.25fr]">
         <section className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-foreground/10">
           <header className="flex flex-wrap items-center justify-between gap-2 bg-navy px-4 py-2 text-navy-foreground">
             <h2 className="text-xs font-bold tracking-wide uppercase">
@@ -584,7 +596,10 @@ export default function PanoramaPage() {
           </div>
         </section>
 
-        <section className="rounded-xl border border-sky-200 bg-sky-50/70 p-4 shadow-xs ring-1 ring-sky-100">
+        {/* Principais Insights — oculto por enquanto (solicitação do usuário).
+            Para reativar, descomente este bloco e volte o grid acima para
+            `xl:grid-cols-[1.15fr_0.9fr_1.25fr]`. */}
+        {/* <section className="rounded-xl border border-sky-200 bg-sky-50/70 p-4 shadow-xs ring-1 ring-sky-100">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-xs font-bold tracking-wide text-sky-950 uppercase">
               <BarChart3 className="size-4" />
@@ -716,7 +731,7 @@ export default function PanoramaPage() {
             Atualizado em {formatDateTime(updatedAt)} • baseado em {total}{" "}
             {pluralize(total, "processo", "processos")}
           </p>
-        </section>
+        </section> */}
       </div>
 
       <ProcessDialog

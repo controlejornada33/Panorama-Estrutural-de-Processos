@@ -22,7 +22,13 @@ import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
-import { Select } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { usePanorama } from "@/lib/panorama/store";
 import { todayISO } from "@/lib/panorama/format";
@@ -222,17 +228,28 @@ export function ActionDialog({
               Área Operacional <span className="text-destructive">*</span>
             </Label>
             <Select
-              id="action-area"
-              value={areaId}
-              onChange={(event) => handleAreaChange(event.target.value)}
-              aria-invalid={Boolean(errors.areaId)}
+              items={areas.map((area) => ({
+                value: area.id,
+                label: area.name,
+              }))}
+              value={areaId || null}
+              onValueChange={(nextValue) => handleAreaChange(nextValue ?? "")}
             >
-              <option value="">Selecione…</option>
-              {areas.map((area) => (
-                <option key={area.id} value={area.id}>
-                  {area.name}
-                </option>
-              ))}
+              <SelectTrigger
+                id="action-area"
+                aria-label="Área Operacional"
+                aria-invalid={Boolean(errors.areaId)}
+                className="w-full"
+              >
+                <SelectValue placeholder="Selecione…" />
+              </SelectTrigger>
+              <SelectContent>
+                {areas.map((area) => (
+                  <SelectItem key={area.id} value={area.id}>
+                    {area.name}
+                  </SelectItem>
+                ))}
+              </SelectContent>
             </Select>
             {errors.areaId ? (
               <p className="text-xs text-destructive">{errors.areaId}</p>
@@ -244,17 +261,28 @@ export function ActionDialog({
               Processo Relacionado <span className="text-destructive">*</span>
             </Label>
             <Select
-              id="action-process"
-              value={processId}
-              onChange={(event) => setProcessId(event.target.value)}
-              aria-invalid={Boolean(errors.processId)}
+              items={areaProcesses.map((process) => ({
+                value: process.id,
+                label: `${process.name} (${STATUS_META[process.status].label})`,
+              }))}
+              value={processId || null}
+              onValueChange={(nextValue) => setProcessId(nextValue ?? "")}
             >
-              <option value="">Selecione…</option>
-              {areaProcesses.map((process) => (
-                <option key={process.id} value={process.id}>
-                  {process.name} ({STATUS_META[process.status].label})
-                </option>
-              ))}
+              <SelectTrigger
+                id="action-process"
+                aria-label="Processo Relacionado"
+                aria-invalid={Boolean(errors.processId)}
+                className="w-full"
+              >
+                <SelectValue placeholder="Selecione…" />
+              </SelectTrigger>
+              <SelectContent>
+                {areaProcesses.map((process) => (
+                  <SelectItem key={process.id} value={process.id}>
+                    {process.name} ({STATUS_META[process.status].label})
+                  </SelectItem>
+                ))}
+              </SelectContent>
             </Select>
             {errors.processId ? (
               <p className="text-xs text-destructive">{errors.processId}</p>
@@ -318,34 +346,50 @@ export function ActionDialog({
           <div className="grid gap-1.5">
             <Label htmlFor="action-priority">Prioridade</Label>
             <Select
-              id="action-priority"
+              items={ACTION_PRIORITIES.map((item) => ({
+                value: item,
+                label: PRIORITY_META[item].label,
+              }))}
               value={priority}
-              onChange={(event) =>
-                setPriority(event.target.value as ActionPriority)
+              onValueChange={(nextValue) =>
+                setPriority((nextValue ?? "media") as ActionPriority)
               }
             >
-              {ACTION_PRIORITIES.map((item) => (
-                <option key={item} value={item}>
-                  {PRIORITY_META[item].label}
-                </option>
-              ))}
+              <SelectTrigger id="action-priority" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {ACTION_PRIORITIES.map((item) => (
+                  <SelectItem key={item} value={item}>
+                    {PRIORITY_META[item].label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
             </Select>
           </div>
 
           <div className="grid gap-1.5">
             <Label htmlFor="action-status">Status de Execução</Label>
             <Select
-              id="action-status"
+              items={ACTION_STATUSES.map((item) => ({
+                value: item,
+                label: ACTION_STATUS_META[item].label,
+              }))}
               value={status}
-              onChange={(event) =>
-                handleStatusChange(event.target.value as ActionStatus)
+              onValueChange={(nextValue) =>
+                handleStatusChange((nextValue ?? "pendente") as ActionStatus)
               }
             >
-              {ACTION_STATUSES.map((item) => (
-                <option key={item} value={item}>
-                  {ACTION_STATUS_META[item].label}
-                </option>
-              ))}
+              <SelectTrigger id="action-status" className="w-full">
+                <SelectValue />
+              </SelectTrigger>
+              <SelectContent>
+                {ACTION_STATUSES.map((item) => (
+                  <SelectItem key={item} value={item}>
+                    {ACTION_STATUS_META[item].label}
+                  </SelectItem>
+                ))}
+              </SelectContent>
             </Select>
           </div>
         </div>

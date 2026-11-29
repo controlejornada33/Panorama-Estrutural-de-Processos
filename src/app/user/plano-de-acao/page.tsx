@@ -10,7 +10,13 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
-import { Select } from "@/components/ui/select";
+import {
+  Select,
+  SelectContent,
+  SelectItem,
+  SelectTrigger,
+  SelectValue,
+} from "@/components/ui/select";
 import {
   Combobox,
   createComboboxItems,
@@ -297,7 +303,6 @@ export default function PlanoDeAcaoPage() {
             aria-label="Filtrar por área"
             placeholder="Todas as Áreas"
             className="w-full"
-            showClear
           />
           <ComboboxContent>
             <ComboboxList>
@@ -320,7 +325,6 @@ export default function PlanoDeAcaoPage() {
             aria-label="Filtrar por processo"
             placeholder="Todos os Processos"
             className="w-full"
-            showClear
           />
           <ComboboxContent>
             <ComboboxList>
@@ -335,33 +339,63 @@ export default function PlanoDeAcaoPage() {
         </Combobox>
 
         <Select
+          items={[
+            { value: "todos", label: "Todos os Status" },
+            ...ACTION_STATUSES.map((status) => ({
+              value: status,
+              label: ACTION_STATUS_META[status].label,
+            })),
+          ]}
           value={statusFilter}
-          onChange={(event) =>
-            setStatusFilter(event.target.value as "todos" | ActionStatus)
+          onValueChange={(nextValue) =>
+            setStatusFilter((nextValue ?? "todos") as "todos" | ActionStatus)
           }
-          aria-label="Filtrar por status"
         >
-          <option value="todos">Todos os Status</option>
-          {ACTION_STATUSES.map((status) => (
-            <option key={status} value={status}>
-              {ACTION_STATUS_META[status].label}
-            </option>
-          ))}
+          <SelectTrigger
+            aria-label="Filtrar por status"
+            className="w-full"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="todos">Todos os Status</SelectItem>
+            {ACTION_STATUSES.map((status) => (
+              <SelectItem key={status} value={status}>
+                {ACTION_STATUS_META[status].label}
+              </SelectItem>
+            ))}
+          </SelectContent>
         </Select>
 
         <Select
+          items={[
+            { value: "todas", label: "Todas as prioridades" },
+            ...ACTION_PRIORITIES.map((priority) => ({
+              value: priority,
+              label: PRIORITY_META[priority].label,
+            })),
+          ]}
           value={priorityFilter}
-          onChange={(event) =>
-            setPriorityFilter(event.target.value as "todas" | ActionPriority)
+          onValueChange={(nextValue) =>
+            setPriorityFilter(
+              (nextValue ?? "todas") as "todas" | ActionPriority,
+            )
           }
-          aria-label="Filtrar por prioridade"
         >
-          <option value="todas">Todas as prioridades</option>
-          {ACTION_PRIORITIES.map((priority) => (
-            <option key={priority} value={priority}>
-              {PRIORITY_META[priority].label}
-            </option>
-          ))}
+          <SelectTrigger
+            aria-label="Filtrar por prioridade"
+            className="w-full"
+          >
+            <SelectValue />
+          </SelectTrigger>
+          <SelectContent>
+            <SelectItem value="todas">Todas as prioridades</SelectItem>
+            {ACTION_PRIORITIES.map((priority) => (
+              <SelectItem key={priority} value={priority}>
+                {PRIORITY_META[priority].label}
+              </SelectItem>
+            ))}
+          </SelectContent>
         </Select>
       </div>
 
