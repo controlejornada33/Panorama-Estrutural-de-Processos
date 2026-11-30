@@ -182,10 +182,10 @@
   /* Linhas */
   --border: oklch(1 0 0 / 12%);
   /* Borda de campos: ≥ 3:1 sobre card e fundo (componente de interface). */
-  --input: oklch(1 0 0 / 30%);
+  --input: oklch(1 0 0 / 36%);
   --ring: oklch(0.6968 0.1364 254.26);
 
-  /* Mistura cor da opção + texto nas tags do grid (data-grid-cell-variants). */
+  /* Mistura cor da opção + texto nas tags do grid (ver data-grid-cell-variants). */
   --option-tint: 55%;
 
   /* Marca: no escuro a barra superior vira uma superfície neutra. */
