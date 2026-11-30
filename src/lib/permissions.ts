@@ -33,8 +33,14 @@ export const admin = ac.newRole({
   catalog: ["update"],
 });
 
-/** Mesmo acesso que o perfil "user" tinha antes: todo o Panorama, sem administração. */
+/**
+ * Mesmo acesso que o perfil "user" tinha antes (todo o Panorama) e também
+ * registra usuários. "set-role" é exigido pelo Better Auth para escolher o
+ * perfil no cadastro; o hook em `auth.ts` limita os perfis permitidos
+ * (`ASSIGNABLE_ROLES`) e bloqueia a troca de perfil de contas existentes.
+ */
 export const manager = ac.newRole({
+  user: ["create", "set-role"],
   area: ["create", "update", "delete"],
   process: ["create", "update", "delete"],
   action: ["create", "update", "delete", "update-due-date"],
@@ -73,6 +79,20 @@ export const APP_ROLES: AppRole[] = [
 
 export const DEFAULT_ROLE: AppRole = "user";
 
+/** Perfis que cada perfil pode atribuir ao registrar um usuário. */
+export const ASSIGNABLE_ROLES: Record<AppRole, AppRole[]> = {
+  admin: APP_ROLES,
+  manager: ["manager", "gerente", "supervisor", "user"],
+  gerente: [],
+  supervisor: [],
+  user: [],
+};
+
+/** Pode abrir a tela de registro de usuários. */
+export function canRegisterUsers(role: string | null | undefined) {
+  return roleCan(role, { user: ["create"] });
+}
+
 export const ROLE_LABELS: Record<AppRole, string> = {
   admin: "Admin",
   manager: "Manager",
@@ -83,7 +103,7 @@ export const ROLE_LABELS: Record<AppRole, string> = {
 
 export const ROLE_DESCRIPTIONS: Record<AppRole, string> = {
   admin: "Acesso total, incluindo usuários e catálogos.",
-  manager: "Todo o Panorama: áreas, processos e plano de ação.",
+  manager: "Todo o Panorama (áreas, processos e plano de ação) e registra usuários.",
   gerente:
     "Todo o Panorama, mas não altera o prazo de ações já cadastradas (só define ao criar).",
   supervisor:

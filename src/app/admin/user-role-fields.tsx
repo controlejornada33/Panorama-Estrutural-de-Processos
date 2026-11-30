@@ -118,7 +118,10 @@ export function UserRoleFields({
   onScopeChange,
   error,
   disabled,
+  roles = APP_ROLES,
 }: {
+  /** Perfis oferecidos (manager não vê "Admin"). */
+  roles?: AppRole[];
   idPrefix: string;
   role: AppRole;
   onRoleChange: (role: AppRole) => void;
@@ -190,7 +193,7 @@ export function UserRoleFields({
           className={selectClassName}
           aria-describedby={`${idPrefix}-role-hint`}
         >
-          {APP_ROLES.map((item) => (
+          {roles.map((item) => (
             <option key={item} value={item}>
               {ROLE_LABELS[item]}
             </option>

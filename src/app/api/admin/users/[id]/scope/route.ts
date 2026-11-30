@@ -3,13 +3,16 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { emitRealtimeEvent } from "@/lib/realtime";
+import { ASSIGNABLE_ROLES, toAppRole } from "@/lib/permissions";
 
 /**
  * Áreas e processos que o admin seleciona no cadastro do usuário (supervisor e user).
  * Não tem relação com o campo "Gestor" do processo.
  * Área sem processo marcado = todos os processos da área.
  * Cada área/processo liberado tem nível "edit" (editar) ou "view" (só visualizar).
- * Somente quem tem a permissão `user:update` do Better Auth (admin) acessa.
+ * Admin (`user:update`) lê e grava sempre. Quem só registra usuários
+ * (`user:create`, ex.: manager) grava apenas no cadastro: usuário com perfil que
+ * ele pode atribuir e que ainda não tem nenhuma área/processo liberado.
  */
 
 const levelSchema = z.enum(["edit", "view"]);
@@ -22,18 +25,42 @@ const scopeSchema = z.object({
     .max(2000),
 });
 
-async function authorize() {
+async function authorize(targetUserId?: string) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user) {
     return Response.json({ error: "Não autenticado." }, { status: 401 });
   }
-  const result = await auth.api.userHasPermission({
+  const canUpdate = await auth.api.userHasPermission({
     body: { userId: session.user.id, permissions: { user: ["update"] } },
   });
-  if (!result.success) {
-    return Response.json({ error: "Acesso negado." }, { status: 403 });
+  if (canUpdate.success) return null;
+
+  // Registro feito por quem não é admin: só o acesso inicial do novo usuário.
+  if (targetUserId) {
+    const canCreate = await auth.api.userHasPermission({
+      body: { userId: session.user.id, permissions: { user: ["create"] } },
+    });
+    if (canCreate.success) {
+      const [requester, target] = await Promise.all([
+        prisma.user.findUnique({ where: { id: session.user.id }, select: { role: true } }),
+        prisma.user.findUnique({
+          where: { id: targetUserId },
+          select: {
+            role: true,
+            _count: { select: { areaScopes: true, processScopes: true } },
+          },
+        }),
+      ]);
+      const assignable = ASSIGNABLE_ROLES[toAppRole(requester?.role)];
+      const fresh =
+        target &&
+        target._count.areaScopes === 0 &&
+        target._count.processScopes === 0 &&
+        assignable.includes(toAppRole(target.role));
+      if (fresh) return null;
+    }
   }
-  return null;
+  return Response.json({ error: "Acesso negado." }, { status: 403 });
 }
 
 export async function GET(
@@ -64,9 +91,9 @@ export async function PUT(
   request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const denied = await authorize();
-  if (denied) return denied;
   const { id } = await params;
+  const denied = await authorize(id);
+  if (denied) return denied;
 
   let body: unknown;
   try {

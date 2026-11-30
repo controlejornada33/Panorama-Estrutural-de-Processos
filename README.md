@@ -78,10 +78,15 @@ Definidos com o controle de acesso do plugin `admin()` do Better Auth
 | Perfil | Escopo | Pode |
 | --- | --- | --- |
 | `admin` | tudo | tudo, incluindo usuários e catálogos |
-| `manager` | tudo | áreas, processos e plano de ação (o antigo `user`) |
+| `manager` | tudo | áreas, processos e plano de ação (o antigo `user`) e **registra usuários** (exceto admin) em `/user/novo-usuario` |
 | `gerente` | tudo | igual ao manager, mas **não altera o prazo** de ações já cadastradas (define ao criar) |
 | `supervisor` | áreas e processos liberados no cadastro | ver, criar e editar processos e ações; não gerencia áreas nem altera prazos |
 | `user` | áreas e processos liberados no cadastro | ver e editar processos e ações; não cria, não exclui, não move de área nem altera prazos |
+
+O manager recebe `user:create` e `user:set-role` (exigido pelo Better Auth para
+escolher o perfil no cadastro). Um hook em `src/lib/auth.ts` limita os perfis
+que ele atribui (`ASSIGNABLE_ROLES`) e bloqueia `/admin/set-role` para quem não
+é admin; as áreas/processos ele só grava no cadastro do novo usuário.
 
 O servidor (`/api/panorama`) recorta o documento pelo escopo e recusa (403)
 qualquer alteração que o perfil não permite (`src/lib/panorama/access-rules.ts`).

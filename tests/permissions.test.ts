@@ -1,5 +1,11 @@
 import { describe, expect, test } from "bun:test";
-import { panoramaPermissions, type AppRole } from "@/lib/permissions";
+import {
+  ASSIGNABLE_ROLES,
+  canRegisterUsers,
+  panoramaPermissions,
+  roleCan,
+  type AppRole,
+} from "@/lib/permissions";
 import {
   editableScopeJson,
   mergeScopedDocument,
@@ -345,5 +351,29 @@ describe("nível de acesso: editar × só visualizar", () => {
       areaIds: null,
       processIds: null,
     });
+  });
+});
+
+describe("registro de usuários", () => {
+  test("admin e manager registram usuários; os demais não", () => {
+    expect(canRegisterUsers("admin")).toBe(true);
+    expect(canRegisterUsers("manager")).toBe(true);
+    expect(canRegisterUsers("gerente")).toBe(false);
+    expect(canRegisterUsers("supervisor")).toBe(false);
+    expect(canRegisterUsers("user")).toBe(false);
+  });
+
+  test("manager não atribui o perfil admin", () => {
+    expect(ASSIGNABLE_ROLES.manager).not.toContain("admin");
+    expect(ASSIGNABLE_ROLES.manager).toEqual(["manager", "gerente", "supervisor", "user"]);
+    expect(ASSIGNABLE_ROLES.admin).toContain("admin");
+  });
+
+  test("manager não lista, edita, bane nem redefine senha de usuários", () => {
+    expect(roleCan("manager", { user: ["list"] })).toBe(false);
+    expect(roleCan("manager", { user: ["update"] })).toBe(false);
+    expect(roleCan("manager", { user: ["ban"] })).toBe(false);
+    expect(roleCan("manager", { user: ["set-password"] })).toBe(false);
+    expect(roleCan("manager", { user: ["delete"] })).toBe(false);
   });
 });

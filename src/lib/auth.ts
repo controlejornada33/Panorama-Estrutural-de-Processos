@@ -5,7 +5,14 @@ import { nextCookies } from "better-auth/next-js";
 import { prisma } from "@/lib/prisma";
 import { rateLimitStorage } from "@/lib/rate-limit-storage";
 import { emitRealtimeEvent } from "@/lib/realtime";
-import { ac, DEFAULT_ROLE, roles } from "@/lib/permissions";
+import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
+import {
+  ac,
+  ASSIGNABLE_ROLES,
+  DEFAULT_ROLE,
+  roles,
+  toAppRole,
+} from "@/lib/permissions";
 
 // Na Vercel, as variáveis de sistema abaixo são definidas automaticamente
 // (https://vercel.com/docs/environment-variables/system-environment-variables).
@@ -112,6 +119,37 @@ export const auth = betterAuth({
     // Cadastro público desabilitado: somente o admin cria contas.
     disableSignUp: true,
     minPasswordLength: 8,
+  },
+  hooks: {
+    // Quem não é admin (ex.: manager) registra usuários só com os perfis
+    // permitidos e não troca o perfil de contas existentes.
+    before: createAuthMiddleware(async (ctx) => {
+      if (ctx.path !== "/admin/create-user" && ctx.path !== "/admin/set-role") return;
+      const session = await getSessionFromCtx(ctx);
+      if (!session) return; // o próprio endpoint responde 401
+      // Perfil atual no banco (o cookie de sessão pode estar desatualizado).
+      const current = await prisma.user.findUnique({
+        where: { id: session.user.id },
+        select: { role: true },
+      });
+      const role = toAppRole(current?.role);
+      if (role === "admin") return;
+      if (ctx.path === "/admin/set-role") {
+        throw new APIError("FORBIDDEN", {
+          message: "Somente administradores alteram o perfil de usuários.",
+        });
+      }
+      const body = (ctx.body ?? {}) as { role?: unknown; data?: { role?: unknown } };
+      const requested = body.role ?? body.data?.role ?? DEFAULT_ROLE;
+      const list = (Array.isArray(requested) ? requested : String(requested).split(","))
+        .map((item) => String(item).trim());
+      const allowed = ASSIGNABLE_ROLES[role];
+      if (list.some((item) => !allowed.includes(item as never))) {
+        throw new APIError("FORBIDDEN", {
+          message: "Seu perfil não pode registrar usuários com esse perfil.",
+        });
+      }
+    }),
   },
   // Atualização em tempo real para outras sessões quando um usuário é criado/editado.
   databaseHooks: {

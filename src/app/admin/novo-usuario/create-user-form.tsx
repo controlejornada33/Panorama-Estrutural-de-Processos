@@ -23,6 +23,10 @@ import {
 type CreateUserFormProps = {
   onSuccess?: () => void;
   onCancel?: () => void;
+  /** Perfis que quem está registrando pode atribuir (padrão: todos). */
+  allowedRoles?: AppRole[];
+  /** Destino após registrar / ao cancelar, quando não há onSuccess/onCancel. */
+  returnTo?: string;
 };
 
 /**
@@ -30,7 +34,12 @@ type CreateUserFormProps = {
  * A conta é criada pelo plugin `admin()` do Better Auth (`createUser`) com o perfil
  * escolhido; supervisor/usuário recebem em seguida as áreas e processos liberados.
  */
-export function CreateUserForm({ onSuccess, onCancel }: CreateUserFormProps) {
+export function CreateUserForm({
+  onSuccess,
+  onCancel,
+  allowedRoles,
+  returnTo = "/admin",
+}: CreateUserFormProps) {
   const router = useRouter();
   const queryClient = useQueryClient();
   const [name, setName] = useState("");
@@ -101,7 +110,7 @@ export function CreateUserForm({ onSuccess, onCancel }: CreateUserFormProps) {
         return;
       }
 
-      router.push("/admin");
+      router.push(returnTo);
       router.refresh();
     } catch {
       setError("Não foi possível conectar ao servidor. Tente novamente.");
@@ -176,6 +185,7 @@ export function CreateUserForm({ onSuccess, onCancel }: CreateUserFormProps) {
 
       <UserRoleFields
         idPrefix="create-user"
+        roles={allowedRoles}
         role={role}
         onRoleChange={setRole}
         scope={scope}
@@ -199,7 +209,7 @@ export function CreateUserForm({ onSuccess, onCancel }: CreateUserFormProps) {
           </Button>
         ) : (
           <Link
-            href="/admin"
+            href={returnTo}
             className={buttonVariants({ variant: "outline" })}
           >
             Cancelar

@@ -2,7 +2,7 @@
 
 import { useRouter } from "next/navigation";
 import { useState } from "react";
-import { ChevronDown, LogOut, ShieldCheck } from "lucide-react";
+import { ChevronDown, LogOut, ShieldCheck, UserPlus } from "lucide-react";
 import { cn } from "cn";
 import {
   DropdownMenu,
@@ -12,6 +12,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { authClient } from "@/lib/auth-client";
+import { canRegisterUsers, ROLE_LABELS, toAppRole } from "@/lib/permissions";
 
 export type HeaderUser = {
   name: string;
@@ -36,6 +37,8 @@ export function UserMenu({
   const router = useRouter();
   const [isSigningOut, setIsSigningOut] = useState(false);
   const isAdmin = user.role === "admin";
+  // Manager (e outros com `user:create`, exceto admin, que usa o painel /admin).
+  const showRegister = !isAdmin && canRegisterUsers(user.role);
   const isNavy = variant === "navy";
 
   async function handleSignOut() {
@@ -104,11 +107,25 @@ export function UserMenu({
                 <ShieldCheck className="size-2.5" />
                 Administrador
               </span>
-            ) : null}
+            ) : (
+              <span className="mt-1.5 inline-flex items-center rounded-full bg-secondary px-1.5 py-0.5 text-[10px] font-medium text-secondary-foreground">
+                {ROLE_LABELS[toAppRole(user.role)]}
+              </span>
+            )}
           </div>
         </div>
 
         <DropdownMenuSeparator />
+
+        {showRegister ? (
+          <>
+            <DropdownMenuItem onClick={() => router.push("/user/novo-usuario")}>
+              <UserPlus />
+              Registrar usuário
+            </DropdownMenuItem>
+            <DropdownMenuSeparator />
+          </>
+        ) : null}
 
         <DropdownMenuItem
           variant="destructive"
