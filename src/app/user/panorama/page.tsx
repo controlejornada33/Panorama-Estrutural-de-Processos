@@ -292,6 +292,9 @@ export default function PanoramaPage() {
           })}
         </div>
 
+        {/* Celular: linha divisória entre os filtros e as ações abaixo. */}
+        <div aria-hidden="true" className="h-px basis-full bg-border sm:hidden" />
+
         {/* Fica junto dos filtros que limpa (como no Plano de Ação),
             não ao lado do botão principal. */}
         {filtersActive ? (
