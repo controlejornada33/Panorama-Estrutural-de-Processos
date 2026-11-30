@@ -1931,7 +1931,8 @@ function getOptionColorStyle(
   if (!color) return undefined;
   return {
     backgroundColor: `color-mix(in oklab, ${color} 12%, transparent)`,
-    color: `color-mix(in oklab, ${color} 75%, var(--foreground))`,
+    // `--option-tint` é 75% no claro e menor no escuro, para manter o contraste.
+    color: `color-mix(in oklab, ${color} var(--option-tint, 75%), var(--foreground))`,
   };
 }
 
