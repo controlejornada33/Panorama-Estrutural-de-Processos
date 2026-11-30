@@ -25,6 +25,9 @@ const MAX_TTL = Number(process.env.CACHE_MAX_TTL_SECONDS || 60 * 60 * 24);
 let clientPromise = null;
 let lastErrorLog = 0;
 
+/** Timeout para conectar: falha do Redis vira cache miss, nunca trava a request. */
+const CONNECT_TIMEOUT_MS = Number(process.env.REDIS_CONNECT_TIMEOUT_MS || 2_000);
+
 function logError(message, error) {
   // Evita inundar o log quando o Redis está fora do ar.
   const now = Date.now();
