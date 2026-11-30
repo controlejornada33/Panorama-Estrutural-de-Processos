@@ -36,23 +36,69 @@ function logError(message, error) {
   console.warn(`[cache] ${message}:`, error?.message ?? error);
 }
 
+function hostnameOf(url) {
+  try {
+    return new URL(url).hostname || undefined;
+  } catch {
+    return undefined;
+  }
+}
+
+/**
+ * Rejeita se `promise` não resolver em `ms`. Usado para nunca ficar preso
+ * esperando uma conexão que não termina (ex.: Redis fora do ar reconectando).
+ */
+function withTimeout(promise, ms, onTimeout) {
+  let timer;
+  const timeout = new Promise((_, reject) => {
+    timer = setTimeout(() => {
+      if (onTimeout) onTimeout();
+      reject(new Error(`Timeout após ${ms}ms`));
+    }, ms);
+  });
+  return Promise.race([promise, timeout]).finally(() => clearTimeout(timer));
+}
+
 async function getClient() {
   if (!process.env.REDIS_URL) return null;
   if (!clientPromise) {
+    const redisUrl = process.env.REDIS_URL;
     const client = createClient({
-      url: process.env.REDIS_URL,
+      url: redisUrl,
       socket: {
+        // Necessário em Redis TLS que roteia por SNI (ex.: rediss://...):
+        // sem `servername`, a conexão falha com "ERR TLS SNI required".
+        servername: hostnameOf(redisUrl),
         connectTimeout: 2_000,
-        // Reconecta com espera crescente (até 5 s) sem derrubar o processo.
-        reconnectStrategy: (retries) => Math.min(retries * 200, 5_000),
+        // Reconecta com espera crescente (até 5 s) sem derrubar o processo,
+        // mas desiste da conexão inicial para virar cache miss.
+        reconnectStrategy: (retries) =>
+          retries < 3 ? Math.min(retries * 200, 1_000) : false,
       },
     });
     client.on("error", (error) => logError("Erro no Redis", error));
-    clientPromise = client.connect().catch((error) => {
-      logError("Não foi possível conectar ao Redis", error);
-      clientPromise = null;
-      return null;
-    });
+    clientPromise = withTimeout(
+      client.connect(),
+      CONNECT_TIMEOUT_MS,
+      () => {
+        try {
+          client.destroy();
+        } catch {
+          // ignora
+        }
+      },
+    )
+      .then(() => client)
+      .catch((error) => {
+        logError("Não foi possível conectar ao Redis", error);
+        try {
+          client.destroy();
+        } catch {
+          // ignora
+        }
+        clientPromise = null;
+        return null;
+      });
   }
   const client = await clientPromise;
   return client && client.isReady ? client : null;
