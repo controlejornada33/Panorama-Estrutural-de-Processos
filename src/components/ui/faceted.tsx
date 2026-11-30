@@ -276,10 +276,7 @@ function FacetedTrigger({
   return (
     <PopoverTrigger
       data-slot="faceted-trigger"
-      className={cn(
-        "justify-between text-left has-[>[data-slot=faceted-value]]:transition-[color,background-color,border-color,box-shadow] has-[>[data-slot=faceted-value]>[data-slot=faceted-badge-list]]:pl-1",
-        className,
-      )}
+      className={cn("justify-between text-left has-[>[data-slot=faceted-value]]:transition-[color,background-color,border-color,box-shadow] has-[>[data-slot=faceted-value]>[data-slot=faceted-badge-list]]:pl-1", className)}
       {...props}
     />
   );
@@ -318,21 +315,21 @@ function FacetedValue({
       )}
     >
       {multiple && values.length > 0 ? (
-        <FacetedBadgeList className="min-w-0 flex-nowrap">
+        <FacetedBadgeList>
           {values.length > 2 ? (
-            <FacetedBadge>
-              <bdi>{values.length} selected</bdi>
-            </FacetedBadge>
+            <FacetedBadge>{values.length} selected</FacetedBadge>
           ) : (
             selected.map((selectedItem) => (
               <FacetedBadge key={selectedItem.value}>
-                <bdi className="truncate">{selectedItem.label}</bdi>
+                <span className="truncate">{selectedItem.label}</span>
               </FacetedBadge>
             ))
           )}
         </FacetedBadgeList>
       ) : (
-        <bdi className="truncate">{item ? item.label : placeholder}</bdi>
+        <span className="truncate">
+          {item ? item.label : placeholder}
+        </span>
       )}
       <ChevronDown className="ml-auto size-4 shrink-0 text-muted-foreground" />
     </span>
@@ -346,10 +343,7 @@ function FacetedBadgeList({
   return (
     <div
       data-slot="faceted-badge-list"
-      className={cn(
-        "flex w-max max-w-full flex-wrap items-center gap-1",
-        className,
-      )}
+      className={cn("flex w-max max-w-full flex-wrap items-center gap-1", className)}
       {...props}
     />
   );
@@ -368,10 +362,7 @@ function FacetedBadge({
     },
     props: mergeProps<"span">(
       {
-        className: cn(
-          "flex h-[calc(--spacing(5.25))] w-fit max-w-full min-w-0 items-center justify-center gap-1 rounded-sm bg-input/60 px-1.5 text-xs font-medium whitespace-nowrap text-foreground [&_svg]:pointer-events-none [&_svg]:size-3 [&_svg]:shrink-0",
-          className,
-        ),
+        className: cn("flex h-[calc(--spacing(5.25))] w-fit max-w-full min-w-0 items-center justify-center gap-1 rounded-sm bg-input/60 px-1.5 text-xs font-medium whitespace-nowrap text-foreground [&_svg]:pointer-events-none [&_svg]:size-3 [&_svg]:shrink-0", className),
       },
       props,
     ),
@@ -489,10 +480,7 @@ function FacetedInput({
         <CommandPrimitive.Input
           ref={composedRef}
           data-slot="faceted-input"
-          className={cn(
-            "h-full w-full bg-transparent text-sm outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50",
-            className,
-          )}
+          className={cn("h-full w-full bg-transparent text-sm outline-hidden placeholder:text-muted-foreground disabled:cursor-not-allowed disabled:opacity-50", className)}
           {...props}
         />
       </div>
@@ -538,10 +526,7 @@ function FacetedLoading({
   return (
     <CommandPrimitive.Loading
       data-slot="faceted-loading"
-      className={cn(
-        "py-6 text-center text-sm text-muted-foreground",
-        className,
-      )}
+      className={cn("py-6 text-center text-sm text-muted-foreground", className)}
       {...props}
     />
   );
@@ -570,35 +555,44 @@ function FacetedCommandItem({
   const optionId = React.useId();
 
   return (
-    <CommandPrimitive.Item disabled={disabled} className={cn(
-              "group/command-item relative flex cursor-default items-center gap-1.5 rounded-md px-1.5 py-1 text-sm outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-selected:bg-muted data-selected:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-selected:*:[svg]:text-foreground",
-              className,
-            )} {...mergeProps<"div">(
-              {
-                onPointerDownCapture(event) {
-                  // A focusable item steals the input on pointerdown.
-                  event.preventDefault();
-                  if (event.pointerType === "touch") return;
-                  event.currentTarget
-                    .closest("[cmdk-root]")
-                    ?.querySelector<HTMLInputElement>("[cmdk-input]")
-                    ?.focus();
-                },
-                onMouseDown(event) {
-                  // iOS Safari can emit a synthetic mousedown without a pointerdown.
-                  event.preventDefault();
-                },
-              },
-              { onPointerDownCapture, onMouseDown },
-            )} onSelect={onSelect} {...props} render={<div role="none" aria-disabled={disabled || undefined} />}><div
-                role="option"
-                id={optionId}
-                aria-selected={selected}
-                aria-disabled={disabled || undefined}
-                className="justify-[inherit] flex min-w-0 flex-1 items-center gap-[inherit] group-data-selected/command-item:*:[svg]:text-foreground"
-              >
-                {children}
-              </div></CommandPrimitive.Item>
+    <CommandPrimitive.Item
+      disabled={disabled}
+      className={cn("relative flex cursor-default items-center gap-1.5 rounded-md px-1.5 py-1 text-sm outline-hidden select-none data-[disabled=true]:pointer-events-none data-[disabled=true]:opacity-50 data-selected:bg-muted data-selected:text-foreground [&_svg]:pointer-events-none [&_svg]:shrink-0 [&_svg:not([class*='size-'])]:size-4 data-selected:*:[svg]:text-foreground group/command-item", className)}
+      {...mergeProps<"div">(
+        {
+          onPointerDownCapture(event) {
+            // A focusable item steals the input on pointerdown.
+            event.preventDefault();
+            if (event.pointerType === "touch") return;
+            event.currentTarget
+              .closest("[cmdk-root]")
+              ?.querySelector<HTMLInputElement>("[cmdk-input]")
+              ?.focus();
+          },
+          onMouseDown(event) {
+            // iOS Safari can emit a synthetic mousedown without a pointerdown.
+            event.preventDefault();
+          },
+        },
+        { onPointerDownCapture, onMouseDown },
+      )}
+      onSelect={onSelect}
+      {...props}
+      {...{ asChild: true }}
+    >
+      {/* cmdk marks the highlighted item with aria-selected, so the option is an inner element. */}
+      <div role="none" aria-disabled={disabled || undefined}>
+        <div
+          role="option"
+          id={optionId}
+          aria-selected={selected}
+          aria-disabled={disabled || undefined}
+          className="justify-[inherit] flex min-w-0 flex-1 items-center gap-[inherit] group-data-selected/command-item:*:[svg]:text-foreground"
+        >
+          {children}
+        </div>
+      </div>
+    </CommandPrimitive.Item>
   );
 }
 
@@ -639,10 +633,7 @@ function FacetedItemIndicator({
   return (
     <span
       data-slot="faceted-item-indicator"
-      className={cn(
-        "ml-auto grid place-items-center *:col-start-1 *:row-start-1",
-        className,
-      )}
+      className={cn("ml-auto grid place-items-center *:col-start-1 *:row-start-1", className)}
       {...props}
     >
       {children != null && (
