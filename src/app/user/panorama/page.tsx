@@ -45,6 +45,8 @@ type ActionDialogState = {
   action: Action | null;
   processId?: string;
   areaId?: string;
+  /** Aberto a partir do formulário de processo: fica por cima dele. */
+  fromProcess?: boolean;
 } | null;
 
 export default function PanoramaPage() {
@@ -155,18 +157,32 @@ export default function PanoramaPage() {
     setProcessDialog({ process, areaId: process.areaId });
   }
 
+  // O formulário de processo continua aberto por baixo: ao cancelar ou salvar
+  // a ação, o usuário volta para ele exatamente como estava.
   function handleCreateAction(processId: string) {
     const process = processes.find((item) => item.id === processId);
-    setProcessDialog(null);
     setActionDialog({
       action: null,
       processId,
       areaId: process?.areaId,
+      fromProcess: true,
     });
   }
 
   const filtersActive =
     statusFilter !== "todos" || dimensionFilter !== "todas";
+
+  const actionDialogElement = (
+    <ActionDialog
+      open={actionDialog !== null}
+      onOpenChange={(open) => {
+        if (!open) setActionDialog(null);
+      }}
+      action={actionDialog?.action ?? null}
+      defaultProcessId={actionDialog?.processId}
+      defaultAreaId={actionDialog?.areaId}
+    />
+  );
 
   // Colunas pela quantidade de áreas: sem coluna vazia sobrando à direita.
   const areaGridClass =
@@ -737,22 +753,23 @@ export default function PanoramaPage() {
       <ProcessDialog
         open={processDialog !== null}
         onOpenChange={(open) => {
-          if (!open) setProcessDialog(null);
+          if (!open) {
+            setProcessDialog(null);
+            if (actionDialog?.fromProcess) setActionDialog(null);
+          }
         }}
         process={processDialog?.process ?? null}
         defaultAreaId={processDialog?.areaId}
         onCreateAction={handleCreateAction}
-      />
+        onOpenAction={(action) =>
+          setActionDialog({ action, fromProcess: true })
+        }
+      >
+        {/* Aninhado: renderizado dentro do formulário de processo. */}
+        {actionDialog?.fromProcess ? actionDialogElement : null}
+      </ProcessDialog>
 
-      <ActionDialog
-        open={actionDialog !== null}
-        onOpenChange={(open) => {
-          if (!open) setActionDialog(null);
-        }}
-        action={actionDialog?.action ?? null}
-        defaultProcessId={actionDialog?.processId}
-        defaultAreaId={actionDialog?.areaId}
-      />
+      {actionDialog?.fromProcess ? null : actionDialogElement}
     </PanoramaShell>
   );
 }

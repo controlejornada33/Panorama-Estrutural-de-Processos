@@ -1,3 +1,5 @@
+import { createElement, forwardRef, type ComponentProps } from "react";
+import { DynamicIcon, iconNames, type IconName } from "lucide-react/dynamic";
 import {
   Activity,
   BadgeDollarSign,
@@ -67,6 +69,7 @@ import {
 
 export type IconCategoryID =
   | "todos"
+  | "lucide"
   | "transporte"
   | "documentos"
   | "pessoas"
@@ -75,7 +78,7 @@ export type IconCategoryID =
   | "operacao";
 
 export const ICON_CATEGORIES: { id: IconCategoryID; label: string }[] = [
-  { id: "todos", label: "Todos" },
+  { id: "todos", label: "Sugeridos" },
   { id: "transporte", label: "Transporte" },
   { id: "documentos", label: "Documentos" },
   { id: "pessoas", label: "Pessoas" },
@@ -87,7 +90,7 @@ export const ICON_CATEGORIES: { id: IconCategoryID; label: string }[] = [
 export type PanoramaIcon = {
   name: string;
   label: string;
-  category: Exclude<IconCategoryID, "todos">;
+  category: Exclude<IconCategoryID, "todos" | "lucide">;
   Icon: LucideIcon;
 };
 
@@ -225,9 +228,68 @@ export const PANORAMA_ICONS: PanoramaIcon[] = [
 
 const ICON_BY_NAME = new Map(PANORAMA_ICONS.map((item) => [item.name, item]));
 
+/** Todos os nomes válidos do Lucide, incluindo aliases antigos já salvos. */
+const LUCIDE_NAMES = new Set<string>(iconNames);
+
+export function isLucideIconName(name: string) {
+  return LUCIDE_NAMES.has(name);
+}
+
+// Um componente por nome, criado uma vez: identidade estável entre renders
+// (senão o React remontaria o ícone a cada renderização).
+const dynamicIcons = new Map<string, LucideIcon>();
+
+function getDynamicIcon(name: string): LucideIcon {
+  let Icon = dynamicIcons.get(name);
+  if (!Icon) {
+    Icon = forwardRef<SVGSVGElement, ComponentProps<LucideIcon>>(
+      function LucideDynamicIcon({ className, style, ...props }, ref) {
+        return (
+          <DynamicIcon
+            {...props}
+            ref={ref}
+            name={name as IconName}
+            className={className}
+            style={style}
+            // Enquanto o arquivo do ícone carrega, reserva o espaço (sem pular).
+            fallback={() => (
+              <span
+                aria-hidden="true"
+                className={className}
+                style={{ display: "inline-block", ...style }}
+              />
+            )}
+          />
+        );
+      },
+    ) as LucideIcon;
+    Icon.displayName = `LucideIcon(${name})`;
+    dynamicIcons.set(name, Icon);
+  }
+  return Icon;
+}
+
+/**
+ * Ícones sugeridos carregam junto com a página; qualquer outro ícone do
+ * Lucide é carregado sob demanda, só quando aparece na tela.
+ */
 export function getIcon(name: string | undefined | null): LucideIcon {
   if (!name) return Layers;
-  return ICON_BY_NAME.get(name)?.Icon ?? Layers;
+  const curated = ICON_BY_NAME.get(name);
+  if (curated) return curated.Icon;
+  if (LUCIDE_NAMES.has(name)) return getDynamicIcon(name);
+  return Layers;
+}
+
+/**
+ * Renderiza um ícone pelo nome. Use no lugar de `const Icon = getIcon(n)` quando
+ * o nome muda a cada item (ex.: listas), sem recriar componentes no render.
+ */
+export function IconByName({
+  name,
+  ...props
+}: { name: string | undefined | null } & ComponentProps<LucideIcon>) {
+  return createElement(getIcon(name), props);
 }
 
 export function getIconLabel(name: string | undefined | null) {

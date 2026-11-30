@@ -320,6 +320,13 @@ export function PanoramaProvider({ children }: { children: ReactNode }) {
               }
             : process,
         ),
+        // As ações guardam a área própria: ao mover o processo de área, elas
+        // acompanham, senão Panorama e Plano de Ação passam a divergir.
+        actions: previous.actions.map((action) =>
+          action.processId === id && action.areaId !== input.areaId
+            ? { ...action, areaId: input.areaId }
+            : action,
+        ),
       }));
     },
     [mutate],
