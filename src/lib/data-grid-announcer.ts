@@ -86,24 +86,24 @@ export function destroyAnnouncer() {
 
 export const defaultDataGridMessages: DataGridMessages = {
   sorted: getSortedMessage,
-  rowSelected: (rowNumber) => `Row ${rowNumber} selected`,
-  rowDeselected: (rowNumber) => `Row ${rowNumber} deselected`,
+  rowSelected: (rowNumber) => `Linha ${rowNumber} selecionada`,
+  rowDeselected: (rowNumber) => `Linha ${rowNumber} desmarcada`,
   rowsSelected: (count) =>
-    count === 0 ? "No rows selected" : `${pluralize(count, "row")} selected`,
-  allRowsSelected: () => "All rows selected",
+    count === 0 ? "Nenhuma linha selecionada" : `${pluralize(count, "linha")} selecionada${count === 1 ? "" : "s"}`,
+  allRowsSelected: () => "Todas as linhas selecionadas",
   cellsEdited: (count, columnLabel) =>
     count === 1 && columnLabel
-      ? `${columnLabel} updated`
-      : `${pluralize(count, "cell")} updated`,
-  rowsAdded: (count) => `${pluralize(count, "row")} added`,
-  rowsDeleted: (count) => `${pluralize(count, "row")} deleted`,
-  undone: (change) => `Undo: ${change}`,
-  redone: (change) => `Redo: ${change}`,
+      ? `${columnLabel} atualizado`
+      : `${pluralize(count, "célula")} atualizada${count === 1 ? "" : "s"}`,
+  rowsAdded: (count) => `${pluralize(count, "linha")} adicionada${count === 1 ? "" : "s"}`,
+  rowsDeleted: (count) => `${pluralize(count, "linha")} excluída${count === 1 ? "" : "s"}`,
+  undone: (change) => `Desfeito: ${change}`,
+  redone: (change) => `Refeito: ${change}`,
   cellsPasted: ({ cellCount, addedRowCount, skippedCount }) =>
     [
-      `${pluralize(cellCount, "cell")} pasted`,
-      skippedCount > 0 ? `${skippedCount.toLocaleString()} skipped` : "",
-      addedRowCount > 0 ? `${pluralize(addedRowCount, "row")} added` : "",
+      `${pluralize(cellCount, "célula")} colada${cellCount === 1 ? "" : "s"}`,
+      skippedCount > 0 ? `${skippedCount.toLocaleString("pt-BR")} ignorada${skippedCount === 1 ? "" : "s"}` : "",
+      addedRowCount > 0 ? `${pluralize(addedRowCount, "linha")} adicionada${addedRowCount === 1 ? "" : "s"}` : "",
     ]
       .filter(Boolean)
       .join(", "),
@@ -219,14 +219,14 @@ function flush(current: Announcer, region: LiveRegion) {
 }
 
 function getSortedMessage(sorting: SortDescription[]) {
-  if (sorting.length === 0) return "Sorting cleared";
-  return `Sorted by ${sorting
-    .map(({ label, desc }) => `${label}, ${desc ? "descending" : "ascending"}`)
-    .join(", then by ")}`;
+  if (sorting.length === 0) return "Ordenação removida";
+  return `Ordenado por ${sorting
+    .map(({ label, desc }) => `${label}, ${desc ? "decrescente" : "crescente"}`)
+    .join(", depois por ")}`;
 }
 
 function pluralize(count: number, noun: string) {
-  return `${count.toLocaleString()} ${noun}${count === 1 ? "" : "s"}`;
+  return `${count.toLocaleString("pt-BR")} ${noun}${count === 1 ? "" : "s"}`;
 }
 
 function getIsEmptyCellValue(value: unknown) {

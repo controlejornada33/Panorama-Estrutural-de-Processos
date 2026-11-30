@@ -202,7 +202,7 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
           >
             <ChevronUpIcon
             />
-            Sort ascending
+            Ordenar crescente
           </DropdownMenuCheckboxItem>
           <DropdownMenuCheckboxItem
             className="relative ltr:pr-8 ltr:pl-2 rtl:pr-2 rtl:pl-8 [&_svg]:text-muted-foreground [&>span:first-child]:ltr:right-2 [&>span:first-child]:ltr:left-auto [&>span:first-child]:rtl:right-auto [&>span:first-child]:rtl:left-2"
@@ -211,7 +211,7 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
           >
             <ChevronDownIcon
             />
-            Sort descending
+            Ordenar decrescente
           </DropdownMenuCheckboxItem>
           {sortDirection && (
             <DropdownMenuItem
@@ -220,7 +220,7 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
             >
               <XIcon
               />
-              Remove sort
+              Remover ordenação
             </DropdownMenuItem>
           )}
         </DropdownMenuGroup>
@@ -250,7 +250,9 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
                     <PinIcon
                     />
                   )}
-                  {isPinned ? `Unpin from ${side}` : `Pin to ${side}`}
+                  {isPinned
+                    ? `Desafixar da ${side === "left" ? "esquerda" : "direita"}`
+                    : `Fixar à ${side === "left" ? "esquerda" : "direita"}`}
                 </DropdownMenuItem>
               );
             })}
@@ -268,7 +270,7 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
             >
               <ArrowLeftIcon
               />
-              Move left
+              Mover para a esquerda
             </DropdownMenuItem>
             <DropdownMenuItem
               className="[&_svg]:text-muted-foreground"
@@ -277,7 +279,7 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
             >
               <ArrowRightIcon
               />
-              Move right
+              Mover para a direita
             </DropdownMenuItem>
           </DropdownMenuGroup>
         </>
@@ -291,7 +293,7 @@ function DataGridColumnMenuItems<TData extends RowData, TValue>({
           >
             <EyeOffIcon
             />
-            Hide column
+            Ocultar coluna
           </DropdownMenuItem>
         </>
       )}
@@ -385,7 +387,7 @@ function DataGridColumnResizerImpl<TData extends RowData, TValue>({
     <div
       role="separator"
       aria-orientation="vertical"
-      aria-label={`Resize ${label} column`}
+      aria-label={`Redimensionar coluna ${label}`}
       aria-valuenow={header.column.getSize()}
       aria-valuemin={minSize}
       aria-valuemax={Number.isFinite(maxSize) ? maxSize : undefined}

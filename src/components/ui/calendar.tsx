@@ -8,6 +8,7 @@ import {
   type DayButton,
   type Locale,
 } from "react-day-picker"
+import { ptBR } from "react-day-picker/locale"
 
 import { Button, buttonVariants } from "@/components/ui/button"
 import { ChevronLeftIcon, ChevronRightIcon, ChevronDownIcon } from "lucide-react"
@@ -18,7 +19,9 @@ function Calendar({
   showOutsideDays = true,
   captionLayout = "label",
   buttonVariant = "ghost",
-  locale,
+  // Português (Brasil) por padrão: nomes de mês/dia, rótulos de acessibilidade
+  // e semana começando no domingo. Pode ser sobrescrito via prop.
+  locale = ptBR,
   formatters,
   components,
   ...props

@@ -479,7 +479,7 @@ function DataGridViewport<TData extends RowData>({
   return (
     <div
       role="grid"
-      aria-label={ariaLabel || (ariaLabelledBy ? undefined : "Data grid")}
+      aria-label={ariaLabel || (ariaLabelledBy ? undefined : "Grade de dados")}
       aria-labelledby={ariaLabelledBy || undefined}
       aria-describedby={ariaDescribedBy}
       aria-rowcount={rows.length + headerRowCount + (hasFooter ? 1 : 0)}
@@ -571,7 +571,7 @@ function DataGridViewport<TData extends RowData>({
             >
               <div className="sticky inset-s-0 flex items-center gap-2 px-3 text-muted-foreground">
                 <Plus className="size-3.5" />
-                <span className="text-sm">Add row</span>
+                <span className="text-sm">Adicionar linha</span>
               </div>
             </div>
           </div>

@@ -475,25 +475,25 @@ export function getColumnVariantLabel(meta?: DataGridColumnMeta): {
 } | null {
   switch (meta?.variant) {
     case "text":
-      return { label: "Short text", icon: BaselineIcon };
+      return { label: "Texto curto", icon: BaselineIcon };
     case "long-text":
-      return { label: "Long text", icon: TextInitialIcon };
+      return { label: "Texto longo", icon: TextInitialIcon };
     case "number":
-      return { label: "Number", icon: HashIcon };
+      return { label: "Número", icon: HashIcon };
     case "url":
       return { label: "URL", icon: LinkIcon };
     case "boolean":
       return meta.control === "switch"
-        ? { label: "Switch", icon: ToggleRightIcon }
-        : { label: "Checkbox", icon: CheckSquareIcon };
+        ? { label: "Interruptor", icon: ToggleRightIcon }
+        : { label: "Caixa de seleção", icon: CheckSquareIcon };
     case "select":
-      return { label: "Select", icon: ListIcon };
+      return { label: "Seleção", icon: ListIcon };
     case "multi-select":
-      return { label: "Multi-select", icon: ListChecksIcon };
+      return { label: "Seleção múltipla", icon: ListChecksIcon };
     case "date":
-      return { label: "Date", icon: CalendarIcon };
+      return { label: "Data", icon: CalendarIcon };
     case "file":
-      return { label: "File", icon: FileIcon };
+      return { label: "Arquivo", icon: FileIcon };
     default:
       return null;
   }

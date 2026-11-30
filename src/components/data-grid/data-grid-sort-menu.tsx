@@ -53,8 +53,8 @@ import { ArrowDownUp, ChevronsUpDown, Trash2, GripVertical } from "lucide-react"
 const SORT_SHORTCUT_KEY = "s";
 const REMOVE_SORT_SHORTCUTS = new Set(["backspace", "delete"]);
 const SORT_ORDERS = [
-  { label: "Asc", value: "asc" },
-  { label: "Desc", value: "desc" },
+  { label: "Crescente", value: "asc" },
+  { label: "Decrescente", value: "desc" },
 ];
 
 interface DataGridSortMenuProps<
@@ -230,7 +230,7 @@ function DataGridSortMenuContent<TData extends RowData>({
           }
         >
           <ArrowDownUp className="text-muted-foreground" />
-          Sort
+          Ordenar
           {sorting.length > 0 && (
             <Badge
               variant="secondary"
@@ -252,7 +252,7 @@ function DataGridSortMenuContent<TData extends RowData>({
         >
           <div className="flex flex-col gap-1">
             <h2 id={labelId} className="leading-none font-medium">
-              {sorting.length > 0 ? "Sort by" : "No sorting applied"}
+              {sorting.length > 0 ? "Ordenar por" : "Nenhuma ordenação aplicada"}
             </h2>
             <p
               id={descriptionId}
@@ -262,8 +262,8 @@ function DataGridSortMenuContent<TData extends RowData>({
               )}
             >
               {sorting.length > 0
-                ? "Modify sorting to organize your rows."
-                : "Add sorting to organize your rows."}
+                ? "Altere a ordenação para organizar as linhas."
+                : "Adicione uma ordenação para organizar as linhas."}
             </p>
           </div>
           {sorting.length > 0 && (
@@ -291,11 +291,11 @@ function DataGridSortMenuContent<TData extends RowData>({
           )}
           <div className="flex w-full items-center gap-2">
             <Button onClick={onSortAdd} disabled={columns.length === 0}>
-              Add sort
+              Adicionar ordenação
             </Button>
             {sorting.length > 0 && (
               <Button variant="outline" onClick={onSortingReset}>
-                Reset sorting
+                Limpar ordenação
               </Button>
             )}
           </div>
@@ -304,7 +304,7 @@ function DataGridSortMenuContent<TData extends RowData>({
       <SortableOverlay>
         <div dir={dir} className="flex items-center gap-2">
           <div className="h-8 w-44 rounded-lg bg-primary/10" />
-          <div className="h-8 w-24 rounded-lg bg-primary/10" />
+          <div className="h-8 w-34 rounded-lg bg-primary/10" />
           <div className="size-8 shrink-0 rounded-lg bg-primary/10" />
           <div className="size-8 shrink-0 rounded-lg bg-primary/10" />
         </div>
@@ -403,9 +403,9 @@ function DataTableSortItem({
           dir={dir}
           className="w-auto max-w-80 min-w-(--anchor-width)"
         >
-          <FacetedInput placeholder="Search fields..." />
+          <FacetedInput placeholder="Buscar campos..." />
           <FacetedList>
-            <FacetedEmpty>No fields found.</FacetedEmpty>
+            <FacetedEmpty>Nenhum campo encontrado.</FacetedEmpty>
             <FacetedGroup>
               {columns.map((column) => (
                 <FacetedItem
@@ -433,8 +433,8 @@ function DataTableSortItem({
       >
         <SelectTrigger
           aria-controls={directionListboxId}
-          aria-label={`${label} sort direction`}
-          className="w-24 shrink-0"
+          aria-label={`Direção da ordenação de ${label}`}
+          className="w-34 shrink-0"
         >
           <SelectValue />
         </SelectTrigger>
@@ -453,7 +453,7 @@ function DataTableSortItem({
       </Select>
       <Button
         aria-controls={sortItemId}
-        aria-label={`Remove ${label} sort`}
+        aria-label={`Remover ordenação de ${label}`}
         variant="outline"
         size="icon"
         className="shrink-0"
@@ -463,7 +463,7 @@ function DataTableSortItem({
         />
       </Button>
       <SortableItemHandle
-        aria-label={`Reorder ${label} sort`}
+        aria-label={`Reordenar ordenação de ${label}`}
         render={<Button variant="outline" size="icon" className="shrink-0" />}
       >
         <GripVertical

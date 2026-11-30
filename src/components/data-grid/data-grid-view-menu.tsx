@@ -63,17 +63,16 @@ export function DataGridViewMenu<TData extends RowData>({
           <FacetedTrigger
             render={
               <Button
-                aria-label="Toggle columns"
+                aria-label="Exibir/ocultar colunas"
                 role="combobox"
                 dir={dir}
                 variant="outline"
-                className="ms-auto"
                 disabled={disabled}
               />
             }
           >
             <Settings2 className="text-muted-foreground" />
-            View
+            Colunas
           </FacetedTrigger>
           <FacetedContent
             dir={dir}
@@ -81,9 +80,9 @@ export function DataGridViewMenu<TData extends RowData>({
             className={cn("w-44", className)}
             {...props}
           >
-            <FacetedInput placeholder="Search columns..." />
+            <FacetedInput placeholder="Buscar colunas..." />
             <FacetedList>
-              <FacetedEmpty>No columns found.</FacetedEmpty>
+              <FacetedEmpty>Nenhuma coluna encontrada.</FacetedEmpty>
               <FacetedGroup>
                 {columns.map((column) => (
                   <FacetedItem

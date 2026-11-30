@@ -18,64 +18,64 @@ export const TEXT_FILTER_OPERATORS: readonly {
   label: string;
   value: TextFilterOperator;
 }[] = [
-  { label: "Contains", value: "contains" },
-  { label: "Does not contain", value: "notContains" },
-  { label: "Is", value: "equals" },
-  { label: "Is not", value: "notEquals" },
-  { label: "Starts with", value: "startsWith" },
-  { label: "Ends with", value: "endsWith" },
-  { label: "Is empty", value: "isEmpty" },
-  { label: "Is not empty", value: "isNotEmpty" },
+  { label: "Contém", value: "contains" },
+  { label: "Não contém", value: "notContains" },
+  { label: "É", value: "equals" },
+  { label: "Não é", value: "notEquals" },
+  { label: "Começa com", value: "startsWith" },
+  { label: "Termina com", value: "endsWith" },
+  { label: "Está vazio", value: "isEmpty" },
+  { label: "Não está vazio", value: "isNotEmpty" },
 ];
 
 export const NUMBER_FILTER_OPERATORS: readonly {
   label: string;
   value: NumberFilterOperator;
 }[] = [
-  { label: "Is", value: "equals" },
-  { label: "Is not", value: "notEquals" },
-  { label: "Is less than", value: "lessThan" },
-  { label: "Is less than or equal to", value: "lessThanOrEqual" },
-  { label: "Is greater than", value: "greaterThan" },
-  { label: "Is greater than or equal to", value: "greaterThanOrEqual" },
-  { label: "Is between", value: "isBetween" },
-  { label: "Is empty", value: "isEmpty" },
-  { label: "Is not empty", value: "isNotEmpty" },
+  { label: "É", value: "equals" },
+  { label: "Não é", value: "notEquals" },
+  { label: "É menor que", value: "lessThan" },
+  { label: "É menor ou igual a", value: "lessThanOrEqual" },
+  { label: "É maior que", value: "greaterThan" },
+  { label: "É maior ou igual a", value: "greaterThanOrEqual" },
+  { label: "Está entre", value: "isBetween" },
+  { label: "Está vazio", value: "isEmpty" },
+  { label: "Não está vazio", value: "isNotEmpty" },
 ];
 
 export const DATE_FILTER_OPERATORS: readonly {
   label: string;
   value: DateFilterOperator;
 }[] = [
-  { label: "Is", value: "equals" },
-  { label: "Is not", value: "notEquals" },
-  { label: "Is before", value: "before" },
-  { label: "Is after", value: "after" },
-  { label: "Is on or before", value: "onOrBefore" },
-  { label: "Is on or after", value: "onOrAfter" },
-  { label: "Is between", value: "isBetween" },
-  { label: "Is empty", value: "isEmpty" },
-  { label: "Is not empty", value: "isNotEmpty" },
+  { label: "É", value: "equals" },
+  { label: "Não é", value: "notEquals" },
+  { label: "É antes de", value: "before" },
+  { label: "É depois de", value: "after" },
+  { label: "Em ou antes de", value: "onOrBefore" },
+  { label: "Em ou depois de", value: "onOrAfter" },
+  { label: "Está entre", value: "isBetween" },
+  { label: "Está vazio", value: "isEmpty" },
+  { label: "Não está vazio", value: "isNotEmpty" },
 ];
 
 export const SELECT_FILTER_OPERATORS: readonly {
   label: string;
   value: SelectFilterOperator;
 }[] = [
-  { label: "Is", value: "is" },
-  { label: "Is not", value: "isNot" },
-  { label: "Has any of", value: "isAnyOf" },
-  { label: "Has none of", value: "isNoneOf" },
-  { label: "Is empty", value: "isEmpty" },
-  { label: "Is not empty", value: "isNotEmpty" },
+  { label: "É", value: "is" },
+  { label: "Não é", value: "isNot" },
+  { label: "Tem algum de", value: "isAnyOf" },
+  { label: "Não tem nenhum de", value: "isNoneOf" },
+  { label: "Está vazio", value: "isEmpty" },
+  { label: "Não está vazio", value: "isNotEmpty" },
 ];
 
 export const BOOLEAN_FILTER_OPERATORS: readonly {
   label: string;
   value: BooleanFilterOperator;
 }[] = [
-  { label: "Is", value: "isTrue" },
-  { label: "Is not", value: "isFalse" },
+  { label: "É", value: "isTrue" },
+  { label: "Não é", value: "isFalse" },
 ];
 
 const DATE_OPERATORS = new Set<FilterOperator>([

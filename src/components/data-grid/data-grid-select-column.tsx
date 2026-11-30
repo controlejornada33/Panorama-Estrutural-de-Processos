@@ -102,7 +102,7 @@ function DataGridSelectHeader<TData extends RowData>({
     <Subscribe source={table.store} selector={selectSelectAllState}>
       {({ rowSelection }) => (
         <DataGridSelectCheckbox
-          aria-label="Select all"
+          aria-label="Selecionar todas"
           checked={getHasKeys(rowSelection) && table.getIsAllPageRowsSelected()}
           indeterminate={
             getHasKeys(rowSelection) &&
@@ -283,7 +283,7 @@ function DataGridSelectCell<TData extends RowData>({
           </div>
         ) : (
           <DataGridSelectCheckbox
-            aria-label={rowNumber ? `Select row ${rowNumber}` : "Select row"}
+            aria-label={rowNumber ? `Selecionar linha ${rowNumber}` : "Selecionar linha"}
             checked={isSelected}
             rowNumber={rowNumber}
             hitboxSize={hitboxSize}

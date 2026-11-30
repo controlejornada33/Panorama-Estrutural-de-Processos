@@ -213,7 +213,7 @@ export function LongTextCell<TData extends RowData>(
       >
         <Textarea
           aria-label={getColumnLabel(cell.column)}
-          placeholder="Enter text..."
+          placeholder="Digite um texto..."
           className="max-h-75 min-h-37.5 resize-none overflow-y-auto rounded-none border-0 px-2 pt-1.75 shadow-none focus-visible:ring-1 focus-visible:ring-ring focus-visible:ring-inset dark:bg-transparent"
           ref={textareaRef}
           value={value}
@@ -542,8 +542,17 @@ export function SelectCell<TData extends RowData>(
   const value = getOptionCellValue(useCellValue(cell));
   const containerRef = React.useRef<HTMLDivElement>(null);
   const commandRef = React.useRef<HTMLDivElement>(null);
-  const options =
-    getColumnVariantOptions(cell.column, "select")?.options ?? NO_OPTIONS;
+  const variantOptions = getColumnVariantOptions(cell.column, "select");
+  const options = variantOptions?.options ?? NO_OPTIONS;
+  const filterOption = variantOptions?.filterOption;
+  const rowOriginal = cell.row.original;
+  const editorOptions = React.useMemo(
+    () =>
+      filterOption
+        ? options.filter((option) => filterOption(option, rowOriginal))
+        : options,
+    [filterOption, options, rowOriginal],
+  );
 
   const onValueChange = React.useCallback(
     (newValue: string) => {
@@ -559,6 +568,11 @@ export function SelectCell<TData extends RowData>(
   }, []);
 
   const displayLabel = value ? getOptionLabel(options, value) : null;
+  const displayOption = value
+    ? options.find((option) => option.value === value)
+    : undefined;
+  const displayColor = displayOption?.color;
+  const DisplayIcon = displayOption?.icon;
 
   return (
     <DataGridCell<TData>
@@ -582,8 +596,11 @@ export function SelectCell<TData extends RowData>(
           loop
         >
           <CommandList>
+            {editorOptions.length === 0 ? (
+              <CommandEmpty>Nenhuma opção disponível.</CommandEmpty>
+            ) : null}
             <CommandGroup className="p-1.5">
-              {options.map((option) => (
+              {editorOptions.map((option) => (
                 <CommandItem
                   key={option.value}
                   value={option.value}
@@ -591,6 +608,19 @@ export function SelectCell<TData extends RowData>(
                   data-checked={option.value === value}
                   onSelect={onValueChange}
                 >
+                  {option.icon ? (
+                    <option.icon
+                      aria-hidden="true"
+                      className="size-3.5 shrink-0"
+                      style={option.color ? { color: option.color } : undefined}
+                    />
+                  ) : option.color ? (
+                    <span
+                      aria-hidden="true"
+                      className="size-2 shrink-0 rounded-full"
+                      style={{ backgroundColor: option.color }}
+                    />
+                  ) : null}
                   <span>{option.label}</span>
                 </CommandItem>
               ))}
@@ -604,7 +634,16 @@ export function SelectCell<TData extends RowData>(
           dir="auto"
           variant="secondary"
           className="mt-0.5 mb-px h-auto px-1.5 py-0 leading-3.75 whitespace-pre-wrap"
+          style={getOptionColorStyle(displayColor)}
         >
+          {DisplayIcon ? (
+            // A célula força `display: block` no conteúdo (para truncar),
+            // então o ícone precisa ser inline para ficar na linha do texto.
+            <DisplayIcon
+              aria-hidden="true"
+              className="me-1 inline-block align-[-0.125em]"
+            />
+          ) : null}
           {displayLabel}
         </Badge>
       ) : null}
@@ -773,7 +812,7 @@ export function MultiSelectCell<TData extends RowData>(
                   >
                     {label}
                     <button
-                      aria-label={`Remove ${label}`}
+                      aria-label={`Remover ${label}`}
                       type="button"
                       onClick={(event) => removeValue(value, event)}
                       onPointerDown={(event) => {
@@ -787,19 +826,19 @@ export function MultiSelectCell<TData extends RowData>(
                 );
               })}
               <CommandInput
-                aria-label={`Search ${getColumnLabel(cell.column)}`}
+                aria-label={`Buscar ${getColumnLabel(cell.column)}`}
                 ref={inputRef}
                 value={searchValue}
                 onValueChange={onSearchValueChange}
                 onKeyDown={onInputKeyDown}
                 placeholder={
-                  selectedValues.length > 0 ? undefined : "Search..."
+                  selectedValues.length > 0 ? undefined : "Buscar..."
                 }
                 className="p-0! placeholder:text-muted-foreground pointer-coarse:text-base"
               />
             </div>
             <CommandList className="max-h-full">
-              <CommandEmpty>No options found.</CommandEmpty>
+              <CommandEmpty>Nenhuma opção encontrada.</CommandEmpty>
               <CommandGroup className="max-h-75 scroll-py-1.5 overflow-x-hidden overflow-y-auto p-1.5">
                 {options.map((option) => {
                   const isSelected = selectedValuesSet.has(option.value);
@@ -824,7 +863,7 @@ export function MultiSelectCell<TData extends RowData>(
                       onSelect={clearAll}
                       className="justify-center text-muted-foreground"
                     >
-                      Clear all
+                      Limpar tudo
                     </CommandItem>
                   </CommandGroup>
                 </>
@@ -982,7 +1021,7 @@ export function FileCell<TData extends RowData>(
       clearError();
 
       if (maxFiles && cellValue.length + newFiles.length > maxFiles) {
-        flashError(`Maximum ${maxFiles} files allowed`);
+        flashError(`Máximo de ${maxFiles} arquivos permitidos`);
         return;
       }
 
@@ -1039,7 +1078,7 @@ export function FileCell<TData extends RowData>(
           toast.error(
             error instanceof Error
               ? error.message
-              : `Failed to upload ${accepted.length} file${accepted.length !== 1 ? "s" : ""}`,
+              : `Falha ao enviar ${accepted.length} arquivo${accepted.length !== 1 ? "s" : ""}`,
           );
           clearUploadingFiles();
           return;
@@ -1099,8 +1138,8 @@ export function FileCell<TData extends RowData>(
             error instanceof Error
               ? error.message
               : filesToDelete.length === 1
-                ? `Failed to delete ${filesToDelete[0]?.name}`
-                : "Failed to delete files",
+                ? `Falha ao excluir ${filesToDelete[0]?.name}`
+                : "Falha ao excluir arquivos",
           );
           setDeletingIds(new Set());
           return;
@@ -1228,7 +1267,7 @@ export function FileCell<TData extends RowData>(
         >
           <div className="flex flex-col gap-2 p-3">
             <span id={labelId} className="sr-only">
-              File upload
+              Envio de arquivos
             </span>
             <div
               role="region"
@@ -1249,18 +1288,18 @@ export function FileCell<TData extends RowData>(
               <Upload className="size-8 text-muted-foreground" />
               <div className="text-center text-sm">
                 <p className="font-medium">
-                  {isDragging ? "Drop files here" : "Drag files here"}
+                  {isDragging ? "Solte os arquivos aqui" : "Arraste os arquivos aqui"}
                 </p>
                 <p className="text-xs text-muted-foreground">
-                  or click to browse
+                  ou clique para selecionar
                 </p>
               </div>
               <p id={descriptionId} className="text-xs text-muted-foreground">
                 {maxFileSize
-                  ? `Max size: ${formatFileSize(maxFileSize)}${maxFiles ? ` • Max ${maxFiles} files` : ""}`
+                  ? `Tamanho máx.: ${formatFileSize(maxFileSize)}${maxFiles ? ` • Máx. ${maxFiles} arquivos` : ""}`
                   : maxFiles
-                    ? `Max ${maxFiles} files`
-                    : "Select files to upload"}
+                    ? `Máx. ${maxFiles} arquivos`
+                    : "Selecione arquivos para enviar"}
               </p>
             </div>
             <input
@@ -1288,7 +1327,7 @@ export function FileCell<TData extends RowData>(
                     }
                     disabled={isPending}
                   >
-                    Clear all
+                    Limpar tudo
                   </Button>
                 </div>
                 <div className="max-h-50 space-y-1 overflow-y-auto">
@@ -1318,7 +1357,7 @@ export function FileCell<TData extends RowData>(
                           </p>
                         </div>
                         <Button
-                          aria-label={`Remove ${file.name}`}
+                          aria-label={`Remover ${file.name}`}
                           type="button"
                           variant="ghost"
                           size="icon"
@@ -1340,7 +1379,7 @@ export function FileCell<TData extends RowData>(
       {isDraggingOver ? (
         <div className="flex items-center justify-center gap-2 text-sm text-primary">
           <Upload className="size-4" />
-          <span>Drop files here</span>
+          <span>Solte os arquivos aqui</span>
         </div>
       ) : files.length > 0 ? (
         <div className="flex flex-wrap items-center gap-x-1 overflow-hidden">
@@ -1811,7 +1850,7 @@ function validateFile(
   acceptedTypes: string[] | null,
 ): string | null {
   if (maxFileSize && file.size > maxFileSize) {
-    return `File size exceeds ${formatFileSize(maxFileSize)}`;
+    return `O arquivo excede ${formatFileSize(maxFileSize)}`;
   }
   if (acceptedTypes) {
     const fileExtension = `.${file.name.split(".").pop()}`;
@@ -1826,7 +1865,7 @@ function validateFile(
       return file.type === type;
     });
     if (!isAccepted) {
-      return "File type not accepted";
+      return "Tipo de arquivo não aceito";
     }
   }
   return null;
@@ -1886,9 +1925,19 @@ function onFileDragOver(event: React.DragEvent) {
   event.stopPropagation();
 }
 
+function getOptionColorStyle(
+  color: string | undefined,
+): React.CSSProperties | undefined {
+  if (!color) return undefined;
+  return {
+    backgroundColor: `color-mix(in oklab, ${color} 12%, transparent)`,
+    color: `color-mix(in oklab, ${color} 75%, var(--foreground))`,
+  };
+}
+
 function toastDangerousUrl() {
-  toast.error("Invalid URL", {
+  toast.error("URL inválida", {
     description:
-      "URL contains a dangerous protocol (javascript:, data:, vbscript:, or file:)",
+      "A URL contém um protocolo perigoso (javascript:, data:, vbscript: ou file:)",
   });
 }

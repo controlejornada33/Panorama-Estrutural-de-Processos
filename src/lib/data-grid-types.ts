@@ -34,6 +34,8 @@ export interface ColumnSelectOption {
   value: string;
   count?: number;
   icon?: React.ComponentType<React.ComponentProps<"svg">>;
+  /** Cor CSS usada para tingir o badge da opção. */
+  color?: string;
 }
 
 export type PlainColumnVariant = "text" | "long-text" | "url" | "date";
@@ -50,6 +52,11 @@ export interface ColumnVariantOptions {
   };
   select: {
     options: ColumnSelectOption[];
+    /**
+     * Limita as opções exibidas no editor de acordo com a linha
+     * (ex.: processos apenas da área da linha). Não afeta o rótulo exibido.
+     */
+    filterOption?: (option: ColumnSelectOption, row: unknown) => boolean;
   };
   "multi-select": {
     options: ColumnSelectOption[];

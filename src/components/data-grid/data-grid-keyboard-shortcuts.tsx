@@ -79,204 +79,204 @@ function DataGridKeyboardShortcutsImpl({
   const shortcutGroups: ShortcutGroup[] = React.useMemo(
     () => [
       {
-        title: "Navigation",
+        title: "Navegação",
         shortcuts: [
           {
             keys: ["↑", "↓", "←", "→"],
-            description: "Navigate between cells",
+            description: "Navegar entre células",
           },
           {
             keys: ["Tab"],
-            description: "Move to next cell (wraps to next row)",
+            description: "Ir para a próxima célula (passa para a próxima linha)",
           },
           {
             keys: ["Shift", "Tab"],
-            description: "Move to previous cell (wraps to previous row)",
+            description: "Ir para a célula anterior (volta para a linha anterior)",
           },
           {
             keys: ["Home"],
-            description: "Move to first column",
+            description: "Ir para a primeira coluna",
           },
           {
             keys: ["End"],
-            description: "Move to last column",
+            description: "Ir para a última coluna",
           },
           {
             keys: [modKey, "↑"],
-            description: "Move to first row (same column)",
+            description: "Ir para a primeira linha (mesma coluna)",
           },
           {
             keys: [modKey, "↓"],
-            description: "Move to last row (same column)",
+            description: "Ir para a última linha (mesma coluna)",
           },
           {
             keys: [modKey, "←"],
-            description: "Move to first column (same row)",
+            description: "Ir para a primeira coluna (mesma linha)",
           },
           {
             keys: [modKey, "→"],
-            description: "Move to last column (same row)",
+            description: "Ir para a última coluna (mesma linha)",
           },
           {
             keys: [modKey, "Home"],
-            description: "Move to first cell",
+            description: "Ir para a primeira célula",
           },
           {
             keys: [modKey, "End"],
-            description: "Move to last cell",
+            description: "Ir para a última célula",
           },
           {
             keys: ["PgUp"],
-            description: "Move up one page",
+            description: "Subir uma página",
           },
           {
             keys: ["PgDn"],
-            description: "Move down one page",
+            description: "Descer uma página",
           },
           {
             keys: ["⌥", "↑"],
-            description: "Scroll up one page",
+            description: "Rolar uma página para cima",
           },
           {
             keys: ["⌥", "↓"],
-            description: "Scroll down one page",
+            description: "Rolar uma página para baixo",
           },
           {
             keys: ["⌥", "PgUp"],
-            description: "Scroll left one page of columns",
+            description: "Rolar uma página de colunas para a esquerda",
           },
           {
             keys: ["⌥", "PgDn"],
-            description: "Scroll right one page of columns",
+            description: "Rolar uma página de colunas para a direita",
           },
         ],
       },
       {
-        title: "Columns",
+        title: "Colunas",
         shortcuts: [
           {
             keys: ["⌥", "→"],
-            description: "Widen column (when header focused)",
+            description: "Alargar coluna (com cabeçalho em foco)",
           },
           {
             keys: ["⌥", "←"],
-            description: "Narrow column (when header focused)",
+            description: "Estreitar coluna (com cabeçalho em foco)",
           },
           {
             keys: ["Shift", "→"],
-            description: "Move column right (when header focused)",
+            description: "Mover coluna para a direita (com cabeçalho em foco)",
           },
           {
             keys: ["Shift", "←"],
-            description: "Move column left (when header focused)",
+            description: "Mover coluna para a esquerda (com cabeçalho em foco)",
           },
         ],
       },
       {
-        title: "Selection",
+        title: "Seleção",
         shortcuts: [
           {
             keys: ["Space"],
-            description: "Toggle row selection (in select column)",
+            description: "Marcar/desmarcar linha (na coluna de seleção)",
           },
           {
             keys: ["Shift", "↑↓←→"],
-            description: "Extend selection",
+            description: "Estender seleção",
           },
           {
             keys: [modKey, "Shift", "↑"],
-            description: "Select to top of table",
+            description: "Selecionar até o topo da tabela",
           },
           {
             keys: [modKey, "Shift", "↓"],
-            description: "Select to bottom of table",
+            description: "Selecionar até o fim da tabela",
           },
           {
             keys: [modKey, "Shift", "←"],
-            description: "Select to first column",
+            description: "Selecionar até a primeira coluna",
           },
           {
             keys: [modKey, "Shift", "→"],
-            description: "Select to last column",
+            description: "Selecionar até a última coluna",
           },
           {
             keys: [modKey, "A"],
-            description: "Select all cells",
+            description: "Selecionar todas as células",
           },
           {
             keys: [modKey, "Click"],
-            description: "Toggle cell selection",
+            description: "Marcar/desmarcar célula",
           },
           {
             keys: ["Shift", "Click"],
-            description: "Select range",
+            description: "Selecionar intervalo",
           },
           {
             keys: ["Esc"],
-            description: "Clear selection",
+            description: "Limpar seleção",
           },
         ],
       },
       {
-        title: "Editing",
+        title: "Edição",
         shortcuts: [
           {
             keys: ["Enter"],
-            description: "Start editing cell",
+            description: "Editar célula",
           },
           {
             keys: ["F2"],
-            description: "Start editing cell",
+            description: "Editar célula",
           },
           {
             keys: ["Double Click"],
-            description: "Start editing cell",
+            description: "Editar célula",
           },
           {
             keys: [modKey, "Enter"],
-            description: "Open link (in URL cell)",
+            description: "Abrir link (em célula de URL)",
           },
           ...(enableRowCreation
             ? [
                 {
                   keys: ["Shift", "Enter"],
-                  description: "Insert row below",
+                  description: "Inserir linha abaixo",
                 },
               ]
             : []),
           {
             keys: [modKey, "C"],
-            description: "Copy selected cells",
+            description: "Copiar células selecionadas",
           },
           {
             keys: [modKey, "X"],
-            description: "Cut selected cells",
+            description: "Recortar células selecionadas",
           },
           ...(enablePaste
             ? [
                 {
                   keys: [modKey, "V"],
-                  description: "Paste cells",
+                  description: "Colar células",
                 },
               ]
             : []),
           {
             keys: ["Delete"],
-            description: "Clear selected cells",
+            description: "Limpar células selecionadas",
           },
           {
             keys: ["Backspace"],
-            description: "Clear selected cells",
+            description: "Limpar células selecionadas",
           },
           ...(enableRowDeletion
             ? [
                 {
                   keys: [modKey, "Backspace"],
-                  description: "Delete selected rows",
+                  description: "Excluir linhas selecionadas",
                 },
                 {
                   keys: [modKey, "Delete"],
-                  description: "Delete selected rows",
+                  description: "Excluir linhas selecionadas",
                 },
               ]
             : []),
@@ -284,11 +284,11 @@ function DataGridKeyboardShortcutsImpl({
             ? [
                 {
                   keys: [modKey, "Z"],
-                  description: "Undo last action",
+                  description: "Desfazer última ação",
                 },
                 {
                   keys: [modKey, "Shift", "Z"],
-                  description: "Redo last action",
+                  description: "Refazer última ação",
                 },
               ]
             : []),
@@ -297,68 +297,68 @@ function DataGridKeyboardShortcutsImpl({
       ...(enableSearch
         ? [
             {
-              title: "Search",
+              title: "Busca",
               shortcuts: [
                 {
                   keys: [modKey, "F"],
-                  description: "Open search",
+                  description: "Abrir busca",
                 },
                 {
                   keys: ["Enter"],
-                  description: "Next match",
+                  description: "Próximo resultado",
                 },
                 {
                   keys: ["Shift", "Enter"],
-                  description: "Previous match",
+                  description: "Resultado anterior",
                 },
                 {
                   keys: ["Esc"],
-                  description: "Close search",
+                  description: "Fechar busca",
                 },
               ],
             },
           ]
         : []),
       {
-        title: "Filtering",
+        title: "Filtros",
         shortcuts: [
           {
             keys: [modKey, "Shift", "F"],
-            description: "Toggle the filter menu",
+            description: "Abrir/fechar menu de filtros",
           },
           {
             keys: ["Backspace"],
-            description: "Remove filter (when focused)",
+            description: "Remover filtro (com foco)",
           },
           {
             keys: ["Delete"],
-            description: "Remove filter (when focused)",
+            description: "Remover filtro (com foco)",
           },
         ],
       },
       {
-        title: "Sorting",
+        title: "Ordenação",
         shortcuts: [
           {
             keys: [modKey, "Shift", "S"],
-            description: "Toggle the sort menu",
+            description: "Abrir/fechar menu de ordenação",
           },
           {
             keys: ["Backspace"],
-            description: "Remove sort (when focused)",
+            description: "Remover ordenação (com foco)",
           },
           {
             keys: ["Delete"],
-            description: "Remove sort (when focused)",
+            description: "Remover ordenação (com foco)",
           },
         ],
       },
       {
-        title: "General",
+        title: "Geral",
         shortcuts: [
           {
             keys: [modKey, "/"],
-            description: "Show keyboard shortcuts",
+            description: "Mostrar atalhos de teclado",
           },
         ],
       },
@@ -419,19 +419,19 @@ function DataGridKeyboardShortcutsImpl({
           />
         </DialogClose>
         <DialogHeader className="px-6">
-          <DialogTitle>Keyboard shortcuts</DialogTitle>
+          <DialogTitle>Atalhos de teclado</DialogTitle>
           <DialogDescription className="sr-only">
-            Use these keyboard shortcuts to navigate and interact with the data
-            grid more efficiently.
+            Use estes atalhos de teclado para navegar e interagir com a grade
+            de dados com mais eficiência.
           </DialogDescription>
         </DialogHeader>
         <div className="px-6">
           <div className="relative">
             <SearchIcon className="absolute inset-s-3 top-1/2 size-3.5 -translate-y-1/2 text-muted-foreground" />
             <Input
-              aria-label="Search shortcuts"
+              aria-label="Buscar atalhos"
               ref={inputRef}
-              placeholder="Search shortcuts..."
+              placeholder="Buscar atalhos..."
               className="ps-8"
               value={input}
               onChange={onInputChange}
@@ -447,10 +447,10 @@ function DataGridKeyboardShortcutsImpl({
               </div>
               <div className="flex flex-col gap-1">
                 <div className="text-lg font-medium tracking-tight">
-                  No shortcuts found
+                  Nenhum atalho encontrado
                 </div>
                 <p className="text-sm text-muted-foreground">
-                  Try searching for a different term.
+                  Tente buscar por outro termo.
                 </p>
               </div>
             </div>

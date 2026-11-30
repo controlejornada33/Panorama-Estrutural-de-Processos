@@ -1884,7 +1884,7 @@ async function writeSelectedCells(table: DataGridInstance, isCut: boolean) {
       table.resetCutCellGrid(true);
     notify?.({
       variant: "success",
-      message: `${pluralizeCells(serialized.cellCount)} ${isCut ? "cut" : "copied"}`,
+      message: `${pluralizeCells(serialized.cellCount)} ${isCut ? "recortada" : "copiada"}${serialized.cellCount === 1 ? "" : "s"}`,
     });
   } catch (error) {
     notify?.({
@@ -1892,7 +1892,7 @@ async function writeSelectedCells(table: DataGridInstance, isCut: boolean) {
       message:
         error instanceof Error
           ? error.message
-          : `Failed to ${isCut ? "cut" : "copy"} to clipboard`,
+          : `Falha ao ${isCut ? "recortar" : "copiar"} para a área de transferência`,
     });
   }
 }
@@ -2041,7 +2041,7 @@ function getDataColumnIds(table: DataGridInstance) {
 }
 
 function pluralizeCells(count: number) {
-  return `${count} cell${count !== 1 ? "s" : ""}`;
+  return `${count} célula${count !== 1 ? "s" : ""}`;
 }
 
 async function pasteCells(
@@ -2164,14 +2164,14 @@ async function pasteCells(
         variant: "success",
         message:
           skippedCount > 0
-            ? `${pluralizeCells(updates.length)} pasted, ${skippedCount} skipped`
-            : `${pluralizeCells(updates.length)} pasted`,
+            ? `${pluralizeCells(updates.length)} colada${updates.length === 1 ? "" : "s"}, ${skippedCount} ignorada${skippedCount === 1 ? "" : "s"}`
+            : `${pluralizeCells(updates.length)} colada${updates.length === 1 ? "" : "s"}`,
         paste: { cellCount: updates.length, addedRowCount, skippedCount },
       });
     } else if (skippedCount > 0) {
       notify?.({
         variant: "error",
-        message: `${pluralizeCells(skippedCount)} skipped pasting for invalid data`,
+        message: `${pluralizeCells(skippedCount)} não colada${skippedCount === 1 ? "" : "s"} por dados inválidos`,
       });
     }
 
@@ -2182,7 +2182,7 @@ async function pasteCells(
       message:
         error instanceof Error
           ? error.message
-          : "Failed to paste. Please try again.",
+          : "Falha ao colar. Tente novamente.",
     });
   }
 }

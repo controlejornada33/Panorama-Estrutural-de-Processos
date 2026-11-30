@@ -34,7 +34,7 @@ interface GetDataGridActionsColumnOptions<TData extends RowData> extends Omit<
 
 export function getDataGridActionsColumn<TData extends RowData>({
   actions,
-  getAriaLabel = (row) => `Open actions for row ${row.getDisplayIndex() + 1}`,
+  getAriaLabel = (row) => `Abrir ações da linha ${row.getDisplayIndex() + 1}`,
   size = 56,
   minSize = size,
   enableHiding = false,
@@ -44,7 +44,7 @@ export function getDataGridActionsColumn<TData extends RowData>({
 }: GetDataGridActionsColumnOptions<TData>): ColumnDef<DataGridFeatures, TData> {
   return {
     id: "actions",
-    header: () => <span className="sr-only">Actions</span>,
+    header: () => <span className="sr-only">Ações</span>,
     cell: ({ row, table }) => (
       <DataGridActionsCell
         table={table}

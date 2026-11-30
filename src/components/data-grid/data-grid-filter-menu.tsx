@@ -258,7 +258,7 @@ function DataGridFilterMenuContent<TData extends RowData>({
           }
         >
           <ListFilter className="text-muted-foreground" />
-          Filter
+          Filtrar
           {columnFilters.length > 0 && (
             <Badge
               variant="secondary"
@@ -280,7 +280,7 @@ function DataGridFilterMenuContent<TData extends RowData>({
         >
           <div className="flex flex-col gap-1">
             <h2 id={labelId} className="leading-none font-medium">
-              {columnFilters.length > 0 ? "Filter by" : "No filters applied"}
+              {columnFilters.length > 0 ? "Filtrar por" : "Nenhum filtro aplicado"}
             </h2>
             <p
               id={descriptionId}
@@ -290,8 +290,8 @@ function DataGridFilterMenuContent<TData extends RowData>({
               )}
             >
               {columnFilters.length > 0
-                ? "Modify filters to narrow down your data."
-                : "Add filters to narrow down your data."}
+                ? "Altere os filtros para refinar os dados."
+                : "Adicione filtros para refinar os dados."}
             </p>
           </div>
           {columnFilters.length > 0 && (
@@ -322,11 +322,11 @@ function DataGridFilterMenuContent<TData extends RowData>({
           )}
           <div className="flex w-full items-center gap-2">
             <Button onClick={onFilterAdd} disabled={columns.length === 0}>
-              Add filter
+              Adicionar filtro
             </Button>
             {columnFilters.length > 0 && (
               <Button variant="outline" onClick={onFiltersReset}>
-                Reset filters
+                Limpar filtros
               </Button>
             )}
           </div>
@@ -457,7 +457,7 @@ function DataGridFilterItem<TData extends RowData>({
     >
       <div className="min-w-18 text-center">
         <span className="text-sm text-muted-foreground">
-          {index === 0 ? "Where" : "And"}
+          {index === 0 ? "Onde" : "E"}
         </span>
       </div>
       <Faceted
@@ -504,9 +504,9 @@ function DataGridFilterItem<TData extends RowData>({
           dir={dir}
           className="w-auto max-w-80 min-w-40"
         >
-          <FacetedInput placeholder="Search fields..." />
+          <FacetedInput placeholder="Buscar campos..." />
           <FacetedList>
-            <FacetedEmpty>No fields found.</FacetedEmpty>
+            <FacetedEmpty>Nenhum campo encontrado.</FacetedEmpty>
             <FacetedGroup>
               {columns.map((column) => (
                 <FacetedItem
@@ -534,8 +534,8 @@ function DataGridFilterItem<TData extends RowData>({
       >
         <SelectTrigger
           aria-controls={operatorListboxId}
-          aria-label={`${label} filter operator`}
-          className="w-32 lowercase max-md:col-span-3 max-md:col-start-2 max-md:row-start-2 max-md:w-full"
+          aria-label={`Operador do filtro de ${label}`}
+          className="w-44 lowercase max-md:col-span-3 max-md:col-start-2 max-md:row-start-2 max-md:w-full"
         >
           <div className="truncate">
             <SelectValue />
@@ -577,7 +577,7 @@ function DataGridFilterItem<TData extends RowData>({
       </div>
       <Button
         aria-controls={filterItemId}
-        aria-label={`Remove ${label} filter`}
+        aria-label={`Remover filtro de ${label}`}
         variant="outline"
         size="icon"
         className="max-md:col-start-3 max-md:row-start-1"
@@ -587,7 +587,7 @@ function DataGridFilterItem<TData extends RowData>({
         />
       </Button>
       <SortableItemHandle
-        aria-label={`Reorder ${label} filter`}
+        aria-label={`Reordenar filtro de ${label}`}
         render={
           <Button
             variant="outline"
@@ -623,7 +623,7 @@ function DataGridFilterInput<TData extends RowData>({
   dir,
   value,
   inputId,
-  placeholder = "Value",
+  placeholder = "Valor",
   endValue,
   onValueChange,
   onEndValueChange,
@@ -664,7 +664,7 @@ function DataGridFilterInput<TData extends RowData>({
             id={inputId}
             type="number"
             inputMode="numeric"
-            placeholder="Start"
+            placeholder="Início"
             value={localValue ?? ""}
             onChange={(event) => {
               const value = event.target.value;
@@ -678,7 +678,7 @@ function DataGridFilterInput<TData extends RowData>({
             id={`${inputId}-end`}
             type="number"
             inputMode="numeric"
-            placeholder="End"
+            placeholder="Fim"
             value={localEndValue ?? ""}
             onChange={(event) => {
               const value = event.target.value;
@@ -732,7 +732,7 @@ function DataGridFilterInput<TData extends RowData>({
           ? `${formatDate(startDate, { month: "short" })} - ${formatDate(endDate, { month: "short" })}`
           : startDate
             ? formatDate(startDate, { month: "short" })
-            : "Pick a range";
+            : "Selecione um período";
 
       return (
         <Popover open={showValueSelector} onOpenChange={setShowValueSelector}>
@@ -813,7 +813,7 @@ function DataGridFilterInput<TData extends RowData>({
           <span className="truncate">
             {dateValue
               ? formatDate(dateValue, { month: "short" })
-              : "Pick a date"}
+              : "Selecione uma data"}
           </span>
         </PopoverTrigger>
         <PopoverContent
@@ -875,9 +875,9 @@ function DataGridFilterInput<TData extends RowData>({
             <FacetedValue placeholder={placeholder} />
           </FacetedTrigger>
           <FacetedContent id={inputListboxId} dir={dir} className="w-48">
-            <FacetedInput placeholder="Search options..." />
+            <FacetedInput placeholder="Buscar opções..." />
             <FacetedList>
-              <FacetedEmpty>No options found.</FacetedEmpty>
+              <FacetedEmpty>Nenhuma opção encontrada.</FacetedEmpty>
               <FacetedGroup>
                 {selectOptions.map((option) => (
                   <FacetedItem
@@ -919,9 +919,9 @@ function DataGridFilterInput<TData extends RowData>({
           <FacetedValue placeholder={placeholder} />
         </FacetedTrigger>
         <FacetedContent id={inputListboxId} dir={dir} className="w-50">
-          <FacetedInput placeholder="Search options..." />
+          <FacetedInput placeholder="Buscar opções..." />
           <FacetedList>
-            <FacetedEmpty>No options found.</FacetedEmpty>
+            <FacetedEmpty>Nenhuma opção encontrada.</FacetedEmpty>
             <FacetedGroup>
               {selectOptions.map((option) => (
                 <FacetedItem
@@ -947,7 +947,7 @@ function DataGridFilterInput<TData extends RowData>({
         <Input
           id={inputId}
           type="text"
-          placeholder="Start"
+          placeholder="Início"
           className="w-full min-w-26 flex-1"
           value={localValue ?? ""}
           onChange={(event) => {
@@ -960,7 +960,7 @@ function DataGridFilterInput<TData extends RowData>({
         <Input
           id={`${inputId}-end`}
           type="text"
-          placeholder="End"
+          placeholder="Fim"
           className="w-full min-w-26 flex-1"
           value={localEndValue ?? ""}
           onChange={(event) => {

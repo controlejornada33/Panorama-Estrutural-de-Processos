@@ -1,15 +1,24 @@
 "use client";
 
-import { useEffect, useMemo, useState } from "react";
-import { useSearchParams } from "next/navigation";
 import {
-  ArrowDown,
-  ArrowUp,
-  ChevronsUpDown,
+  useCallback,
+  useEffect,
+  useMemo,
+  useState,
+  useSyncExternalStore,
+} from "react";
+import { useSearchParams } from "next/navigation";
+import type { ColumnDef } from "@tanstack/react-table";
+import {
   FileSpreadsheet,
   Plus,
   Search,
+  SignalHigh,
+  SignalLow,
+  SignalMedium,
   Trash2,
+  X,
+  type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -20,24 +29,10 @@ import {
   AlertDialogHeader,
   AlertDialogTitle,
 } from "@/components/ui/alert-dialog";
-import { Checkbox } from "@/components/ui/checkbox";
 import {
-  ContextMenu,
-  ContextMenuContent,
-  ContextMenuGroup,
-  ContextMenuItem,
-  ContextMenuLabel,
-  ContextMenuSeparator,
-  ContextMenuTrigger,
-} from "@/components/ui/context-menu";
-import {
-  Table,
-  TableBody,
-  TableCell,
-  TableHead,
-  TableHeader,
-  TableRow,
-} from "@/components/ui/table";
+  DropdownMenuItem,
+  DropdownMenuSeparator,
+} from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
 import {
   Select,
@@ -55,57 +50,70 @@ import {
   ComboboxItem,
   ComboboxEmpty,
 } from "@/components/ui/combobox";
+import { DataGrid } from "@/components/data-grid/data-grid";
+import { DataGridKeyboardShortcuts } from "@/components/data-grid/data-grid-keyboard-shortcuts";
+import { DataGridRowHeightMenu } from "@/components/data-grid/data-grid-row-height-menu";
+import { DataGridSortMenu } from "@/components/data-grid/data-grid-sort-menu";
+import { DataGridViewMenu } from "@/components/data-grid/data-grid-view-menu";
+import { getDataGridActionsColumn } from "@/components/data-grid/data-grid-actions-column";
+import { getDataGridSelectColumn } from "@/components/data-grid/data-grid-select-column";
+import { useDataGrid } from "@/hooks/use-data-grid";
+import type { DataGridFeatures } from "@/lib/data-grid-features";
 import { PanoramaShell } from "@/components/panorama/panorama-shell";
 import { ActionDialog } from "@/components/panorama/action-dialog";
-import {
-  ActionStatusBadge,
-  PriorityBadge,
-} from "@/components/panorama/status";
 import { usePanorama } from "@/lib/panorama/store";
 import { exportActionsXlsx } from "@/lib/panorama/export-xlsx";
-import { formatDate, todayISO } from "@/lib/panorama/format";
+import type { DataChangeDetails } from "@/lib/data-grid-types";
 import {
   ACTION_PRIORITIES,
   ACTION_STATUSES,
   ACTION_STATUS_META,
   PRIORITY_META,
   type Action,
+  type ActionInput,
   type ActionPriority,
   type ActionStatus,
 } from "@/lib/panorama/types";
-import { cn } from "@/lib/utils";
-
-type SortKey =
-  | "id"
-  | "problem"
-  | "area"
-  | "process"
-  | "action"
-  | "responsible"
-  | "priority"
-  | "startDate"
-  | "status"
-  | "dueDate"
-  | "progress";
-
-const COLUMNS: { key: SortKey; label: string; className?: string }[] = [
-  { key: "id", label: "ID", className: "w-16" },
-  { key: "problem", label: "Problema / oportunidade", className: "min-w-52" },
-  { key: "area", label: "Área", className: "w-28" },
-  { key: "process", label: "Processo relacionado", className: "w-44" },
-  { key: "action", label: "Ação proposta", className: "min-w-56" },
-  { key: "responsible", label: "Responsável", className: "w-32" },
-  { key: "priority", label: "Prioridade", className: "w-24" },
-  { key: "startDate", label: "Início", className: "w-24" },
-  { key: "status", label: "Status", className: "w-28" },
-  { key: "dueDate", label: "Prazo", className: "w-24" },
-  { key: "progress", label: "% concluído", className: "w-32" },
-];
 
 type ActionDialogState = { action: Action | null } | null;
 
+// Ícone de "sinal" por nível (padrão Linear/Jira): a prioridade fica legível
+// mesmo sem depender só da cor.
+const PRIORITY_ICONS: Record<ActionPriority, LucideIcon> = {
+  alta: SignalHigh,
+  media: SignalMedium,
+  baixa: SignalLow,
+};
+
+function toActionInput(action: Action): ActionInput {
+  return {
+    processId: action.processId,
+    areaId: action.areaId,
+    problem: action.problem,
+    action: action.action,
+    responsible: action.responsible,
+    priority: action.priority,
+    status: action.status,
+    startDate: action.startDate,
+    dueDate: action.dueDate,
+    progress: Math.min(100, Math.max(0, Math.round(action.progress || 0))),
+    notes: action.notes,
+  };
+}
+
+function getSelectedActions(
+  rowSelection: Record<string, boolean>,
+  actionById: Map<string, Action>,
+): Action[] {
+  return Object.entries(rowSelection)
+    .filter(([, selected]) => selected)
+    .map(([id]) => actionById.get(id))
+    .filter((action): action is Action => action !== undefined);
+}
+
 export default function PlanoDeAcaoPage() {
-  const { areas, processes, actions, removeActions } = usePanorama();
+  const { areas, processes, actions, removeActions, updateAction } =
+    usePanorama();
 
   const searchParams = useSearchParams();
 
@@ -125,12 +133,7 @@ export default function PlanoDeAcaoPage() {
   const [priorityFilter, setPriorityFilter] = useState<
     "todas" | ActionPriority
   >("todas");
-  const [sort, setSort] = useState<{
-    key: SortKey;
-    direction: "asc" | "desc";
-  }>({ key: "id", direction: "asc" });
   const [dialog, setDialog] = useState<ActionDialogState>(null);
-  const [selectedRows, setSelectedRows] = useState<Set<string>>(new Set());
   const [deleteTargets, setDeleteTargets] = useState<Action[]>([]);
 
   const areaById = useMemo(
@@ -140,6 +143,10 @@ export default function PlanoDeAcaoPage() {
   const processById = useMemo(
     () => new Map(processes.map((process) => [process.id, process])),
     [processes],
+  );
+  const actionById = useMemo(
+    () => new Map(actions.map((action) => [action.id, action])),
+    [actions],
   );
 
   const concluded = actions.filter(
@@ -187,7 +194,7 @@ export default function PlanoDeAcaoPage() {
   const filtered = useMemo(() => {
     const term = search.trim().toLowerCase();
 
-    const rows = actions.filter((action) => {
+    return actions.filter((action) => {
       if (areaFilter !== "todas" && action.areaId !== areaFilter) return false;
       if (processFilter !== "todos" && action.processId !== processFilter) {
         return false;
@@ -202,40 +209,17 @@ export default function PlanoDeAcaoPage() {
 
       const areaName = areaById.get(action.areaId)?.name ?? "";
       const processName = processById.get(action.processId)?.name ?? "";
-      return [action.id, action.problem, action.action, action.responsible, areaName, processName]
+      return [
+        action.id,
+        action.problem,
+        action.action,
+        action.responsible,
+        areaName,
+        processName,
+      ]
         .join(" ")
         .toLowerCase()
         .includes(term);
-    });
-
-    function value(action: Action, key: SortKey): string | number {
-      switch (key) {
-        case "area":
-          return areaById.get(action.areaId)?.name ?? "";
-        case "process":
-          return processById.get(action.processId)?.name ?? "";
-        case "priority":
-          return ACTION_PRIORITIES.indexOf(action.priority);
-        case "status":
-          return ACTION_STATUSES.indexOf(action.status);
-        case "progress":
-          return action.progress;
-        case "startDate":
-        case "dueDate":
-          return action[key];
-        default:
-          return action[key];
-      }
-    }
-
-    return [...rows].sort((a, b) => {
-      const left = value(a, sort.key);
-      const right = value(b, sort.key);
-      const result =
-        typeof left === "number" && typeof right === "number"
-          ? left - right
-          : String(left).localeCompare(String(right), "pt-BR");
-      return sort.direction === "asc" ? result : -result;
     });
   }, [
     actions,
@@ -245,7 +229,6 @@ export default function PlanoDeAcaoPage() {
     processById,
     processFilter,
     search,
-    sort,
     statusFilter,
   ]);
 
@@ -256,51 +239,354 @@ export default function PlanoDeAcaoPage() {
     statusFilter !== "todos" ||
     priorityFilter !== "todas";
 
-  const selectedActions = actions.filter((action) =>
-    selectedRows.has(action.id),
+  const handleExport = useCallback(
+    (items: Action[]) => {
+      void exportActionsXlsx(items, areaById, processById);
+    },
+    [areaById, processById],
   );
-  const allSelected =
-    filtered.length > 0 && filtered.every((action) => selectedRows.has(action.id));
-  const someSelected = filtered.some((action) => selectedRows.has(action.id));
 
-  function handleSelectAll(checked: boolean) {
-    setSelectedRows(
-      checked ? new Set(filtered.map((action) => action.id)) : new Set(),
-    );
-  }
+  const handleDataChange = useCallback(
+    (nextData: Action[], details: DataChangeDetails<Action>) => {
+      if (details.reason === "add-rows" || details.reason === "delete-rows") {
+        return;
+      }
 
-  function handleSelectRow(id: string, checked: boolean) {
-    setSelectedRows((previous) => {
-      const next = new Set(previous);
-      if (checked) next.add(id);
-      else next.delete(id);
-      return next;
-    });
-  }
+      const changedColumns = new Map<string, Set<string>>();
+      for (const change of details.changes) {
+        const columns = changedColumns.get(change.rowId) ?? new Set<string>();
+        columns.add(change.columnId);
+        changedColumns.set(change.rowId, columns);
+      }
 
-  function handleExport(items: Action[]) {
-    void exportActionsXlsx(items, areaById, processById);
-  }
+      for (const [id, columns] of changedColumns) {
+        const current = actionById.get(id);
+        const next = nextData.find((action) => action.id === id);
+        if (!current || !next) continue;
 
-  function handleContextExport(action: Action) {
-    if (selectedRows.has(action.id) && selectedActions.length > 0) {
-      handleExport(selectedActions);
-      return;
-    }
-    setSelectedRows(new Set([action.id]));
-    handleExport([action]);
-  }
+        const input = toActionInput(next);
 
-  function toggleSort(key: SortKey) {
-    setSort((previous) =>
-      previous.key === key
-        ? {
-            key,
-            direction: previous.direction === "asc" ? "desc" : "asc",
+        if (columns.has("processId")) {
+          // Ao trocar o processo, a área acompanha a área do processo escolhido.
+          const process = processes.find((item) => item.id === input.processId);
+          if (process) input.areaId = process.areaId;
+        } else if (columns.has("areaId")) {
+          // Ao trocar a área, mantém o processo só se ele pertencer à nova área.
+          const process = processes.find((item) => item.id === input.processId);
+          if (!process || process.areaId !== input.areaId) {
+            input.processId =
+              processes.find((item) => item.areaId === input.areaId)?.id ?? "";
           }
-        : { key, direction: "asc" },
-    );
-  }
+        }
+
+        if (columns.has("status") && input.status === "concluida") {
+          input.progress = 100;
+        }
+        if (columns.has("progress")) {
+          if (input.progress === 100) input.status = "concluida";
+          else if (current.status === "concluida") input.status = "em-andamento";
+        }
+
+        updateAction(id, input);
+      }
+    },
+    [actionById, processes, updateAction],
+  );
+
+  const columns = useMemo<ColumnDef<DataGridFeatures, Action>[]>(
+    () => [
+      getDataGridSelectColumn<Action>({ size: 44 }),
+      {
+        id: "id",
+        accessorKey: "id",
+        header: "ID",
+        size: 92,
+        minSize: 80,
+        meta: { label: "ID" },
+        cell: ({ row }) => (
+          <button
+            type="button"
+            data-slot="data-grid-cell-content"
+            title={`Editar ação ${row.original.id}`}
+            onClick={(event) => {
+              event.stopPropagation();
+              setDialog({ action: row.original });
+            }}
+            className="rounded text-xs font-bold text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
+          >
+            {row.original.id}
+          </button>
+        ),
+      },
+      {
+        id: "problem",
+        accessorKey: "problem",
+        header: "Problema / oportunidade",
+        size: 260,
+        minSize: 180,
+        meta: { label: "Problema / oportunidade", variant: "long-text" },
+      },
+      {
+        // O id precisa ser igual à chave do dado: a grade grava a edição em row[id].
+        id: "areaId",
+        accessorKey: "areaId",
+        header: "Área",
+        size: 150,
+        minSize: 110,
+        meta: {
+          label: "Área",
+          variant: "select",
+          options: areas.map((area) => ({
+            label: area.name,
+            value: area.id,
+            color: area.color,
+          })),
+        },
+      },
+      {
+        id: "processId",
+        accessorKey: "processId",
+        header: "Processo relacionado",
+        size: 220,
+        minSize: 150,
+        meta: {
+          label: "Processo relacionado",
+          variant: "select",
+          options: processes.map((process) => ({
+            label: process.name,
+            value: process.id,
+            color: areaById.get(process.areaId)?.color,
+          })),
+          // Só lista os processos da área da ação (se houver área definida).
+          filterOption: (option, row) => {
+            const areaId = (row as Action).areaId;
+            if (!areaId) return true;
+            return processById.get(option.value)?.areaId === areaId;
+          },
+        },
+      },
+      {
+        id: "action",
+        accessorKey: "action",
+        header: "Ação proposta",
+        size: 280,
+        minSize: 180,
+        meta: { label: "Ação proposta", variant: "long-text" },
+      },
+      {
+        id: "responsible",
+        accessorKey: "responsible",
+        header: "Responsável",
+        size: 160,
+        minSize: 120,
+        meta: { label: "Responsável", variant: "text" },
+      },
+      {
+        id: "priority",
+        accessorKey: "priority",
+        header: "Prioridade",
+        size: 110,
+        minSize: 90,
+        meta: {
+          label: "Prioridade",
+          variant: "select",
+          options: ACTION_PRIORITIES.map((priority) => ({
+            label: PRIORITY_META[priority].label,
+            value: priority,
+            color: PRIORITY_META[priority].color,
+            icon: PRIORITY_ICONS[priority],
+          })),
+        },
+      },
+      {
+        id: "startDate",
+        accessorKey: "startDate",
+        header: "Início",
+        size: 110,
+        minSize: 100,
+        meta: { label: "Início", variant: "date" },
+      },
+      {
+        id: "status",
+        accessorKey: "status",
+        header: "Status",
+        size: 130,
+        minSize: 110,
+        meta: {
+          label: "Status",
+          variant: "select",
+          options: ACTION_STATUSES.map((status) => ({
+            label: ACTION_STATUS_META[status].label,
+            value: status,
+            color: ACTION_STATUS_META[status].color,
+          })),
+        },
+      },
+      {
+        id: "dueDate",
+        accessorKey: "dueDate",
+        header: "Prazo",
+        size: 110,
+        minSize: 100,
+        meta: { label: "Prazo", variant: "date" },
+      },
+      {
+        id: "progress",
+        accessorKey: "progress",
+        header: "% concluído",
+        size: 140,
+        minSize: 110,
+        meta: {
+          label: "% concluído",
+          variant: "number",
+          min: 0,
+          max: 100,
+          step: 1,
+          format: { maximumFractionDigits: 0 },
+        },
+      },
+      getDataGridActionsColumn<Action>({
+        actions: ({ row, table }) => {
+          const selected = getSelectedActions(
+            table.atoms.rowSelection.get(),
+            actionById,
+          );
+          const targets =
+            selected.length > 1 && selected.some((item) => item.id === row.original.id)
+              ? selected
+              : [row.original];
+
+          return (
+            <>
+              <DropdownMenuItem onClick={() => setDialog({ action: row.original })}>
+                Editar ação
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => handleExport([row.original])}
+                className="gap-2"
+              >
+                <FileSpreadsheet className="size-4" />
+                Exportar esta ação
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => handleExport(selected)}
+                disabled={selected.length === 0}
+                className="gap-2"
+              >
+                <FileSpreadsheet className="size-4" />
+                Exportar selecionadas
+                {selected.length > 0 ? ` (${selected.length})` : ""}
+              </DropdownMenuItem>
+              <DropdownMenuItem
+                onClick={() => handleExport(filtered)}
+                className="gap-2"
+              >
+                <FileSpreadsheet className="size-4" />
+                Exportar visíveis ({filtered.length})
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                onClick={() => table.setRowSelection({})}
+                disabled={selected.length === 0}
+              >
+                Limpar seleção
+              </DropdownMenuItem>
+              <DropdownMenuSeparator />
+              <DropdownMenuItem
+                variant="destructive"
+                className="gap-2"
+                onClick={() => setDeleteTargets(targets)}
+              >
+                <Trash2 className="size-4" />
+                {targets.length > 1
+                  ? `Excluir ${targets.length} selecionadas`
+                  : "Excluir ação"}
+              </DropdownMenuItem>
+            </>
+          );
+        },
+        getAriaLabel: (row) => `Ações da ação ${row.original.id}`,
+      }),
+    ],
+    [actionById, areaById, areas, filtered, handleExport, processById, processes],
+  );
+
+  const { table, ...dataGridProps } = useDataGrid({
+    data: filtered,
+    columns,
+    onDataChange: handleDataChange,
+    getRowId: (row) => row.id,
+    initialState: {
+      sorting: [{ id: "id", desc: false }],
+      columnPinning: { start: ["select"], end: ["actions"] },
+    },
+  });
+
+  const subscribeRowSelection = useCallback(
+    (onStoreChange: () => void) => {
+      const subscription = table.atoms.rowSelection.subscribe(onStoreChange);
+      return () => subscription.unsubscribe();
+    },
+    [table],
+  );
+  const getRowSelection = useCallback(
+    () => table.atoms.rowSelection.get(),
+    [table],
+  );
+  const rowSelection = useSyncExternalStore(
+    subscribeRowSelection,
+    getRowSelection,
+    getRowSelection,
+  );
+  const selectedActions = getSelectedActions(rowSelection, actionById);
+
+  const actionBar =
+    selectedActions.length > 0 ? (
+      <div
+        role="toolbar"
+        aria-label="Ações para as linhas selecionadas"
+        className="fixed inset-x-0 bottom-6 z-50 mx-auto flex w-fit max-w-[calc(100vw-2rem)] items-center gap-1 rounded-xl bg-navy p-1.5 text-navy-foreground shadow-2xl ring-1 ring-white/10 animate-in fade-in-0 slide-in-from-bottom-4 duration-200"
+      >
+        <div className="flex items-center gap-2 py-1 pr-1 pl-3">
+          <span className="flex h-6 min-w-6 items-center justify-center rounded-md bg-white/15 px-1.5 text-xs font-bold tabular-nums">
+            {selectedActions.length}
+          </span>
+          <span className="text-sm font-medium whitespace-nowrap">
+            {selectedActions.length === 1 ? "selecionada" : "selecionadas"}
+          </span>
+          <button
+            type="button"
+            aria-label="Limpar seleção"
+            title="Limpar seleção"
+            onClick={() => table.setRowSelection({})}
+            className="flex size-6 items-center justify-center rounded-md text-navy-foreground/70 transition-colors outline-none hover:bg-white/10 hover:text-navy-foreground focus-visible:ring-2 focus-visible:ring-white/40"
+          >
+            <X className="size-3.5" />
+          </button>
+        </div>
+
+        <span aria-hidden="true" className="mx-1 h-6 w-px bg-white/15" />
+
+        <Button
+          size="sm"
+          variant="ghost"
+          className="gap-1.5 text-navy-foreground hover:bg-white/10 hover:text-navy-foreground"
+          onClick={() => handleExport(selectedActions)}
+        >
+          <FileSpreadsheet className="size-4" />
+          Exportar Excel
+        </Button>
+        <Button
+          size="sm"
+          variant="ghost"
+          className="gap-1.5 text-red-300 hover:bg-red-500/20 hover:text-red-200"
+          onClick={() => setDeleteTargets(selectedActions)}
+        >
+          <Trash2 className="size-4" />
+          Excluir
+        </Button>
+      </div>
+    ) : null;
 
   function clearFilters() {
     setSearch("");
@@ -437,10 +723,7 @@ export default function PlanoDeAcaoPage() {
             setStatusFilter((nextValue ?? "todos") as "todos" | ActionStatus)
           }
         >
-          <SelectTrigger
-            aria-label="Filtrar por status"
-            className="w-full"
-          >
+          <SelectTrigger aria-label="Filtrar por status" className="w-full">
             <SelectValue />
           </SelectTrigger>
           <SelectContent>
@@ -502,254 +785,45 @@ export default function PlanoDeAcaoPage() {
       ) : null}
 
       <div className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-foreground/10">
-        <Table className="min-w-280">
-          <TableHeader className="bg-navy text-navy-foreground [&_tr]:border-0">
-            <TableRow className="hover:bg-transparent">
-              <TableHead className="w-10 px-2.5 first:pl-4">
-                <Checkbox
-                  aria-label="Selecionar todas as ações visíveis"
-                  checked={allSelected}
-                  indeterminate={!allSelected && someSelected}
-                  onCheckedChange={(checked) => handleSelectAll(checked === true)}
-                  disabled={filtered.length === 0}
-                  onClick={(event) => event.stopPropagation()}
-                />
-              </TableHead>
-              {COLUMNS.map((column) => {
-                const active = sort.key === column.key;
-                const Icon = active
-                  ? sort.direction === "asc"
-                    ? ArrowUp
-                    : ArrowDown
-                  : ChevronsUpDown;
+        <div
+          role="toolbar"
+          aria-orientation="horizontal"
+          className="flex items-center justify-end gap-2 border-b p-2"
+        >
+          <DataGridSortMenu table={table} />
+          <DataGridRowHeightMenu table={table} />
+          <DataGridViewMenu table={table} />
+        </div>
 
-                return (
-                  <TableHead
-                    key={column.key}
-                    className={cn(
-                      "px-2.5 py-2 text-[10px] font-bold tracking-wide text-navy-foreground uppercase first:pl-4 last:pr-4",
-                      column.className,
-                    )}
-                  >
-                    <button
-                      type="button"
-                      onClick={() => toggleSort(column.key)}
-                      className={cn(
-                        "inline-flex items-center gap-1.5 rounded outline-none transition-opacity hover:opacity-80 focus-visible:ring-2 focus-visible:ring-white/50",
-                        !active && "opacity-90",
-                      )}
-                      title={`Ordenar por ${column.label}`}
-                    >
-                      {column.label}
-                      <Icon
-                        className={cn(
-                          "size-3",
-                          active ? "opacity-100" : "opacity-50",
-                        )}
-                      />
-                    </button>
-                  </TableHead>
-                );
-              })}
-            </TableRow>
-          </TableHeader>
+        <DataGridKeyboardShortcuts />
 
-          <TableBody>
-            {filtered.length === 0 ? (
-              <TableRow className="hover:bg-transparent">
-                <TableCell colSpan={COLUMNS.length + 1} className="p-0">
-                  <div className="flex flex-col items-center gap-3 px-4 py-16 text-center">
-                    <p className="text-base font-bold">
-                      {actions.length === 0
-                        ? "Nenhuma ação registrada para o filtro selecionado."
-                        : "Nenhuma ação encontrada para os filtros aplicados."}
-                    </p>
-                    <p className="max-w-2xl text-sm text-muted-foreground">
-                      Utilize o botão Nova Ação para cadastrar uma nova
-                      iniciativa.
-                    </p>
+        {filtered.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 px-4 py-16 text-center">
+            <p className="text-base font-bold">
+              {actions.length === 0
+                ? "Nenhuma ação registrada para o filtro selecionado."
+                : "Nenhuma ação encontrada para os filtros aplicados."}
+            </p>
+            <p className="max-w-2xl text-sm text-muted-foreground">
+              Utilize o botão Nova Ação para cadastrar uma nova iniciativa.
+            </p>
 
-                    {actions.length === 0 ? (
-                      <Button variant="outline" onClick={clearFilters}>
-                        Limpar filtros
-                      </Button>
-                    ) : null}
-                  </div>
-                </TableCell>
-              </TableRow>
-            ) : (
-              filtered.map((action) => {
-                const area = areaById.get(action.areaId);
-                const process = processById.get(action.processId);
-                const overdue =
-                  action.status !== "concluida" &&
-                  action.dueDate < todayISO();
-
-                return (
-                  <ContextMenu key={action.id}>
-                    <ContextMenuTrigger
-                      render={
-                        <TableRow
-                          onClick={() => setDialog({ action })}
-                          data-state={
-                            selectedRows.has(action.id) ? "selected" : undefined
-                          }
-                          className="cursor-pointer hover:bg-muted/40"
-                          title={`Editar ${action.id}`}
-                        />
-                      }
-                    >
-                      <TableCell
-                      className="px-2.5 py-2.5 pl-4"
-                      onClick={(event) => event.stopPropagation()}
-                    >
-                      <Checkbox
-                        aria-label={`Selecionar ação ${action.id}`}
-                        checked={selectedRows.has(action.id)}
-                        onCheckedChange={(checked) =>
-                          handleSelectRow(action.id, checked === true)
-                        }
-                      />
-                    </TableCell>
-                    <TableCell className="px-2.5 py-2.5 text-xs font-bold whitespace-nowrap">
-                      <button
-                        type="button"
-                        aria-label={`Editar ação ${action.id}`}
-                        onClick={(event) => {
-                          event.stopPropagation();
-                          setDialog({ action });
-                        }}
-                        className="rounded font-bold text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
-                      >
-                        {action.id}
-                      </button>
-                    </TableCell>
-                    <TableCell className="max-w-64 px-2.5 py-2.5">
-                      <span className="block truncate" title={action.problem}>
-                        {action.problem}
-                      </span>
-                    </TableCell>
-                    <TableCell className="px-2.5 py-2.5 whitespace-nowrap">
-                      <span className="flex items-center gap-1.5">
-                        <span
-                          aria-hidden="true"
-                          className="size-2 shrink-0 rounded-full"
-                          style={{ backgroundColor: area?.color ?? "#94a3b8" }}
-                        />
-                        {area?.name ?? "—"}
-                      </span>
-                    </TableCell>
-                    <TableCell className="max-w-44 px-2.5 py-2.5">
-                      <span
-                        className="block truncate"
-                        title={process?.name ?? "—"}
-                      >
-                        {process?.name ?? "—"}
-                      </span>
-                    </TableCell>
-                    <TableCell className="max-w-72 px-2.5 py-2.5">
-                      <span className="block truncate" title={action.action}>
-                        {action.action}
-                      </span>
-                    </TableCell>
-                    <TableCell className="max-w-32 px-2.5 py-2.5">
-                      <span
-                        className="block truncate"
-                        title={action.responsible}
-                      >
-                        {action.responsible || "—"}
-                      </span>
-                    </TableCell>
-                    <TableCell className="px-2.5 py-2.5">
-                      <PriorityBadge priority={action.priority} />
-                    </TableCell>
-                    <TableCell className="px-2.5 py-2.5 text-xs whitespace-nowrap">
-                      {formatDate(action.startDate)}
-                    </TableCell>
-                    <TableCell className="px-2.5 py-2.5">
-                      <ActionStatusBadge status={action.status} />
-                    </TableCell>
-                    <TableCell
-                      className={cn(
-                        "px-2.5 py-2.5 text-xs whitespace-nowrap",
-                        overdue && "font-semibold text-red-600",
-                      )}
-                    >
-                      {formatDate(action.dueDate)}
-                    </TableCell>
-                    <TableCell className="px-2.5 py-2.5 pr-4">
-                      <div className="flex items-center gap-2">
-                        <div className="h-2 w-16 overflow-hidden rounded-full bg-muted">
-                          <div
-                            className={cn(
-                              "h-full rounded-full",
-                              ACTION_STATUS_META[action.status].barClass,
-                            )}
-                            style={{ width: `${action.progress}%` }}
-                          />
-                        </div>
-                        <span className="w-9 text-right text-xs font-semibold tabular-nums">
-                          {action.progress}%
-                        </span>
-                      </div>
-                    </TableCell>
-                    </ContextMenuTrigger>
-
-                    <ContextMenuContent>
-                      <ContextMenuGroup>
-                        <ContextMenuLabel>
-                          Ação {action.id}
-                        </ContextMenuLabel>
-                      </ContextMenuGroup>
-                      <ContextMenuItem
-                        onClick={() => handleContextExport(action)}
-                        className="gap-2"
-                      >
-                        <FileSpreadsheet className="size-4" />
-                        Exportar para Excel
-                        {selectedRows.has(action.id) && selectedActions.length > 1
-                          ? ` (${selectedActions.length} selecionadas)`
-                          : ""}
-                      </ContextMenuItem>
-                      <ContextMenuItem
-                        onClick={() => handleExport(filtered)}
-                        className="gap-2"
-                      >
-                        <FileSpreadsheet className="size-4" />
-                        Exportar todas as visíveis ({filtered.length})
-                      </ContextMenuItem>
-                      <ContextMenuSeparator />
-                      <ContextMenuItem
-                        onClick={() => setSelectedRows(new Set())}
-                        disabled={selectedRows.size === 0}
-                      >
-                        Limpar seleção
-                      </ContextMenuItem>
-                      <ContextMenuSeparator />
-                      <ContextMenuItem
-                        variant="destructive"
-                        className="gap-2"
-                        onClick={() =>
-                          setDeleteTargets(
-                            selectedRows.has(action.id) &&
-                              selectedActions.length > 1
-                              ? selectedActions
-                              : [action],
-                          )
-                        }
-                      >
-                        <Trash2 className="size-4" />
-                        {selectedRows.has(action.id) && selectedActions.length > 1
-                          ? `Excluir ${selectedActions.length} selecionadas`
-                          : "Excluir ação"}
-                      </ContextMenuItem>
-                    </ContextMenuContent>
-                  </ContextMenu>
-                );
-              })
-            )}
-          </TableBody>
-        </Table>
+            {actions.length === 0 ? (
+              <Button variant="outline" onClick={clearFilters}>
+                Limpar filtros
+              </Button>
+            ) : null}
+          </div>
+        ) : (
+          <DataGrid
+            {...dataGridProps}
+            table={table}
+            aria-label="Planos de ação"
+            height={600}
+            actionBar={actionBar}
+            className="rounded-none border-0"
+          />
+        )}
       </div>
 
       <ActionDialog
@@ -799,11 +873,7 @@ export default function PlanoDeAcaoPage() {
                 if (deleteTargets.length === 0) return;
                 const ids = deleteTargets.map((action) => action.id);
                 removeActions(ids);
-                setSelectedRows((previous) => {
-                  const next = new Set(previous);
-                  ids.forEach((id) => next.delete(id));
-                  return next;
-                });
+                table.setRowSelection({});
                 setDeleteTargets([]);
               }}
               className="bg-destructive text-destructive-foreground hover:bg-destructive/90"

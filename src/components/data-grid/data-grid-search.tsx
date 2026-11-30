@@ -156,12 +156,12 @@ function DataGridSearchContentImpl<TData extends RowData>({
     >
       <div className="flex items-center gap-2">
         <Input
-          aria-label="Find in table"
+          aria-label="Buscar na tabela"
           autoComplete="off"
           autoCorrect="off"
           autoCapitalize="off"
           spellCheck={false}
-          placeholder="Find in table..."
+          placeholder="Buscar na tabela..."
           className="w-64"
           ref={inputRef}
           defaultValue={searchQuery}
@@ -172,7 +172,7 @@ function DataGridSearchContentImpl<TData extends RowData>({
         />
         <div className="flex items-center gap-1">
           <Button
-            aria-label="Previous match"
+            aria-label="Resultado anterior"
             variant="ghost"
             size="icon"
             className="size-7"
@@ -184,7 +184,7 @@ function DataGridSearchContentImpl<TData extends RowData>({
             />
           </Button>
           <Button
-            aria-label="Next match"
+            aria-label="Próximo resultado"
             variant="ghost"
             size="icon"
             className="size-7"
@@ -196,7 +196,7 @@ function DataGridSearchContentImpl<TData extends RowData>({
             />
           </Button>
           <Button
-            aria-label="Close search"
+            aria-label="Fechar busca"
             variant="ghost"
             size="icon"
             className="size-7"
@@ -214,9 +214,9 @@ function DataGridSearchContentImpl<TData extends RowData>({
         {matchCount > 0 ? (
           <span>{`${matchIndex + 1} of ${matchCount}`}</span>
         ) : hasQuery ? (
-          <span>No results</span>
+          <span>Nenhum resultado</span>
         ) : (
-          <span>Type to search</span>
+          <span>Digite para buscar</span>
         )}
       </div>
     </div>

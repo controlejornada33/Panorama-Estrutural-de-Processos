@@ -79,11 +79,11 @@ function PasteDialogImpl<TData extends RowData>({
     <Dialog open={pasteDialog.open} onOpenChange={onOpenChange}>
       <DialogContent data-grid-popover="">
         <DialogHeader>
-          <DialogTitle>Do you want to add more rows?</DialogTitle>
+          <DialogTitle>Deseja adicionar mais linhas?</DialogTitle>
           <DialogDescription>
-            We need <strong>{pasteDialog.rowsNeeded}</strong> additional row
-            {pasteDialog.rowsNeeded !== 1 ? "s" : ""} to paste everything from
-            your clipboard.
+            São necessárias mais <strong>{pasteDialog.rowsNeeded}</strong> linha
+            {pasteDialog.rowsNeeded !== 1 ? "s" : ""} para colar todo o conteúdo
+            da área de transferência.
           </DialogDescription>
         </DialogHeader>
         <div className="flex flex-col gap-3 py-1">
@@ -96,12 +96,12 @@ function PasteDialogImpl<TData extends RowData>({
             />
             <div className="flex flex-col gap-1">
               <span className="text-sm leading-none font-medium">
-                Create new rows
+                Criar novas linhas
               </span>
               <span className="text-sm text-muted-foreground">
-                Add {pasteDialog.rowsNeeded} new row
-                {pasteDialog.rowsNeeded !== 1 ? "s" : ""} to the table and paste
-                all data
+                Adicionar {pasteDialog.rowsNeeded}
+                {pasteDialog.rowsNeeded !== 1 ? " novas linhas" : " nova linha"} à tabela e colar
+                todos os dados
               </span>
             </div>
           </label>
@@ -109,19 +109,19 @@ function PasteDialogImpl<TData extends RowData>({
             <RadioItem name="expand-option" value="no-expand" />
             <div className="flex flex-col gap-1">
               <span className="text-sm leading-none font-medium">
-                Keep current rows
+                Manter linhas atuais
               </span>
               <span className="text-sm text-muted-foreground">
-                Paste only what fits in the existing rows
+                Colar apenas o que couber nas linhas existentes
               </span>
             </div>
           </label>
         </div>
         <DialogFooter>
           <Button variant="outline" onClick={onCancel}>
-            Cancel
+            Cancelar
           </Button>
-          <Button onClick={onContinue}>Continue</Button>
+          <Button onClick={onContinue}>Continuar</Button>
         </DialogFooter>
       </DialogContent>
     </Dialog>

@@ -124,7 +124,7 @@ function ContextMenuImpl<TData extends RowData>({
 
     table.deleteRows(Array.from(rowIds));
 
-    toast.success(`${rowIds.size} row${rowIds.size !== 1 ? "s" : ""} deleted`);
+    toast.success(`${rowIds.size} linha${rowIds.size !== 1 ? "s" : ""} excluída${rowIds.size !== 1 ? "s" : ""}`);
   }, [table]);
 
   return (
@@ -139,17 +139,17 @@ function ContextMenuImpl<TData extends RowData>({
         <DropdownMenuItem onClick={onCopy}>
           <CopyIcon
           />
-          Copy
+          Copiar
         </DropdownMenuItem>
         <DropdownMenuItem onClick={onCut} disabled={readOnly}>
           <ScissorsIcon
           />
-          Cut
+          Recortar
         </DropdownMenuItem>
         <DropdownMenuItem onClick={onClear} disabled={readOnly}>
           <EraserIcon
           />
-          Clear
+          Limpar
         </DropdownMenuItem>
         {canDeleteRows && (
           <>
@@ -157,7 +157,7 @@ function ContextMenuImpl<TData extends RowData>({
             <DropdownMenuItem variant="destructive" onClick={onDelete}>
               <Trash2Icon
               />
-              Delete rows
+              Excluir linhas
             </DropdownMenuItem>
           </>
         )}

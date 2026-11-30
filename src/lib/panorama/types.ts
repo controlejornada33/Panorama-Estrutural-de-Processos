@@ -207,43 +207,50 @@ export const DIMENSION_META: Record<string, DimensionMeta> = {
 
 export const PRIORITY_META: Record<
   ActionPriority,
-  { label: string; className: string }
+  { label: string; className: string; color: string }
 > = {
   alta: {
     label: "Alta",
+    color: "#dc2626",
     className: "bg-red-100 text-red-700 ring-red-200",
   },
   media: {
     label: "Média",
+    color: "#d97706",
     className: "bg-amber-100 text-amber-800 ring-amber-200",
   },
   baixa: {
     label: "Baixa",
+    color: "#64748b",
     className: "bg-slate-100 text-slate-600 ring-slate-200",
   },
 };
 
 export const ACTION_STATUS_META: Record<
   ActionStatus,
-  { label: string; className: string; barClass: string }
+  { label: string; className: string; barClass: string; color: string }
 > = {
   pendente: {
     label: "Pendente",
+    color: "#64748b",
     className: "bg-slate-100 text-slate-600 ring-slate-200",
     barClass: "bg-slate-400",
   },
   "em-andamento": {
     label: "Em andamento",
+    color: "#0284c7",
     className: "bg-sky-100 text-sky-800 ring-sky-200",
     barClass: "bg-sky-600",
   },
   concluida: {
     label: "Concluída",
+    color: "#059669",
     className: "bg-emerald-100 text-emerald-800 ring-emerald-200",
     barClass: "bg-emerald-600",
   },
   atrasada: {
     label: "Atrasada",
+    color: "#dc2626",
     className: "bg-red-100 text-red-700 ring-red-200",
     barClass: "bg-red-600",
   },
