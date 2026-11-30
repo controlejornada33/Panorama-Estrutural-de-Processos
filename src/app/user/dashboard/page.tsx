@@ -192,12 +192,8 @@ export default function DashboardPage() {
     };
   });
 
-  const attentionRows = areaRows.filter(
-    (row) =>
-      row.critico > 0 ||
-      row.alerta > 0 ||
-      (includeStructuring && row.estruturando > 0),
-  );
+  // Todas as macro-áreas aparecem (inclusive as zeradas), na ordem cadastrada.
+  const attentionRows = areaRows;
   const maxAttention = Math.max(
     1,
     ...attentionRows.map((row) =>
@@ -757,7 +753,7 @@ export default function DashboardPage() {
             <div className="flex flex-col gap-3 p-4">
               {attentionRows.length === 0 ? (
                 <p className="py-6 text-center text-sm text-muted-foreground">
-                  Nenhum ponto de atenção registrado.
+                  Nenhuma área cadastrada.
                 </p>
               ) : (
                 attentionRows.map((row) => (

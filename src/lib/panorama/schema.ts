@@ -72,4 +72,11 @@ const supportDimensionSchema = z.object({
 export const panoramaMetaSchema = z.object({
   statuses: z.array(operationalStatusSchema),
   dimensions: z.array(supportDimensionSchema),
+  /** Troca de ID (antigo → novo): migra os processos que usam o ID antigo. */
+  renames: z
+    .object({
+      statuses: z.record(z.string().min(1), z.string().min(1)).optional(),
+      dimensions: z.record(z.string().min(1), z.string().min(1)).optional(),
+    })
+    .optional(),
 });

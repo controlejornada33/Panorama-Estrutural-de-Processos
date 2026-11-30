@@ -64,7 +64,7 @@ export default function PanoramaPage() {
   // ?status= na URL (ex.: vindo dos cartões do Dashboard) pré-filtra os processos.
   const searchParams = useSearchParams();
   const requestedStatus = searchParams.get("status") || "todos";
-  const [statusFilter, setStatusFilter] = useState<string>(requestedStatus);
+  const [rawStatusFilter, setStatusFilter] = useState<string>(requestedStatus);
   const [syncedStatus, setSyncedStatus] = useState(requestedStatus);
   if (requestedStatus !== syncedStatus) {
     setSyncedStatus(requestedStatus);
@@ -73,6 +73,12 @@ export default function PanoramaPage() {
   const [dimensionFilter, setDimensionFilter] = useState<string>("todas");
   const [processDialog, setProcessDialog] = useState<ProcessDialogState>(null);
   const [actionDialog, setActionDialog] = useState<ActionDialogState>(null);
+
+  // Aceita IDs padrão (ex.: ?status=alerta) mesmo que o catálogo use outro slug.
+  const statusFilter =
+    rawStatusFilter === "todos"
+      ? "todos"
+      : statusInfo(rawStatusFilter, statuses).id;
 
   const total = processes.length;
   const filteredProcesses = useMemo(
@@ -114,14 +120,20 @@ export default function PanoramaPage() {
     return counts;
   }, [processes, statusIds]);
 
+  // IDs reais do catálogo (o admin pode ter cadastrado, p.ex., "em-alerta").
+  const criticoId = statusInfo("critico", statuses).id;
+  const alertaId = statusInfo("alerta", statuses).id;
+  const estruturandoId = statusInfo("estruturando", statuses).id;
+  const funcionandoId = statusInfo("funcionando", statuses).id;
+
   const critical = processes.filter(
-    (process) => process.status === "critico",
+    (process) => process.status === criticoId,
   );
-  const warning = processes.filter((process) => process.status === "alerta");
+  const warning = processes.filter((process) => process.status === alertaId);
   const structuring = processes.filter(
-    (process) => process.status === "estruturando",
+    (process) => process.status === estruturandoId,
   );
-  const functioning = countsByStatus.funcionando ?? 0;
+  const functioning = countsByStatus[funcionandoId] ?? 0;
 
   const criticalWithoutAction = critical.filter(
     (process) =>
@@ -129,7 +141,7 @@ export default function PanoramaPage() {
   );
 
   const outsideNormal = processes.filter(
-    (process) => process.status !== "funcionando",
+    (process) => process.status !== funcionandoId,
   );
   const processDimension = outsideNormal.filter((process) =>
     process.dimensions.includes("pr"),
@@ -140,7 +152,7 @@ export default function PanoramaPage() {
   const techCriticalAdmin = outsideNormal.filter(
     (process) =>
       process.dimensions.includes("t") &&
-      process.status === "critico" &&
+      process.status === criticoId &&
       areas.find((area) => area.id === process.areaId)?.name ===
         "Administração",
   ).length;

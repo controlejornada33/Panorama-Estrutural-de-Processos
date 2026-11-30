@@ -15,6 +15,24 @@ export function statusInfo(
   if (found) return found;
 
   const fallback = STATUS_META[id];
+
+  // IDs padrão (ex.: "alerta") podem ter sido cadastrados no admin com outro
+  // slug (ex.: "em-alerta"). Reconhece pelo sufixo do ID ou pelo rótulo.
+  if (fallback) {
+    const key = normalize(id);
+    const label = normalize(fallback.label);
+    const alias = catalog.find((item) => {
+      const itemId = normalize(item.id);
+      return (
+        itemId.endsWith(`-${key}`) ||
+        itemId.startsWith(`${key}-`) ||
+        normalize(item.label) === label ||
+        normalize(item.shortLabel) === label
+      );
+    });
+    if (alias) return alias;
+  }
+
   return {
     id,
     label: fallback?.label ?? id,
@@ -24,6 +42,15 @@ export function statusInfo(
     icon: fallback?.icon ?? "circle-dot",
     order: catalog.length,
   };
+}
+
+function normalize(value: string): string {
+  return value
+    .normalize("NFD")
+    .replace(/[̀-ͯ]/g, "")
+    .toLowerCase()
+    .replace(/[^a-z0-9]+/g, "-")
+    .replace(/^-+|-+$/g, "");
 }
 
 export function dimensionInfo(

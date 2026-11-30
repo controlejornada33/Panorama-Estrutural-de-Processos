@@ -76,7 +76,7 @@ function EntryDialog({
   kind: Kind;
   value: Entry | "new";
   usedIds: string[];
-  onSave: (entry: Entry) => void;
+  onSave: (entry: Entry, previousId: string | null) => void;
   onClose: () => void;
 }) {
   const isStatus = kind === "status";
@@ -150,6 +150,7 @@ function EntryDialog({
             icon: icon.trim(),
             order: initial.order,
           },
+      value === "new" ? null : value.id,
     );
   }
 
@@ -294,7 +295,10 @@ export function CatalogManager({ kind }: { kind: Kind }) {
     (isStatus ? data?.statuses : data?.dimensions) ??
     (isStatus ? DEFAULT_CATALOG.statuses : DEFAULT_CATALOG.dimensions);
 
-  async function commit(nextEntries: Entry[]) {
+  async function commit(
+    nextEntries: Entry[],
+    rename?: { from: string; to: string },
+  ) {
     const previous: PanoramaMeta = data ?? {
       statuses: DEFAULT_CATALOG.statuses,
       dimensions: DEFAULT_CATALOG.dimensions,
@@ -318,7 +322,12 @@ export function CatalogManager({ kind }: { kind: Kind }) {
       const response = await fetch("/api/panorama/meta", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
-        body: JSON.stringify(catalog),
+        body: JSON.stringify({
+          ...catalog,
+          renames: rename
+            ? { [isStatus ? "statuses" : "dimensions"]: { [rename.from]: rename.to } }
+            : undefined,
+        }),
       });
       if (!response.ok) {
         const body = (await response.json().catch(() => ({}))) as {
@@ -342,13 +351,19 @@ export function CatalogManager({ kind }: { kind: Kind }) {
     }
   }
 
-  function upsert(entry: Entry) {
+  function upsert(entry: Entry, previousId: string | null) {
     const next = [...entries];
-    const index = next.findIndex((item) => item.id === entry.id);
+    // Localiza pelo ID original: editar o ID substitui o registro, não duplica.
+    const index = next.findIndex((item) => item.id === (previousId ?? entry.id));
     if (index >= 0) next[index] = entry;
     else next.push({ ...entry, order: next.length });
     setEditing(null);
-    void commit(reindex(next));
+    void commit(
+      reindex(next),
+      previousId && previousId !== entry.id
+        ? { from: previousId, to: entry.id }
+        : undefined,
+    );
   }
 
   function remove(entry: Entry) {
