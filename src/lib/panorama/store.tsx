@@ -48,6 +48,8 @@ type ServerState = {
   data: PanoramaData | null;
   updatedAt: string | null;
   editable?: EditableScope;
+  /** Perfil atual lido do banco pelo servidor. */
+  role?: string;
 };
 
 async function fetchPanorama(): Promise<ServerState> {
@@ -156,7 +158,6 @@ export function PanoramaProvider({
 }) {
   const queryClient = useQueryClient();
   const { toast } = useToast();
-  const permissions = useMemo(() => panoramaPermissions(role), [role]);
   const { data: serverState, isSuccess } = useQuery({
     queryKey: QUERY_KEY,
     queryFn: fetchPanorama,
@@ -186,6 +187,14 @@ export function PanoramaProvider({
   });
 
   const data = serverState?.data ?? EMPTY_DATA;
+  // Perfil vindo do servidor (banco, atualizado a cada busca): se o admin muda o
+  // perfil com a tela aberta, as permissões da tela acompanham em segundos.
+  // O `role` da sessão só vale até a primeira resposta chegar.
+  const effectiveRole = serverState?.role ?? role;
+  const permissions = useMemo(
+    () => panoramaPermissions(effectiveRole),
+    [effectiveRole],
+  );
   const editable = serverState?.editable;
   const editableSets = useMemo(
     () => ({
@@ -234,6 +243,7 @@ export function PanoramaProvider({
             data: saved.data ?? next,
             updatedAt: saved.updatedAt,
             editable: saved.editable ?? current?.editable,
+            role: saved.role ?? current?.role,
           }));
         })
         .catch((error: unknown) => {
@@ -257,6 +267,7 @@ export function PanoramaProvider({
         data: next,
         updatedAt: current?.updatedAt ?? null,
         editable: current?.editable,
+        role: current?.role,
       }));
       persist(next);
     },

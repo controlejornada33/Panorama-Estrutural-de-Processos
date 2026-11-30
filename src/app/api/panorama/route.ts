@@ -35,6 +35,8 @@ export async function GET() {
     data,
     // O que dá para editar dentro do recorte (null = tudo); o PUT revalida.
     editable: editableScopeJson(document, access),
+    // Perfil atual no banco: a tela usa este, não o do cookie de sessão.
+    role: access.role,
     updatedAt: data.updatedAt,
   });
 }
@@ -185,6 +187,7 @@ export async function PUT(request: Request) {
   return Response.json({
     data: scopeDocument(savedDocument, savedAccess),
     editable: editableScopeJson(savedDocument, savedAccess),
+    role: access.role,
     updatedAt: now.toISOString(),
   });
 }
