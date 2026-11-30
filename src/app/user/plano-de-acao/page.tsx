@@ -133,8 +133,9 @@ const PRIORITY_FILTER_OPTIONS = ACTION_PRIORITIES.map((priority) => ({
   icon: PRIORITY_ICONS[priority],
 }));
 
-function getAreaFilterFromParam(area: string | null): string[] {
-  return area && area !== "todas" ? [area] : [];
+/** Valor de um filtro vindo da URL (?area= / ?process=); vazio = todos. */
+function getAreaFilterFromParam(value: string | null): string[] {
+  return value && value !== "todas" && value !== "todos" ? [value] : [];
 }
 
 function countBy<T>(items: T[], getKey: (item: T) => string) {
@@ -156,17 +157,21 @@ export default function PlanoDeAcaoPage() {
   const [search, setSearch] = useState("");
   // Seleção múltipla: lista vazia = todas as áreas / todos os processos.
   const requestedArea = searchParams.get("area");
+  const requestedProcess = searchParams.get("process");
   const [areaFilter, setAreaFilter] = useState<string[]>(() =>
     getAreaFilterFromParam(requestedArea),
   );
-  const [processFilter, setProcessFilter] = useState<string[]>([]);
-  // Reaplica o filtro quando o ?area= da URL muda (ex.: vindo do Dashboard),
-  // ajustando o estado durante a renderização em vez de num efeito.
-  const [syncedArea, setSyncedArea] = useState(requestedArea);
-  if (requestedArea !== syncedArea) {
-    setSyncedArea(requestedArea);
+  const [processFilter, setProcessFilter] = useState<string[]>(() =>
+    getAreaFilterFromParam(requestedProcess),
+  );
+  // Reaplica os filtros quando ?area= / ?process= da URL mudam (ex.: vindo do
+  // Panorama ou do Dashboard), ajustando o estado durante a renderização.
+  const requestedKey = `${requestedArea ?? ""}|${requestedProcess ?? ""}`;
+  const [syncedKey, setSyncedKey] = useState(requestedKey);
+  if (requestedKey !== syncedKey) {
+    setSyncedKey(requestedKey);
     setAreaFilter(getAreaFilterFromParam(requestedArea));
-    setProcessFilter([]);
+    setProcessFilter(getAreaFilterFromParam(requestedProcess));
   }
   const [statusFilter, setStatusFilter] = useState<"todos" | ActionStatus>(
     "todos",

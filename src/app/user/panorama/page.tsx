@@ -172,6 +172,18 @@ export default function PanoramaPage() {
   const filtersActive =
     statusFilter !== "todos" || dimensionFilter !== "todas";
 
+  // Ações por processo (total e atrasadas) para o selo de cada cartão.
+  const actionStatsByProcess = useMemo(() => {
+    const stats = new Map<string, { total: number; late: number }>();
+    for (const action of actions) {
+      const current = stats.get(action.processId) ?? { total: 0, late: 0 };
+      current.total += 1;
+      if (action.status === "atrasada") current.late += 1;
+      stats.set(action.processId, current);
+    }
+    return stats;
+  }, [actions]);
+
   const actionDialogElement = (
     <ActionDialog
       open={actionDialog !== null}
@@ -380,7 +392,13 @@ export default function PanoramaPage() {
                   // No celular o nome ocupa a linha inteira e os selos descem,
                   // em vez de o nome ser cortado.
                   className="flex flex-wrap items-center gap-x-2 gap-y-1.5 px-3 py-2"
-                  style={{ backgroundColor: area.color, color: textColor }}
+                  style={{
+                    backgroundColor: area.color,
+                    // Degradê discreto na própria cor da área: escurece com
+                    // texto branco e clareia com texto escuro, mantendo o contraste.
+                    backgroundImage: `linear-gradient(135deg, ${area.color} 0%, color-mix(in oklab, ${area.color} 82%, ${textColor === "#ffffff" ? "black" : "white"}) 100%)`,
+                    color: textColor,
+                  }}
                 >
                   <h2 className="min-w-0 basis-full truncate text-sm font-extrabold tracking-wide uppercase sm:flex-1 sm:basis-auto">
                     {area.name}
@@ -494,15 +512,65 @@ export default function PanoramaPage() {
                             </span>
                           </div>
 
-                          <button
-                            type="button"
-                            onClick={() => openEditProcess(process)}
-                            aria-label={`Editar ${process.name}`}
-                            title="Editar processo"
-                            className="flex size-7 shrink-0 items-center justify-center self-start rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
-                          >
-                            <Pencil className="size-3.5" />
-                          </button>
+                          <div className="flex shrink-0 items-center gap-1 self-start">
+                            {(() => {
+                              const stats = actionStatsByProcess.get(process.id);
+                              const total = stats?.total ?? 0;
+                              const late = stats?.late ?? 0;
+                              if (total === 0) {
+                                return (
+                                  <button
+                                    type="button"
+                                    onClick={() =>
+                                      setActionDialog({
+                                        action: null,
+                                        processId: process.id,
+                                        areaId: process.areaId,
+                                      })
+                                    }
+                                    aria-label={`Nenhuma ação em ${process.name}. Criar ação`}
+                                    title="Nenhuma ação no Plano de Ação — clique para criar"
+                                    className="inline-flex h-7 items-center gap-1 rounded-md border border-dashed border-border px-1.5 text-xs font-semibold text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary"
+                                  >
+                                    <ListChecks className="size-3.5" />0
+                                  </button>
+                                );
+                              }
+                              const label = `${total} ${total === 1 ? "ação" : "ações"}${late > 0 ? `, ${late} ${late === 1 ? "atrasada" : "atrasadas"}` : ""}`;
+                              return (
+                                <Link
+                                  href={`/user/plano-de-acao?area=${encodeURIComponent(process.areaId)}&process=${encodeURIComponent(process.id)}`}
+                                  aria-label={`${label} — ver no Plano de Ação`}
+                                  title={`${label} — ver no Plano de Ação`}
+                                  className={cn(
+                                    "inline-flex h-7 items-center gap-1 rounded-md border px-1.5 text-xs font-semibold tabular-nums transition-colors focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+                                    late > 0
+                                      ? "border-destructive/30 bg-destructive/10 text-destructive hover:bg-destructive/15"
+                                      : "border-primary/25 bg-primary/5 text-primary hover:bg-primary/10",
+                                  )}
+                                >
+                                  <ListChecks className="size-3.5" />
+                                  {total}
+                                  {late > 0 ? (
+                                    <span className="inline-flex items-center gap-0.5">
+                                      <span aria-hidden="true">·</span>
+                                      <TriangleAlert className="size-3" />
+                                      {late}
+                                    </span>
+                                  ) : null}
+                                </Link>
+                              );
+                            })()}
+                            <button
+                              type="button"
+                              onClick={() => openEditProcess(process)}
+                              aria-label={`Editar ${process.name}`}
+                              title="Editar processo"
+                              className="flex size-7 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                            >
+                              <Pencil className="size-3.5" />
+                            </button>
+                          </div>
                         </div>
                       );
                     })

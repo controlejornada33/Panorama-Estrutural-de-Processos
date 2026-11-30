@@ -80,6 +80,8 @@ export default function DashboardPage() {
     statuses,
   } = usePanorama();
   const [includeStructuring, setIncludeStructuring] = useState(false);
+  // Status em destaque, compartilhado entre o gráfico e a lista ao lado.
+  const [activeStatus, setActiveStatus] = useState<string | null>(null);
 
   const total = processes.length;
   const statusIds = useMemo(
@@ -350,63 +352,91 @@ export default function DashboardPage() {
                 Proporção consolidada por estágio de maturidade operacional
               </p>
             </div>
-            <span className="rounded-full bg-muted px-2 py-0.5 text-[11px] font-semibold">
+            <span className="rounded-full bg-muted px-2.5 py-1 text-xs font-semibold tabular-nums">
               Total: {total}
             </span>
           </header>
 
-          <div className="flex flex-col items-center gap-5 p-4 sm:flex-row sm:items-center">
-            <Donut
-              segments={statusIds.map((statusId) => {
-                const info = statusInfo(statusId, statuses);
-                return {
-                  label: info.label,
-                  value: counts[statusId] ?? 0,
-                  color: info.hex,
-                };
-              })}
-              size={170}
-              thickness={30}
-              centerLabel={total}
-              centerSub="processos"
-            />
+          <div className="grid items-center gap-5 p-4 md:grid-cols-[auto_1fr]">
+            <div className="flex justify-center">
+              <Donut
+                segments={statusIds.map((statusId) => {
+                  const info = statusInfo(statusId, statuses);
+                  return {
+                    label: info.label,
+                    value: counts[statusId] ?? 0,
+                    color: info.hex,
+                  };
+                })}
+                size={190}
+                thickness={34}
+                centerLabel={total}
+                centerSub="processos"
+                activeLabel={activeStatus}
+                onActiveChange={setActiveStatus}
+              />
+            </div>
 
-            <ul className="w-full flex-1">
+            <ul
+              className="flex min-w-0 flex-col gap-2"
+              onPointerLeave={() => setActiveStatus(null)}
+            >
               {statusIds.map((statusId) => {
                 const info = statusInfo(statusId, statuses);
                 const count = counts[statusId] ?? 0;
+                const isActive = activeStatus === info.label;
                 return (
-                  <li
-                    key={statusId}
-                    className="flex items-center gap-2 border-b border-border py-2 last:border-0"
-                    style={{
-                      borderLeft: `4px solid ${info.hex}`,
-                      paddingLeft: 10,
-                    }}
-                  >
-                    <div className="min-w-0 flex-1">
-                      <p className="text-xs font-bold">Quantidade; {info.label}</p>
-                      <p className="text-[11px] text-muted-foreground">
-                        {info.description}
+                  <li key={statusId}>
+                    <div
+                      // Passar o mouse/focar destaca a mesma fatia no gráfico.
+                      tabIndex={count > 0 ? 0 : -1}
+                      onPointerEnter={() =>
+                        setActiveStatus(count > 0 ? info.label : null)
+                      }
+                      onFocus={() => setActiveStatus(info.label)}
+                      onBlur={() => setActiveStatus(null)}
+                      className={cn(
+                        "flex items-center gap-3 rounded-xl border bg-card px-3 py-2.5 transition-colors outline-none focus-visible:ring-3 focus-visible:ring-ring/50",
+                        isActive
+                          ? "border-foreground/20 bg-muted/60 shadow-xs"
+                          : "border-border",
+                        count === 0 && "opacity-60",
+                      )}
+                    >
+                      <span
+                        aria-hidden="true"
+                        className="size-3.5 shrink-0 rounded-[4px]"
+                        style={{ backgroundColor: info.hex }}
+                      />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm leading-tight font-bold">
+                          {info.label}
+                        </p>
+                        <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
+                          {info.description}
+                        </p>
+                      </div>
+                      <p className="shrink-0 text-right tabular-nums">
+                        <strong className="text-base">{count}</strong>{" "}
+                        <span className="text-xs font-semibold text-muted-foreground">
+                          ({formatPercent(percent(count, total))})
+                        </span>
                       </p>
                     </div>
-                    <strong className="text-sm tabular-nums">{count}</strong>
-                    <span className="w-14 text-right text-[11px] text-muted-foreground tabular-nums">
-                      ({formatPercent(percent(count, total))})
-                    </span>
                   </li>
                 );
               })}
             </ul>
           </div>
 
-          <div className="flex flex-wrap items-center justify-center gap-4 border-t border-border px-4 py-2.5 text-[11px]">
+          <div className="flex flex-wrap items-center justify-center gap-x-4 gap-y-1.5 border-t border-border px-4 py-2.5 text-xs">
             {statusIds.map((statusId) => {
               const info = statusInfo(statusId, statuses);
               return (
                 <span key={statusId} className="flex items-center gap-1.5">
                   <span
-                    className="size-2 rounded-full"
+                    aria-hidden="true"
+                    className="size-2.5 rounded-[3px]"
                     style={{ backgroundColor: info.hex }}
                   />
                   {info.label}
