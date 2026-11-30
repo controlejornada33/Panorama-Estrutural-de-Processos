@@ -1,14 +1,21 @@
 "use client";
 
 import { Popover } from "@base-ui/react/popover";
-import { Check } from "lucide-react";
-import { StatusIcon } from "@/components/panorama/status";
+import { Check, ChevronDown } from "lucide-react";
+import { StatusBadge, StatusIcon } from "@/components/panorama/status";
 import { getIcon } from "@/lib/panorama/icons";
 import { usePanorama } from "@/lib/panorama/store";
 import type { Process } from "@/lib/panorama/types";
 import { cn } from "@/lib/utils";
 
-export function QuickStatusPopover({ process }: { process: Process }) {
+export function QuickStatusPopover({
+  process,
+  trigger = "icon",
+}: {
+  process: Process;
+  /** "badge": o próprio selo de status abre o menu (evita mostrar o status duas vezes). */
+  trigger?: "icon" | "badge";
+}) {
   const {
     statuses,
     dimensionsCatalog,
@@ -18,13 +25,30 @@ export function QuickStatusPopover({ process }: { process: Process }) {
 
   return (
     <Popover.Root>
-      <Popover.Trigger
-        aria-label={`Alterar status de ${process.name}`}
-        title="Alterar status e dimensões"
-        className="flex size-6 shrink-0 items-center justify-center rounded-full outline-none transition-shadow hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 data-popup-open:ring-2 data-popup-open:ring-sky-300"
-      >
-        <StatusIcon status={process.status} />
-      </Popover.Trigger>
+      {trigger === "badge" ? (
+        <Popover.Trigger
+          aria-label={`Alterar status de ${process.name}`}
+          title="Alterar status e dimensões"
+          className="group/status inline-flex items-center gap-0.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-ring/50 data-popup-open:ring-2 data-popup-open:ring-sky-300"
+        >
+          <StatusBadge
+            status={process.status}
+            className="py-1 text-xs transition-[filter] group-hover/status:brightness-95"
+          />
+          <ChevronDown
+            aria-hidden="true"
+            className="size-3.5 text-muted-foreground transition-colors group-hover/status:text-foreground"
+          />
+        </Popover.Trigger>
+      ) : (
+        <Popover.Trigger
+          aria-label={`Alterar status de ${process.name}`}
+          title="Alterar status e dimensões"
+          className="flex size-6 shrink-0 items-center justify-center rounded-full outline-none transition-shadow hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 data-popup-open:ring-2 data-popup-open:ring-sky-300"
+        >
+          <StatusIcon status={process.status} />
+        </Popover.Trigger>
+      )}
 
       <Popover.Portal>
         <Popover.Positioner sideOffset={6} align="end" className="z-50">

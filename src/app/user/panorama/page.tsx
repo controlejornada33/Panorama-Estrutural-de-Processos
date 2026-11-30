@@ -9,6 +9,7 @@ import {
   Pencil,
   Plus,
   TriangleAlert,
+  X,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -21,10 +22,7 @@ import { Donut } from "@/components/panorama/donut";
 import { ProcessDialog } from "@/components/panorama/process-dialog";
 import { ActionDialog } from "@/components/panorama/action-dialog";
 import { QuickStatusPopover } from "@/components/panorama/quick-status-popover";
-import {
-  StatusBadge,
-  StatusIcon,
-} from "@/components/panorama/status";
+import { StatusIcon } from "@/components/panorama/status";
 import { usePanorama } from "@/lib/panorama/store";
 import {
   formatDateTime,
@@ -170,14 +168,35 @@ export default function PanoramaPage() {
   const filtersActive =
     statusFilter !== "todos" || dimensionFilter !== "todas";
 
+  // Colunas pela quantidade de áreas: sem coluna vazia sobrando à direita.
+  const areaGridClass =
+    areas.length >= 3
+      ? "lg:grid-cols-2 xl:grid-cols-3"
+      : areas.length === 2
+        ? "lg:grid-cols-2"
+        : "";
+
   return (
     <PanoramaShell>
-      <section className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-foreground/10">
-        <div className="bg-navy px-4 py-2 text-center text-xs font-bold tracking-[0.14em] text-navy-foreground uppercase">
-          Resumo Geral <span className="mx-1 opacity-40">|</span> Status dos
-          Processos
+      <section
+        aria-labelledby="panorama-status-title"
+        className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-foreground/10"
+      >
+        <div className="flex items-center justify-center gap-2 bg-navy px-4 py-2 text-navy-foreground">
+          <h2
+            id="panorama-status-title"
+            className="text-xs font-bold tracking-[0.12em] uppercase"
+          >
+            Status dos Processos
+          </h2>
+          <span className="hidden text-xs opacity-70 sm:inline">
+            · {total} {pluralize(total, "processo", "processos")} · clique
+            para filtrar
+          </span>
         </div>
-        <div className="grid gap-3 p-3 sm:grid-cols-2 lg:grid-cols-4">
+        {/* Grade adaptável: todos os status numa linha (sem card sobrando
+            sozinho); 2 por linha no celular. */}
+        <div className="grid grid-cols-2 gap-2 p-3 max-sm:[&>:last-child:nth-child(odd)]:col-span-2 sm:grid-cols-[repeat(auto-fit,minmax(9.5rem,1fr))] sm:gap-3">
           {statusIds.map((statusId) => {
             const info = statusInfo(statusId, statuses);
             const count = countsByStatus[statusId] ?? 0;
@@ -187,26 +206,30 @@ export default function PanoramaPage() {
                 key={statusId}
                 type="button"
                 aria-pressed={active}
-                title={`Filtrar processos ${info.label.toLowerCase()}`}
-                onClick={() =>
-                  setStatusFilter(active ? "todos" : statusId)
+                title={
+                  active
+                    ? "Mostrar todos os status"
+                    : `Filtrar processos: ${info.label.toLowerCase()}`
                 }
+                onClick={() => setStatusFilter(active ? "todos" : statusId)}
                 className={cn(
                   "overflow-hidden rounded-lg border bg-card text-left transition-shadow hover:shadow-sm focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
-                  active
-                    ? "border-navy ring-2 ring-navy/30"
-                    : "border-border",
+                  active ? "border-navy ring-2 ring-navy/30" : "border-border",
+                  statusFilter !== "todos" && !active && "opacity-60",
                 )}
               >
                 <div
-                  className="py-2 text-center text-sm font-bold text-white"
-                  style={{ backgroundColor: info.hex }}
+                  className="truncate px-2 py-1.5 text-center text-sm font-bold"
+                  style={{
+                    backgroundColor: info.hex,
+                    color: readableTextColor(info.hex),
+                  }}
                 >
                   {info.label}
                 </div>
-                <div className="py-3 text-center">
+                <div className="py-2 text-center sm:py-3">
                   <div
-                    className="text-3xl leading-none font-bold tabular-nums"
+                    className="text-2xl leading-none font-bold tabular-nums sm:text-3xl"
                     style={{ color: info.hex }}
                   >
                     {count}
@@ -221,82 +244,22 @@ export default function PanoramaPage() {
         </div>
       </section>
 
-      <div className="flex flex-wrap items-center gap-2 rounded-xl bg-card px-3 py-1.5 ring-1 ring-foreground/10">
-        <div className="flex flex-wrap items-center gap-1">
-          <span className="mr-1 flex items-center gap-1.5 text-[11px] font-semibold text-muted-foreground">
+      <div className="flex flex-wrap items-center gap-2 rounded-xl bg-card px-3 py-2 ring-1 ring-foreground/10">
+        <div
+          role="group"
+          aria-label="Filtrar por dimensão"
+          className="flex flex-wrap items-center gap-1"
+        >
+          <span className="mr-1 flex items-center gap-1.5 text-xs font-semibold text-muted-foreground">
             <Filter className="size-3.5" />
-            Filtro Status:
-          </span>
-          <button
-            type="button"
-            aria-pressed={statusFilter === "todos"}
-            onClick={() => setStatusFilter("todos")}
-            className={cn(
-              "inline-flex h-7 items-center gap-1.5 rounded-md border px-1.5 text-[11px] font-medium transition-colors",
-              statusFilter === "todos"
-                ? "border-navy bg-navy text-navy-foreground"
-                : "border-transparent text-foreground/80 hover:bg-muted",
-            )}
-          >
-            Todos
-            <span
-              className={cn(
-                "rounded px-1 text-[10px] font-bold",
-                statusFilter === "todos"
-                  ? "bg-white/15 text-navy-foreground"
-                  : "bg-muted text-muted-foreground",
-              )}
-            >
-              {total}
-            </span>
-          </button>
-          {statusIds.map((statusId) => {
-            const info = statusInfo(statusId, statuses);
-            const active = statusFilter === statusId;
-            return (
-              <button
-                key={statusId}
-                type="button"
-                aria-pressed={active}
-                onClick={() => setStatusFilter(statusId)}
-                className={cn(
-                  "inline-flex h-7 items-center gap-1.5 rounded-md border px-1.5 text-[11px] font-medium transition-colors",
-                  active
-                    ? "border-navy bg-navy text-navy-foreground"
-                    : "border-transparent text-foreground/80 hover:bg-muted",
-                )}
-              >
-                <span
-                  aria-hidden="true"
-                  className="size-2 rounded-full"
-                  style={{ backgroundColor: info.hex }}
-                />
-                {info.label}
-                <span
-                  className={cn(
-                    "rounded px-1 text-[10px] font-bold",
-                    active
-                      ? "bg-white/15 text-navy-foreground"
-                      : "bg-muted text-muted-foreground",
-                  )}
-                >
-                  {countsByStatus[statusId] ?? 0}
-                </span>
-              </button>
-            );
-          })}
-        </div>
-
-        <div className="flex flex-wrap items-center gap-1 lg:border-l lg:border-border lg:pl-2">
-          <span className="mr-1 text-[11px] font-semibold text-muted-foreground">
-            Dimensões:
+            Dimensão:
           </span>
           <button
             type="button"
             aria-pressed={dimensionFilter === "todas"}
             onClick={() => setDimensionFilter("todas")}
             className={cn(
-              "inline-flex h-7 items-center rounded-md border px-1.5 text-[11px] font-medium transition-colors",
+              "inline-flex h-7 items-center rounded-md border px-2 text-xs font-medium transition-colors",
               dimensionFilter === "todas"
                 ? "border-navy bg-navy text-navy-foreground"
                 : "border-transparent text-foreground/80 hover:bg-muted",
@@ -314,34 +277,39 @@ export default function PanoramaPage() {
                 type="button"
                 aria-pressed={active}
                 title={info.description}
-                onClick={() => setDimensionFilter(dimensionId)}
+                onClick={() => setDimensionFilter(active ? "todas" : dimensionId)}
                 className={cn(
-                  "inline-flex h-7 items-center gap-1 rounded-md border px-1.5 text-[11px] font-medium transition-colors",
+                  "inline-flex h-7 items-center gap-1.5 rounded-md border px-2 text-xs font-medium transition-colors",
                   active
                     ? "border-navy bg-navy text-navy-foreground"
                     : "border-transparent text-foreground/80 hover:bg-muted",
                 )}
               >
-                <Icon className="size-3" />
-                {info.shortLabel} ({info.label})
+                <Icon className="size-3.5" />
+                {info.label}
               </button>
             );
           })}
         </div>
 
+        {/* Fica junto dos filtros que limpa (como no Plano de Ação),
+            não ao lado do botão principal. */}
+        {filtersActive ? (
+          <Button
+            variant="ghost"
+            size="sm"
+            onClick={() => {
+              setStatusFilter("todos");
+              setDimensionFilter("todas");
+            }}
+            className="gap-1 text-primary hover:text-primary"
+          >
+            <X className="size-3.5" />
+            Limpar filtros
+          </Button>
+        ) : null}
+
         <div className="ml-auto flex items-center gap-2">
-          {filtersActive ? (
-            <button
-              type="button"
-              onClick={() => {
-                setStatusFilter("todos");
-                setDimensionFilter("todas");
-              }}
-              className="text-xs font-medium text-muted-foreground hover:text-foreground hover:underline"
-            >
-              Limpar filtros
-            </button>
-          ) : null}
           <Button
             onClick={() => openNewProcess()}
             className="gap-1.5 bg-navy text-navy-foreground hover:bg-navy/90"
@@ -370,7 +338,7 @@ export default function PanoramaPage() {
           </Button>
         </div>
       ) : (
-        <div className="grid items-start gap-3 lg:grid-cols-2 xl:grid-cols-3">
+        <div className={cn("grid items-start gap-3", areaGridClass)}>
           {areas.map((area) => {
             const areaProcesses = filteredProcesses.filter(
               (process) => process.areaId === area.id,
@@ -390,19 +358,41 @@ export default function PanoramaPage() {
                 className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-foreground/10"
               >
                 <header
-                  className="flex items-center gap-2 px-3 py-2"
+                  // No celular o nome ocupa a linha inteira e os selos descem,
+                  // em vez de o nome ser cortado.
+                  className="flex flex-wrap items-center gap-x-2 gap-y-1.5 px-3 py-2"
                   style={{ backgroundColor: area.color, color: textColor }}
                 >
-                  <h2 className="truncate text-sm font-extrabold tracking-wide uppercase">
+                  <h2 className="min-w-0 basis-full truncate text-sm font-extrabold tracking-wide uppercase sm:flex-1 sm:basis-auto">
                     {area.name}
                   </h2>
                   <span
-                    className="ml-auto shrink-0 rounded-full border px-2 py-0.5 text-[11px] font-semibold"
+                    className="ml-auto shrink-0 rounded-full border px-2 py-0.5 text-xs font-semibold"
                     style={{ borderColor: `${textColor}66` }}
                   >
                     {areaProcesses.length}{" "}
                     {areaProcesses.length === 1 ? "processo" : "processos"}
                   </span>
+                  {areaActions.length > 0 ? (
+                    <Link
+                      href={`/user/plano-de-acao?area=${encodeURIComponent(area.id)}`}
+                      title={`Ver ${areaActions.length === 1 ? "a ação" : `as ${areaActions.length} ações`} de ${area.name} no Plano de Ação`}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold transition-colors hover:bg-white/20 focus-visible:ring-2 focus-visible:ring-white/60 focus-visible:outline-none"
+                      style={{ borderColor: `${textColor}66` }}
+                    >
+                      <ListChecks className="size-3.5" />
+                      {areaActions.length}{" "}
+                      {areaActions.length === 1 ? "ação" : "ações"}
+                    </Link>
+                  ) : (
+                    <span
+                      title={`Nenhuma ação no Plano de Ação para ${area.name}`}
+                      className="inline-flex shrink-0 items-center gap-1 rounded-full border px-2 py-0.5 text-xs font-semibold opacity-70"
+                      style={{ borderColor: `${textColor}44` }}
+                    >
+                      <ListChecks className="size-3.5" />0 ações
+                    </span>
+                  )}
                   <button
                     type="button"
                     aria-label={`Novo processo em ${area.name}`}
@@ -415,33 +405,9 @@ export default function PanoramaPage() {
                   </button>
                 </header>
 
-                <div className="flex items-center justify-between gap-2 border-b border-border px-3 py-1.5 text-[10px] font-bold tracking-wide text-muted-foreground uppercase">
-                  <span>Ícone & Processo</span>
-                  {areaActions.length > 0 ? (
-                    <Link
-                      href={`/user/plano-de-acao?area=${encodeURIComponent(area.id)}`}
-                      title={`Ver as ${areaActions.length} ${areaActions.length === 1 ? "ação" : "ações"} no Plano de Ação de ${area.name}`}
-                      className="inline-flex items-center gap-1 rounded-md border border-primary/30 bg-accent px-1.5 py-0.5 text-primary transition-colors hover:bg-primary/10 focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
-                    >
-                      <ListChecks className="size-3" />
-                      {areaActions.length}{" "}
-                      {areaActions.length === 1 ? "ação" : "ações"}
-                    </Link>
-                  ) : (
-                    <span
-                      title={`Ações no Plano de Ação para processos de ${area.name}`}
-                      className="inline-flex items-center gap-1 rounded-md border border-border px-1.5 py-0.5 text-muted-foreground/70 normal-case"
-                    >
-                      <ListChecks className="size-3" />
-                      0 ações
-                    </span>
-                  )}
-                  <span>Status · Dimensões</span>
-                </div>
-
                 <div className="flex flex-col gap-2 p-2">
                   {areaProcesses.length === 0 ? (
-                    <p className="rounded-lg border border-dashed border-border px-3 py-5 text-center text-[11px] text-muted-foreground">
+                    <p className="rounded-lg border border-dashed border-border px-3 py-5 text-center text-xs text-muted-foreground">
                       {filtersActive
                         ? "Nenhum processo neste filtro."
                         : "Nenhum processo cadastrado nesta área."}
@@ -452,7 +418,7 @@ export default function PanoramaPage() {
                       return (
                         <div
                           key={process.id}
-                          className="group flex items-center gap-1 rounded-lg border border-border border-l-4 border-l-(--process-accent) bg-card py-1.5 pr-1.5 pl-2 shadow-xs transition-shadow hover:border-l-gray-400 hover:shadow-sm"
+                          className="group flex items-center gap-2 rounded-lg border border-border border-l-4 border-l-(--process-accent) bg-card py-2 pr-1.5 pl-2 shadow-xs transition-shadow hover:shadow-sm"
                           style={{
                             "--process-accent": area.color,
                           } as CSSProperties}
@@ -461,59 +427,60 @@ export default function PanoramaPage() {
                             type="button"
                             onClick={() => openEditProcess(process)}
                             title={`Editar ${process.name}`}
-                            className="flex min-w-0 flex-1 items-center gap-2 text-left"
+                            className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-muted/40 text-foreground"
                           >
-                            <span className="flex size-9 shrink-0 items-center justify-center rounded-md border border-border bg-muted/40 text-foreground">
-                              <Icon className="size-4" />
-                            </span>
-                            <span className="min-w-0">
-                              <span className="block truncate text-[12px] font-bold text-black transition-colors group-hover:text-primary">
-                                {process.name}
-                              </span>
-                              <span className="mt-1 flex flex-wrap items-center gap-1">
-                                <StatusBadge status={process.status} />
-                                {process.dimensions.map((dimension) => {
-                                  const info = dimensionInfo(
-                                    dimension,
-                                    dimensionsCatalog,
-                                  );
-                                  const DimensionIcon = getIcon(info.icon);
-                                  return (
-                                    <HoverCard key={dimension}>
-                                      <HoverCardTrigger
-                                        render={
-                                          <span
-                                            aria-label={info.label}
-                                            className="flex size-6 items-center justify-center rounded border border-border bg-muted/70 text-slate-600"
-                                          />
-                                        }
-                                      >
-                                        <DimensionIcon className="size-3.5" />
-                                      </HoverCardTrigger>
-                                      <HoverCardContent className="w-56">
-                                        <p className="text-xs font-bold text-foreground">
-                                          {info.label} (
-                                          {info.shortLabel})
-                                        </p>
-                                        <p className="mt-1 text-xs leading-snug text-muted-foreground">
-                                          {info.description}
-                                        </p>
-                                      </HoverCardContent>
-                                    </HoverCard>
-                                  );
-                                })}
-                              </span>
-                            </span>
+                            <Icon className="size-4" />
                           </button>
-
-                          <QuickStatusPopover process={process} />
+                          <div className="flex min-w-0 flex-1 flex-col gap-1">
+                            <button
+                              type="button"
+                              onClick={() => openEditProcess(process)}
+                              title={`Editar ${process.name}`}
+                              className="truncate text-left text-sm font-bold text-foreground transition-colors group-hover:text-primary"
+                            >
+                              {process.name}
+                            </button>
+                            <span className="flex flex-wrap items-center gap-1">
+                              {/* O selo é o próprio atalho de troca de status. */}
+                              <QuickStatusPopover process={process} trigger="badge" />
+                              {process.dimensions.map((dimension) => {
+                                const info = dimensionInfo(
+                                  dimension,
+                                  dimensionsCatalog,
+                                );
+                                const DimensionIcon = getIcon(info.icon);
+                                return (
+                                  <HoverCard key={dimension}>
+                                    <HoverCardTrigger
+                                      render={
+                                        <span
+                                          aria-label={info.label}
+                                          className="flex size-6 items-center justify-center rounded border border-border bg-muted/70 text-muted-foreground"
+                                        />
+                                      }
+                                    >
+                                      <DimensionIcon className="size-3.5" />
+                                    </HoverCardTrigger>
+                                    <HoverCardContent className="w-56">
+                                      <p className="text-xs font-bold text-foreground">
+                                        {info.label} ({info.shortLabel})
+                                      </p>
+                                      <p className="mt-1 text-xs leading-snug text-muted-foreground">
+                                        {info.description}
+                                      </p>
+                                    </HoverCardContent>
+                                  </HoverCard>
+                                );
+                              })}
+                            </span>
+                          </div>
 
                           <button
                             type="button"
                             onClick={() => openEditProcess(process)}
                             aria-label={`Editar ${process.name}`}
                             title="Editar processo"
-                            className="flex size-6 shrink-0 items-center justify-center rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
+                            className="flex size-7 shrink-0 items-center justify-center self-start rounded-md text-muted-foreground transition-colors hover:bg-muted hover:text-foreground"
                           >
                             <Pencil className="size-3.5" />
                           </button>
@@ -528,50 +495,85 @@ export default function PanoramaPage() {
         </div>
       )}
 
-      <div className="grid items-start gap-4 xl:grid-cols-[1.15fr_1.25fr]">
-        <section className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-foreground/10">
-          <header className="flex flex-wrap items-center justify-between gap-2 bg-navy px-4 py-2 text-navy-foreground">
-            <h2 className="text-xs font-bold tracking-wide uppercase">
-              Legenda – Status do Processo
+      <div className="grid items-start gap-4">
+        <section
+          aria-labelledby="panorama-legend-title"
+          className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-foreground/10"
+        >
+          <header className="bg-navy px-4 py-2 text-navy-foreground">
+            <h2
+              id="panorama-legend-title"
+              className="text-xs font-bold tracking-wide uppercase"
+            >
+              Legenda e distribuição
             </h2>
-            <span className="text-[10px] opacity-80">
-              {dimensionsCatalog
-                .map((item) => `${item.shortLabel} = ${item.label}`)
-                .join(" • ")}
-            </span>
           </header>
 
-          <div className="grid gap-5 p-4 sm:grid-cols-2 xl:grid-cols-1 2xl:grid-cols-2">
+          {/* Gráfico | status (com contagem) | dimensões, lado a lado no
+              desktop; empilhados no celular. */}
+          <div className="grid gap-6 p-4 md:grid-cols-[auto_1fr] xl:grid-cols-[auto_1.2fr_1fr]">
+            <div className="flex justify-center md:row-span-2 xl:row-span-1">
+              <Donut
+                segments={statusIds.map((statusId) => {
+                  const info = statusInfo(statusId, statuses);
+                  return {
+                    label: info.label,
+                    value: countsByStatus[statusId] ?? 0,
+                    color: info.hex,
+                  };
+                })}
+                size={158}
+                thickness={26}
+                centerLabel={total}
+                centerSub="processos"
+              />
+            </div>
+
             <div>
-              <p className="text-[11px] font-bold tracking-wide text-muted-foreground uppercase">
+              <p className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
                 Status operacional
               </p>
-              <ul className="mt-3 flex flex-col gap-3">
-                {statuses.map((status) => (
-                  <li key={status.id} className="flex gap-2">
-                    <StatusIcon status={status.id} size="lg" className="mt-0.5" />
-                    <div>
-                      <p className="text-sm leading-tight font-bold">
-                        {status.label}
+              <ul className="mt-2 flex flex-col">
+                {statuses.map((status) => {
+                  const count = countsByStatus[status.id] ?? 0;
+                  return (
+                    <li
+                      key={status.id}
+                      className="flex gap-2 border-b border-border py-2 last:border-0"
+                    >
+                      <StatusIcon status={status.id} size="lg" className="mt-0.5" />
+                      <div className="min-w-0 flex-1">
+                        <p className="text-sm leading-tight font-bold">
+                          {status.label}
+                        </p>
+                        <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
+                          {status.description}
+                        </p>
+                      </div>
+                      <p className="shrink-0 text-right text-sm tabular-nums">
+                        <strong>{count}</strong>{" "}
+                        <span className="text-xs text-muted-foreground">
+                          ({formatPercent(percent(count, total))})
+                        </span>
                       </p>
-                      <p className="mt-0.5 text-xs leading-snug text-muted-foreground">
-                        {status.description}
-                      </p>
-                    </div>
-                  </li>
-                ))}
+                    </li>
+                  );
+                })}
               </ul>
             </div>
 
             <div>
-              <p className="text-[11px] font-bold tracking-wide text-muted-foreground uppercase">
-                Ícones de suporte (dimensões)
+              <p className="text-xs font-bold tracking-wide text-muted-foreground uppercase">
+                Dimensões de suporte
               </p>
-              <ul className="mt-3 flex flex-col gap-3">
+              <ul className="mt-2 flex flex-col">
                 {dimensionsCatalog.map((dimension) => {
                   const Icon = getIcon(dimension.icon);
                   return (
-                    <li key={dimension.id} className="flex gap-2">
+                    <li
+                      key={dimension.id}
+                      className="flex gap-2 border-b border-border py-2 last:border-0"
+                    >
                       <span className="flex size-8 shrink-0 items-center justify-center rounded-md border border-border bg-muted/40">
                         <Icon className="size-4" />
                       </span>
@@ -591,50 +593,9 @@ export default function PanoramaPage() {
           </div>
         </section>
 
-        <section className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-foreground/10">
-          <header className="bg-navy px-4 py-2 text-xs font-bold tracking-wide text-navy-foreground uppercase">
-            Resumo Geral
-          </header>
-          <div className="flex flex-col items-center gap-4 p-4">
-            <Donut
-              segments={statusIds.map((statusId) => {
-                const info = statusInfo(statusId, statuses);
-                return {
-                  label: info.label,
-                  value: countsByStatus[statusId] ?? 0,
-                  color: info.hex,
-                };
-              })}
-              size={158}
-              thickness={26}
-              centerLabel={total}
-              centerSub="processos"
-            />
-            <ul className="w-full">
-              {statusIds.map((statusId) => {
-                const info = statusInfo(statusId, statuses);
-                const count = countsByStatus[statusId] ?? 0;
-                return (
-                  <li
-                    key={statusId}
-                    className="flex items-center gap-2 border-b border-border py-1.5 text-xs last:border-0"
-                  >
-                    <StatusIcon status={statusId} size="sm" />
-                    <span className="flex-1">{info.label}</span>
-                    <strong className="tabular-nums">{count}</strong>
-                    <span className="w-14 text-right text-muted-foreground tabular-nums">
-                      ({formatPercent(percent(count, total))})
-                    </span>
-                  </li>
-                );
-              })}
-            </ul>
-          </div>
-        </section>
-
         {/* Principais Insights — oculto por enquanto (solicitação do usuário).
-            Para reativar, descomente este bloco e volte o grid acima para
-            `xl:grid-cols-[1.15fr_0.9fr_1.25fr]`. */}
+            Para reativar, descomente este bloco e coloque o grid acima em
+            duas colunas (ex.: `xl:grid-cols-[1.6fr_1fr]`). */}
         {/* <section className="rounded-xl border border-sky-200 bg-sky-50/70 p-4 shadow-xs ring-1 ring-sky-100">
           <div className="flex flex-wrap items-center justify-between gap-2">
             <h2 className="flex items-center gap-2 text-xs font-bold tracking-wide text-sky-950 uppercase">
