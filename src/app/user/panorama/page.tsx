@@ -220,7 +220,7 @@ export default function PanoramaPage() {
         aria-labelledby="panorama-status-title"
         className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-foreground/10"
       >
-        <div className="flex items-center justify-center gap-2 bg-navy px-4 py-2 text-navy-foreground">
+        <div className="flex items-center justify-center gap-2 surface-navy bg-navy px-4 py-2 text-navy-foreground">
           <h2
             id="panorama-status-title"
             className="text-xs font-bold tracking-[0.12em] uppercase"
@@ -609,7 +609,7 @@ export default function PanoramaPage() {
           aria-labelledby="panorama-legend-title"
           className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-foreground/10"
         >
-          <header className="bg-navy px-4 py-2 text-navy-foreground">
+          <header className="surface-navy bg-navy px-4 py-2 text-navy-foreground">
             <h2
               id="panorama-legend-title"
               className="text-xs font-bold tracking-wide uppercase"

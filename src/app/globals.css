@@ -188,9 +188,12 @@
   /* Mistura cor da opção + texto nas tags do grid (ver data-grid-cell-variants). */
   --option-tint: 55%;
 
-  /* Marca: no escuro a barra superior vira uma superfície neutra. */
-  --navy: oklch(0.205 0 0);
-  --navy-foreground: oklch(0.96 0 0);
+  /* Marca: no escuro, `navy` vira o azul da marca clareado (botões, seleção,
+     barras de progresso) para não sumir sobre os cards. As superfícies que
+     usam navy (barra superior, cabeçalhos) levam `.surface-navy`, que volta
+     a um cinza escuro — ver regra logo abaixo do bloco `.dark`. */
+  --navy: oklch(0.6968 0.1364 254.26);
+  --navy-foreground: oklch(0.17 0 0);
 
   /* Eixos do panorama */
   --comercial: oklch(0.72 0.1723 151.66);
@@ -228,6 +231,21 @@
   --sidebar-accent-foreground: oklch(1 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.6968 0.1364 254.26);
+}
+
+/* Superfícies pintadas com navy (barra superior, cabeçalhos de seção, barra
+   flutuante): no escuro continuam cinza escuro, um degrau acima do card. */
+.dark .surface-navy {
+  --navy: oklch(0.255 0 0);
+  --navy-foreground: oklch(0.96 0 0);
+}
+
+/* Barra superior: mantém o azul-marinho da marca nos dois temas. No escuro
+   fica um pouco mais escura porque, ao lado da página quase preta, o mesmo
+   tom parece mais claro do que sobre a página branca. */
+.dark .surface-navy-brand {
+  --navy: oklch(0.24 0.06 252.26);
+  --navy-foreground: oklch(0.9738 0.0086 247.91);
 }
 
 @layer base {

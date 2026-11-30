@@ -389,7 +389,7 @@ export function CatalogManager({ kind }: { kind: Kind }) {
 
       <div className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-foreground/10">
         <Table>
-          <TableHeader className="bg-navy text-navy-foreground [&_tr]:border-0">
+          <TableHeader className="surface-navy bg-navy text-navy-foreground [&_tr]:border-0">
             <TableRow className="hover:bg-transparent">
               <TableHead className="w-28">Ordem</TableHead>
               <TableHead>ID</TableHead>
