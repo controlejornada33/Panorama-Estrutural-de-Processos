@@ -137,12 +137,19 @@ export function PanoramaProvider({ children }: { children: ReactNode }) {
   const { data: serverState, isSuccess } = useQuery({
     queryKey: QUERY_KEY,
     queryFn: fetchPanorama,
-    staleTime: 30_000,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    // Rede de segurança: mesmo se SSE cair, sincroniza processos/áreas/ações.
+    refetchInterval: 2_000,
   });
   const { data: metaState } = useQuery({
     queryKey: META_QUERY_KEY,
     queryFn: fetchPanoramaMeta,
-    staleTime: 60_000,
+    staleTime: 0,
+    refetchOnWindowFocus: true,
+    refetchOnReconnect: true,
+    refetchInterval: 5_000,
   });
 
   // Tempo real: quando outra pessoa salva Panorama/catálogo, invalida e busca novo estado.
