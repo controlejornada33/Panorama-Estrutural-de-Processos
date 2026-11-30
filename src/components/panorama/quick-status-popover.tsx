@@ -75,7 +75,7 @@ export function QuickStatusPopover({
                     <StatusIcon status={status.id} size="sm" />
                     <span className="flex-1">{status.label}</span>
                     {active ? (
-                      <Check className="size-4 text-sky-600" />
+                      <Check className="size-4 text-sky-600 dark:text-sky-400" />
                     ) : null}
                   </button>
                 );

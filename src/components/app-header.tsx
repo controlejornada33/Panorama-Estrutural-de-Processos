@@ -14,6 +14,7 @@ import {
   Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { ThemeToggle } from "@/components/theme-toggle";
 import { UserMenu, type HeaderUser } from "@/components/user-menu";
 
 const APP_LINKS = [
@@ -139,6 +140,7 @@ export function AppHeader({
         </nav>
 
         <div className="ml-auto flex items-center gap-1">
+          <ThemeToggle variant="navy" />
           {user ? (
             <UserMenu user={user} variant="navy" />
           ) : (

@@ -156,67 +156,70 @@
 .dark {
   color-scheme: dark;
 
-  /* Superfícies */
-  --background: oklch(0.214 0.0469 251.61);
-  --foreground: oklch(0.9514 0.0138 247.97);
-  --card: oklch(0.2536 0.0493 248.48);
+  /*
+    Superfícies neutras (croma ~0): o texto claro fica com contraste alto
+    e as cores de marca/status/eixos se destacam sem competir com fundo azul.
+  */
+  --background: oklch(0.17 0 0);
+  --foreground: oklch(0.96 0 0);
+  --card: oklch(0.21 0 0);
   --card-foreground: var(--foreground);
-  --popover: var(--card);
+  --popover: oklch(0.24 0 0);
   --popover-foreground: var(--foreground);
 
   /* Ação */
   --primary: oklch(0.6968 0.1364 254.26);
-  --primary-foreground: oklch(0.209 0.0456 250.33);
-  --secondary: oklch(0.298 0.0579 249.58);
+  --primary-foreground: oklch(0.17 0 0);
+  --secondary: oklch(0.27 0 0);
   --secondary-foreground: var(--foreground);
-  --muted: oklch(0.2778 0.0549 248.79);
-  --muted-foreground: oklch(0.7544 0.0382 248.33);
-  --accent: oklch(0.3136 0.0614 249.67);
+  --muted: oklch(0.27 0 0);
+  --muted-foreground: oklch(0.72 0 0);
+  --accent: oklch(0.29 0 0);
   --accent-foreground: var(--foreground);
   --destructive: oklch(0.7086 0.1699 26.47);
-  --destructive-foreground: oklch(0.1998 0.0543 28.75);
+  --destructive-foreground: oklch(0.17 0 0);
 
   /* Linhas */
   --border: oklch(1 0 0 / 12%);
-  --input: oklch(1 0 0 / 16%);
+  --input: oklch(1 0 0 / 15%);
   --ring: oklch(0.6968 0.1364 254.26);
 
-  /* Marca */
-  --navy: oklch(0.2429 0.0528 250.91);
-  --navy-foreground: oklch(0.9514 0.0138 247.97);
+  /* Marca: no escuro a barra superior vira uma superfície neutra. */
+  --navy: oklch(0.205 0 0);
+  --navy-foreground: oklch(0.96 0 0);
 
   /* Eixos do panorama */
   --comercial: oklch(0.72 0.1723 151.66);
-  --comercial-foreground: oklch(0.209 0.0456 250.33);
-  --operacao: oklch(0.6994 0.1643 55.74);
-  --operacao-foreground: oklch(0.209 0.0456 250.33);
+  --comercial-foreground: oklch(0.17 0 0);
+  --operacao: oklch(0.7294 0.1643 55.74);
+  --operacao-foreground: oklch(0.17 0 0);
   --trafego: oklch(0.8114 0.1656 84.96);
-  --trafego-foreground: oklch(0.209 0.0456 250.33);
+  --trafego-foreground: oklch(0.17 0 0);
   --administracao: oklch(0.6968 0.1364 254.26);
-  --administracao-foreground: oklch(0.209 0.0456 250.33);
+  --administracao-foreground: oklch(0.17 0 0);
 
   /* Status de processo */
   --success: oklch(0.72 0.1723 151.66);
-  --success-foreground: oklch(0.209 0.0456 250.33);
+  --success-foreground: oklch(0.17 0 0);
   --warning: oklch(0.8114 0.1656 84.96);
-  --warning-foreground: oklch(0.209 0.0456 250.33);
+  --warning-foreground: oklch(0.17 0 0);
   --info: oklch(0.6968 0.1364 254.26);
-  --info-foreground: oklch(0.209 0.0456 250.33);
+  --info-foreground: oklch(0.17 0 0);
   --critical: oklch(0.7086 0.1699 26.47);
-  --critical-foreground: oklch(0.1998 0.0543 28.75);
+  --critical-foreground: oklch(0.17 0 0);
 
   /* Gráficos */
   --chart-1: oklch(0.72 0.1723 151.66);
   --chart-2: oklch(0.6968 0.1364 254.26);
   --chart-3: oklch(0.8114 0.1656 84.96);
   --chart-4: oklch(0.7086 0.1699 26.47);
-  --chart-5: oklch(0.7539 0.0675 250.11);
+  --chart-5: oklch(0.72 0 0);
 
   /* Navegação lateral */
-  --sidebar: oklch(0.2429 0.0528 250.91);
-  --sidebar-foreground: oklch(0.9514 0.0138 247.97);
+  --sidebar: oklch(0.205 0 0);
+  --sidebar-foreground: oklch(0.96 0 0);
   --sidebar-primary: oklch(0.6968 0.1364 254.26);
-  --sidebar-primary-foreground: oklch(0.209 0.0456 250.33);
+  --sidebar-primary-foreground: oklch(0.17 0 0);
   --sidebar-accent: oklch(1 0 0 / 8%);
   --sidebar-accent-foreground: oklch(1 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
@@ -279,5 +282,17 @@
   }
   ::-webkit-scrollbar-corner {
     background: transparent;
+  }
+}
+
+/*
+  O next-themes (disableTransitionOnChange) injeta `* { transition: none !important }`
+  durante a troca de tema. Os ícones do botão de tema são a exceção: a regra abaixo
+  tem especificidade maior e mantém a animação do Swap (respeitando reduced motion).
+*/
+@media (prefers-reduced-motion: no-preference) {
+  [data-theme-toggle] [data-slot="swap-on"],
+  [data-theme-toggle] [data-slot="swap-off"] {
+    transition: all 300ms cubic-bezier(0.4, 0, 0.2, 1) !important;
   }
 }

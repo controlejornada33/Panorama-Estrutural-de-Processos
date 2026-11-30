@@ -136,9 +136,9 @@ export const STATUS_META: Record<string, StatusMeta> = {
     description: "Interrupção ou alto impacto no processo",
     hex: "#dc2626",
     icon: "circle-x",
-    chipClass: "bg-red-100 text-red-700 ring-red-200",
+    chipClass: "bg-red-100 text-red-700 ring-red-200 dark:bg-red-500/15 dark:text-red-300 dark:ring-red-500/30",
     solidClass: "bg-red-600 text-white",
-    textClass: "text-red-600",
+    textClass: "text-red-600 dark:text-red-400",
     borderClass: "border-red-500",
   },
   alerta: {
@@ -147,9 +147,9 @@ export const STATUS_META: Record<string, StatusMeta> = {
     description: "Risco ou desvio que requer atenção",
     hex: "#f59e0b",
     icon: "triangle-alert",
-    chipClass: "bg-amber-100 text-amber-800 ring-amber-200",
+    chipClass: "bg-amber-100 text-amber-800 ring-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/30",
     solidClass: "bg-amber-500 text-white",
-    textClass: "text-amber-600",
+    textClass: "text-amber-600 dark:text-amber-400",
     borderClass: "border-amber-500",
   },
   estruturando: {
@@ -158,9 +158,9 @@ export const STATUS_META: Record<string, StatusMeta> = {
     description: "Em estruturação ou implantação",
     hex: "#0284c7",
     icon: "info",
-    chipClass: "bg-sky-100 text-sky-800 ring-sky-200",
+    chipClass: "bg-sky-100 text-sky-800 ring-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:ring-sky-500/30",
     solidClass: "bg-sky-600 text-white",
-    textClass: "text-sky-600",
+    textClass: "text-sky-600 dark:text-sky-400",
     borderClass: "border-sky-500",
   },
   funcionando: {
@@ -169,9 +169,9 @@ export const STATUS_META: Record<string, StatusMeta> = {
     description: "Operando conforme o esperado",
     hex: "#16a34a",
     icon: "circle-check",
-    chipClass: "bg-emerald-100 text-emerald-800 ring-emerald-200",
+    chipClass: "bg-emerald-100 text-emerald-800 ring-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30",
     solidClass: "bg-emerald-600 text-white",
-    textClass: "text-emerald-600",
+    textClass: "text-emerald-600 dark:text-emerald-400",
     borderClass: "border-emerald-500",
   },
 };
@@ -212,17 +212,17 @@ export const PRIORITY_META: Record<
   alta: {
     label: "Alta",
     color: "#dc2626",
-    className: "bg-red-100 text-red-700 ring-red-200",
+    className: "bg-red-100 text-red-700 ring-red-200 dark:bg-red-500/15 dark:text-red-300 dark:ring-red-500/30",
   },
   media: {
     label: "Média",
     color: "#d97706",
-    className: "bg-amber-100 text-amber-800 ring-amber-200",
+    className: "bg-amber-100 text-amber-800 ring-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/30",
   },
   baixa: {
     label: "Baixa",
     color: "#64748b",
-    className: "bg-slate-100 text-slate-600 ring-slate-200",
+    className: "bg-slate-100 text-slate-600 ring-slate-200 dark:bg-slate-500/20 dark:text-slate-300 dark:ring-slate-500/30",
   },
 };
 
@@ -233,25 +233,25 @@ export const ACTION_STATUS_META: Record<
   pendente: {
     label: "Pendente",
     color: "#64748b",
-    className: "bg-slate-100 text-slate-600 ring-slate-200",
+    className: "bg-slate-100 text-slate-600 ring-slate-200 dark:bg-slate-500/20 dark:text-slate-300 dark:ring-slate-500/30",
     barClass: "bg-slate-400",
   },
   "em-andamento": {
     label: "Em andamento",
     color: "#0284c7",
-    className: "bg-sky-100 text-sky-800 ring-sky-200",
+    className: "bg-sky-100 text-sky-800 ring-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:ring-sky-500/30",
     barClass: "bg-sky-600",
   },
   concluida: {
     label: "Concluída",
     color: "#059669",
-    className: "bg-emerald-100 text-emerald-800 ring-emerald-200",
+    className: "bg-emerald-100 text-emerald-800 ring-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30",
     barClass: "bg-emerald-600",
   },
   atrasada: {
     label: "Atrasada",
     color: "#dc2626",
-    className: "bg-red-100 text-red-700 ring-red-200",
+    className: "bg-red-100 text-red-700 ring-red-200 dark:bg-red-500/15 dark:text-red-300 dark:ring-red-500/30",
     barClass: "bg-red-600",
   },
 };
