@@ -8,16 +8,23 @@ export function PanoramaShell({
   title,
   subtitle,
   titleActions,
+  titleHidden = false,
   children,
 }: {
   title?: string;
   subtitle?: string;
+  /**
+   * Esconde o cabeçalho visual (a aba do menu já identifica a tela) e mantém
+   * o título só para leitores de tela.
+   */
+  titleHidden?: boolean;
   titleActions?: ReactNode;
   children: ReactNode;
 }) {
   return (
     <div className="flex flex-col gap-4">
-      {title ? (
+      {title && titleHidden ? <h1 className="sr-only">{title}</h1> : null}
+      {title && !titleHidden ? (
         <div className="flex flex-wrap items-end justify-between gap-3">
           <div className="min-w-0">
             <h1 className="text-xl font-bold tracking-tight sm:text-2xl">

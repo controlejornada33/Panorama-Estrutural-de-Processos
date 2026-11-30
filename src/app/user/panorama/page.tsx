@@ -1,6 +1,7 @@
 "use client";
 
 import Link from "next/link";
+import { useSearchParams } from "next/navigation";
 import { useMemo, useState, type CSSProperties } from "react";
 import {
   BarChart3,
@@ -59,7 +60,15 @@ export default function PanoramaPage() {
     updatedAt,
   } = usePanorama();
 
-  const [statusFilter, setStatusFilter] = useState<string>("todos");
+  // ?status= na URL (ex.: vindo dos cartões do Dashboard) pré-filtra os processos.
+  const searchParams = useSearchParams();
+  const requestedStatus = searchParams.get("status") || "todos";
+  const [statusFilter, setStatusFilter] = useState<string>(requestedStatus);
+  const [syncedStatus, setSyncedStatus] = useState(requestedStatus);
+  if (requestedStatus !== syncedStatus) {
+    setSyncedStatus(requestedStatus);
+    setStatusFilter(requestedStatus);
+  }
   const [dimensionFilter, setDimensionFilter] = useState<string>("todas");
   const [processDialog, setProcessDialog] = useState<ProcessDialogState>(null);
   const [actionDialog, setActionDialog] = useState<ActionDialogState>(null);
@@ -205,7 +214,7 @@ export default function PanoramaPage() {
         : "";
 
   return (
-    <PanoramaShell>
+    <PanoramaShell title="Panorama" titleHidden>
       <section
         aria-labelledby="panorama-status-title"
         className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-foreground/10"

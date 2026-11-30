@@ -133,6 +133,13 @@ const PRIORITY_FILTER_OPTIONS = ACTION_PRIORITIES.map((priority) => ({
   icon: PRIORITY_ICONS[priority],
 }));
 
+/** ?status= da URL, se for um status de ação válido; senão "todos". */
+function getStatusFromParam(value: string | null): "todos" | ActionStatus {
+  return ACTION_STATUSES.includes(value as ActionStatus)
+    ? (value as ActionStatus)
+    : "todos";
+}
+
 /** Valor de um filtro vindo da URL (?area= / ?process=); vazio = todos. */
 function getAreaFilterFromParam(value: string | null): string[] {
   return value && value !== "todas" && value !== "todos" ? [value] : [];
@@ -158,24 +165,26 @@ export default function PlanoDeAcaoPage() {
   // Seleção múltipla: lista vazia = todas as áreas / todos os processos.
   const requestedArea = searchParams.get("area");
   const requestedProcess = searchParams.get("process");
+  const requestedStatus = searchParams.get("status");
   const [areaFilter, setAreaFilter] = useState<string[]>(() =>
     getAreaFilterFromParam(requestedArea),
   );
   const [processFilter, setProcessFilter] = useState<string[]>(() =>
     getAreaFilterFromParam(requestedProcess),
   );
+  const [statusFilter, setStatusFilter] = useState<"todos" | ActionStatus>(
+    () => getStatusFromParam(requestedStatus),
+  );
   // Reaplica os filtros quando ?area= / ?process= da URL mudam (ex.: vindo do
   // Panorama ou do Dashboard), ajustando o estado durante a renderização.
-  const requestedKey = `${requestedArea ?? ""}|${requestedProcess ?? ""}`;
+  const requestedKey = `${requestedArea ?? ""}|${requestedProcess ?? ""}|${requestedStatus ?? ""}`;
   const [syncedKey, setSyncedKey] = useState(requestedKey);
   if (requestedKey !== syncedKey) {
     setSyncedKey(requestedKey);
     setAreaFilter(getAreaFilterFromParam(requestedArea));
     setProcessFilter(getAreaFilterFromParam(requestedProcess));
+    setStatusFilter(getStatusFromParam(requestedStatus));
   }
-  const [statusFilter, setStatusFilter] = useState<"todos" | ActionStatus>(
-    "todos",
-  );
   const [priorityFilter, setPriorityFilter] = useState<
     "todas" | ActionPriority
   >("todas");
@@ -722,14 +731,10 @@ export default function PlanoDeAcaoPage() {
 
   return (
     <PanoramaShell
-      title="Plano de Ação | Gestão e Acompanhamento"
-      subtitle="Registre cada iniciativa, defina responsáveis e prazos e acompanhe a execução"
+      title="Plano de Ação"
+      titleHidden
     >
-      <div className="flex flex-wrap items-center gap-3 rounded-xl bg-card px-4 py-3 ring-1 ring-foreground/10">
-        <p className="min-w-64 flex-1 text-sm text-muted-foreground italic">
-          Registre cada iniciativa, defina responsáveis e prazos e acompanhe a
-          execução. Os indicadores são refletidos automaticamente no Dashboard.
-        </p>
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card px-4 py-3 ring-1 ring-foreground/10">
 
         <ul
           aria-label="Resumo das ações"
