@@ -58,6 +58,7 @@ export default function PanoramaPage() {
     statuses,
     dimensionsCatalog,
     updatedAt,
+    hydrated,
   } = usePanorama();
 
   // ?status= na URL (ex.: vindo dos cartões do Dashboard) pré-filtra os processos.
@@ -360,7 +361,19 @@ export default function PanoramaPage() {
         </div>
       </div>
 
-      {areas.length === 0 ? (
+      {!hydrated ? (
+        // Enquanto carrega, não afirma que "não há áreas".
+        <div aria-busy="true" aria-label="Carregando" className="grid gap-3 lg:grid-cols-2">
+          {[0, 1].map((item) => (
+            <div
+              key={item}
+              className="h-48 animate-pulse rounded-xl bg-card ring-1 ring-foreground/10"
+            >
+              <div className="h-11 rounded-t-xl bg-muted" />
+            </div>
+          ))}
+        </div>
+      ) : areas.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-card px-4 py-12 text-center">
           <p className="text-sm font-semibold">
             Nenhuma macro-área cadastrada.
