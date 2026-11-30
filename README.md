@@ -44,6 +44,7 @@ bun run db:migrate      # aplica migrations (cria prisma/dev.db na primeira vez)
 bun run db:generate     # gera o Prisma Client em src/generated/prisma
 bun run db:studio       # explorar o banco
 bun run db:seed         # cria/promove o usuário admin (idempotente)
+bun run db:deploy       # aplica migrations pendentes (produção)
 bun run auth:generate   # gera/atualiza os modelos do Better Auth no schema
 bun run auth:check      # valida o schema contra o Prisma Client
 ```
@@ -145,6 +146,42 @@ O que vai para o Redis:
   nenhuma entrada vive mais de 1 hora.
 - Em produção, configure o Redis com `maxmemory` e `allkeys-lru` (como no
   `docker-compose.yml`): é cache, o banco continua sendo a fonte da verdade.
+
+## Deploy na Vercel
+
+O código já está pronto para a Vercel (o `next build` de produção passa). Falta
+só a infraestrutura:
+
+1. **Banco PostgreSQL.** SQLite em arquivo não funciona na Vercel (disco só
+   leitura e temporário). Crie um Postgres (Neon ou Supabase pelo Marketplace da
+   Vercel) e siga a seção *Panorama: dados globais e migração para PostgreSQL*
+   acima para trocar o `provider` e gerar a migration inicial de Postgres.
+   O adaptador do Prisma e o do Better Auth seguem a `DATABASE_URL` sozinhos.
+2. **Redis (recomendado).** Na Vercel cada acesso pode cair numa instância
+   diferente: sem Redis, cada uma tem seu próprio cache e o limite de
+   tentativas de login vale por instância. Crie um Redis (Upstash pelo
+   Marketplace) e use a URL `rediss://…` em `REDIS_URL`.
+3. **Variáveis de ambiente** em *Settings → Environment Variables*, usando o
+   `.env.example` como roteiro: `DATABASE_URL`, `BETTER_AUTH_SECRET` (gere um
+   novo), `BETTER_AUTH_URL` (domínio de produção), `ADMIN_*` e `REDIS_URL`.
+4. **Região:** escolha a mesma região para funções, banco e Redis (ex.:
+   São Paulo, `gru1`) para não pagar latência entre continentes.
+5. **Primeiro acesso:** rode o seed uma vez contra o banco de produção para
+   criar o admin (no terminal local, com a `DATABASE_URL` de produção):
+
+   ```powershell
+   $env:DATABASE_URL = "postgresql://..."; bun run db:seed
+   ```
+
+O que já está configurado no projeto:
+
+- `postinstall` gera o Prisma Client (ele não fica no Git).
+- `vercel-build` (usado pela Vercel no lugar de `build`) roda
+  `prisma generate`, `prisma migrate deploy` e `next build`: cada deploy aplica
+  as migrations pendentes antes de publicar.
+- O login aceita automaticamente as URLs da Vercel (`VERCEL_URL`,
+  `VERCEL_BRANCH_URL`, `VERCEL_PROJECT_PRODUCTION_URL`): funciona em produção e
+  em cada deploy de preview sem configurar uma URL por deploy.
 
 ## Outros comandos
 

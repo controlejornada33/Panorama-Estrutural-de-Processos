@@ -5,7 +5,33 @@ import { nextCookies } from "better-auth/next-js";
 import { prisma } from "@/lib/prisma";
 import { rateLimitStorage } from "@/lib/rate-limit-storage";
 
-const configuredOrigin = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
+// Na Vercel, as variáveis de sistema abaixo são definidas automaticamente
+// (https://vercel.com/docs/environment-variables/system-environment-variables).
+// Elas permitem login em produção e em cada deploy de preview sem configurar
+// uma URL por deploy.
+const vercelEnv = process.env.VERCEL_ENV; // "production" | "preview" | "development"
+const vercelOrigins = [
+  process.env.VERCEL_URL, // URL única deste deploy
+  process.env.VERCEL_BRANCH_URL, // URL fixa da branch (previews)
+  process.env.VERCEL_PROJECT_PRODUCTION_URL, // domínio de produção
+]
+  .filter((host): host is string => Boolean(host))
+  .map((host) => `https://${host}`);
+
+// Em preview, a URL base é a do próprio deploy; em produção, BETTER_AUTH_URL
+// (ou o domínio de produção da Vercel, se ela não for definida).
+const vercelBaseURL =
+  vercelEnv === "preview"
+    ? vercelOrigins[1] ?? vercelOrigins[0]
+    : process.env.VERCEL_PROJECT_PRODUCTION_URL
+      ? `https://${process.env.VERCEL_PROJECT_PRODUCTION_URL}`
+      : undefined;
+
+const configuredOrigin =
+  (vercelEnv === "preview" ? vercelBaseURL : process.env.BETTER_AUTH_URL) ??
+  process.env.BETTER_AUTH_URL ??
+  vercelBaseURL ??
+  "http://localhost:3000";
 
 // No GitHub Codespace o browser acessa https://<name>-<porta>.<domínio>,
 // não http://localhost:<porta>. O Better Auth precisa confiar nessa origem.
@@ -74,7 +100,10 @@ export const auth = betterAuth({
   // Usa a URL pública do Codespace quando disponível (cookies Secure e redirects corretos).
   baseURL: codespaceOrigin ?? configuredOrigin,
   database: prismaAdapter(prisma, {
-    provider: "sqlite",
+    // Acompanha o banco escolhido em DATABASE_URL (mesma regra de src/lib/prisma.ts).
+    provider: /^postgres(?:ql)?:\/\//i.test(process.env.DATABASE_URL ?? "")
+      ? "postgresql"
+      : "sqlite",
   }),
   emailAndPassword: {
     enabled: true,
@@ -116,6 +145,7 @@ export const auth = betterAuth({
     const origins = Array.from(
       new Set([
         configuredOrigin,
+        ...vercelOrigins,
         ...localOrigins,
         ...devOrigins,
         ...(process.env.BETTER_AUTH_TRUSTED_ORIGINS?.split(",").filter(Boolean) ??
