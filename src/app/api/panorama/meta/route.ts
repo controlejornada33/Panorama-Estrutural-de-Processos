@@ -6,6 +6,7 @@ import {
   getPanoramaMeta,
   invalidatePanoramaMeta,
 } from "@/lib/panorama/server/data";
+import { emitRealtimeEvent } from "@/lib/realtime";
 
 async function currentUserId(): Promise<string | null> {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -76,5 +77,6 @@ export async function PUT(request: Request) {
   }
 
   invalidatePanoramaMeta();
+  emitRealtimeEvent({ topic: "panorama-meta", type: "updated", entity: "catalog" });
   return Response.json({ statuses, dimensions });
 }

@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { RefreshCw, ShieldCheck, UserPlus, Users } from "lucide-react";
 import { cn } from "cn";
 import { Button } from "@/components/ui/button";
@@ -29,7 +29,9 @@ import {
   TableRow,
 } from "@/components/ui/table";
 import { authClient } from "@/lib/auth-client";
+import { useRealtime } from "@/hooks/use-realtime";
 import { ChangePasswordDialog } from "./change-password-dialog";
+import { EditUserDialog } from "./edit-user-dialog";
 import { CreateUserForm } from "./novo-usuario/create-user-form";
 
 type ManagedUser = {
@@ -110,11 +112,14 @@ function UserRow({ user, isSelf }: { user: ManagedUser; isSelf: boolean }) {
         <RoleBadge role={user.role} />
       </TableCell>
       <TableCell className="text-right">
-        <ChangePasswordDialog
-          user={user}
-          isSelf={isSelf}
-          onSuccess={setSuccess}
-        />
+        <div className="flex flex-wrap items-center justify-end gap-2">
+          <EditUserDialog user={user} onSuccess={setSuccess} />
+          <ChangePasswordDialog
+            user={user}
+            isSelf={isSelf}
+            onSuccess={setSuccess}
+          />
+        </div>
       </TableCell>
     </TableRow>
   );
@@ -130,6 +135,14 @@ export function UsersScreen({ adminId }: { adminId: string }) {
   } = useQuery({
     queryKey: ["admin-users"],
     queryFn: listUsers,
+  });
+
+  // Tempo real entre admins: novo usuário/edição de outro admin atualiza a lista.
+  const queryClient = useQueryClient();
+  useRealtime((event) => {
+    if (event.topic === "users") {
+      void queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+    }
   });
 
   const [isCreateOpen, setIsCreateOpen] = useState(false);
@@ -210,7 +223,7 @@ export function UsersScreen({ adminId }: { adminId: string }) {
               Usuários cadastrados
             </CardTitle>
             <CardDescription>
-              Selecione um usuário para definir uma nova senha de acesso.
+              Selecione um usuário para editar dados, definir nova senha ou alterar perfil.
             </CardDescription>
           </CardHeader>
           <CardContent className="p-0">
@@ -242,7 +255,7 @@ export function UsersScreen({ adminId }: { adminId: string }) {
                   <TableRow>
                     <TableHead>Usuário</TableHead>
                     <TableHead>Perfil</TableHead>
-                    <TableHead className="text-right">Senha</TableHead>
+                    <TableHead className="text-right">Ações</TableHead>
                   </TableRow>
                 </TableHeader>
                 <TableBody>

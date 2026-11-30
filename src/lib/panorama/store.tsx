@@ -9,6 +9,7 @@ import {
   type ReactNode,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useRealtime } from "@/hooks/use-realtime";
 import { DEFAULT_CATALOG } from "./catalog";
 import type {
   Action,
@@ -142,6 +143,16 @@ export function PanoramaProvider({ children }: { children: ReactNode }) {
     queryKey: META_QUERY_KEY,
     queryFn: fetchPanoramaMeta,
     staleTime: 60_000,
+  });
+
+  // Tempo real: quando outra pessoa salva Panorama/catálogo, invalida e busca novo estado.
+  useRealtime((event) => {
+    if (event.topic === "panorama") {
+      void queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+    }
+    if (event.topic === "panorama-meta") {
+      void queryClient.invalidateQueries({ queryKey: META_QUERY_KEY });
+    }
   });
 
   const data = serverState?.data ?? EMPTY_DATA;

@@ -4,6 +4,7 @@ import { admin } from "better-auth/plugins/admin";
 import { nextCookies } from "better-auth/next-js";
 import { prisma } from "@/lib/prisma";
 import { rateLimitStorage } from "@/lib/rate-limit-storage";
+import { emitRealtimeEvent } from "@/lib/realtime";
 
 // Na Vercel, as variáveis de sistema abaixo são definidas automaticamente
 // (https://vercel.com/docs/environment-variables/system-environment-variables).
@@ -110,6 +111,40 @@ export const auth = betterAuth({
     // Cadastro público desabilitado: somente o admin cria contas.
     disableSignUp: true,
     minPasswordLength: 8,
+  },
+  // Atualização em tempo real para outras sessões quando um usuário é criado/editado.
+  databaseHooks: {
+    user: {
+      create: {
+        after: async (user: { id?: string }) => {
+          emitRealtimeEvent({
+            topic: "users",
+            type: "created",
+            entity: "user",
+            entityId: user.id,
+          });
+        },
+      },
+      update: {
+        after: async (user: { id?: string }) => {
+          emitRealtimeEvent({
+            topic: "users",
+            type: "updated",
+            entity: "user",
+            entityId: user.id,
+          });
+        },
+      },
+      delete: {
+        after: async () => {
+          emitRealtimeEvent({
+            topic: "users",
+            type: "deleted",
+            entity: "user",
+          });
+        },
+      },
+    },
   },
   session: {
     expiresIn: 60 * 60 * 24 * 7,

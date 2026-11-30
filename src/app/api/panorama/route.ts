@@ -7,6 +7,7 @@ import {
   invalidatePanoramaDocument,
   readPanoramaDocument,
 } from "@/lib/panorama/server/data";
+import { emitRealtimeEvent } from "@/lib/realtime";
 
 async function currentUserId(): Promise<string | null> {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -122,6 +123,8 @@ export async function PUT(request: Request) {
 
   // Expira o cache na hora e responde com o que acabou de ser salvo.
   invalidatePanoramaDocument();
+  // Notifica outras sessões/instâncias em tempo real.
+  emitRealtimeEvent({ topic: "panorama", type: "updated", entity: "document" });
   return Response.json({
     data: await readPanoramaDocument(),
     updatedAt: now.toISOString(),

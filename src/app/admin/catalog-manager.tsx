@@ -22,6 +22,7 @@ import {
 } from "@/components/ui/dialog";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
+import { useRealtime } from "@/hooks/use-realtime";
 import {
   Table,
   TableBody,
@@ -274,6 +275,12 @@ export function CatalogManager({ kind }: { kind: Kind }) {
   const { data, isLoading } = useQuery({
     queryKey: META_KEY,
     queryFn: fetchMeta,
+  });
+
+  useRealtime((event) => {
+    if (event.topic === "panorama-meta") {
+      void queryClient.invalidateQueries({ queryKey: META_KEY });
+    }
   });
 
   const [editing, setEditing] = useState<Entry | "new" | null>(null);
