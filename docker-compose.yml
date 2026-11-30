@@ -1,0 +1,24 @@
+# Redis para o cache compartilhado e o rate limit do login.
+# Subir:  docker compose up -d redis
+# Depois, no .env:  REDIS_URL="redis://localhost:6379"
+services:
+  redis:
+    image: redis:7.4-alpine
+    container_name: panorama-redis
+    restart: unless-stopped
+    ports:
+      - "6379:6379"
+    # - maxmemory + allkeys-lru: ao encher, descarta as entradas menos usadas
+    #   (é cache; o banco continua sendo a fonte da verdade).
+    # - appendonly no: não precisa persistir em disco.
+    command: >
+      redis-server
+      --maxmemory 256mb
+      --maxmemory-policy allkeys-lru
+      --appendonly no
+      --save ""
+    healthcheck:
+      test: ["CMD", "redis-cli", "ping"]
+      interval: 10s
+      timeout: 3s
+      retries: 5

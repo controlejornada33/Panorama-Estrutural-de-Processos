@@ -28,6 +28,11 @@ BETTER_AUTH_URL="http://localhost:3000"
 ADMIN_EMAIL="admin@panorama.local"
 ADMIN_PASSWORD="senha-forte-gerada"
 ADMIN_NAME="Administrador"
+
+# Opcional — cache compartilhado e rate limit do login no Redis
+REDIS_URL="redis://localhost:6379"
+# REDIS_KEY_PREFIX="panorama"       # isola as chaves se o Redis for compartilhado
+# CACHE_MAX_TTL_SECONDS="86400"     # teto de vida de uma entrada de cache
 ```
 
 O `.env` é ignorado pelo Git. Em produção, troque o secret e defina as URLs corretas.
@@ -106,6 +111,40 @@ bun run build
 Nenhuma query da API precisa mudar. As migrations atuais foram escritas em SQL
 SQLite; ao usar Postgres pela primeira vez, gere a migration inicial com
 `prisma migrate dev` (o banco novo começa vazio, sem seed).
+
+## Cache com Redis
+
+O Redis é **opcional**. Sem `REDIS_URL` tudo funciona como antes (cache em
+memória de cada processo); com ela, o cache passa a ser compartilhado entre todas
+as instâncias e sobrevive a reinícios do servidor.
+
+```bash
+bun run redis:up        # sobe o Redis local (docker-compose.yml)
+# no .env: REDIS_URL="redis://localhost:6379" e reinicie o `bun dev`
+bun run cache:clear     # limpa o cache (use --all para zerar também o rate limit)
+```
+
+O que vai para o Redis:
+
+| O quê | Onde no código | Como fica atualizado |
+| --- | --- | --- |
+| Documento do Panorama (`GET /api/panorama`) | `src/lib/panorama/server/data.ts` (`'use cache: remote'`, tag `panorama:document`) | `PUT /api/panorama` expira a tag na hora |
+| Catálogo de status/dimensões (`GET /api/panorama/meta`) | mesmo arquivo (tag `panorama:meta`) | `PUT /api/panorama/meta` expira a tag na hora |
+| Rate limit do login e do admin | `src/lib/rate-limit-storage.ts` | contagem atômica `INCR` + `EXPIRE` |
+
+- **Handler do Next:** `cache-handlers/redis-cache-handler.js`, ligado em
+  `next.config.ts` (`cacheHandlers.remote`) só quando `REDIS_URL` existe. Ele
+  coordena as tags entre instâncias: uma invalidação feita num servidor vale
+  para todos.
+- **Sessões continuam no banco** (com o `cookieCache` de 5 min do Better Auth);
+  o Redis não muda o login de ninguém.
+- **Falha do Redis não derruba o app:** leituras viram "cache miss" e vão ao
+  banco; o rate limit cai para um contador em memória por instância.
+- **Escritas feitas fora do app** (seed, SQL manual, restauração de backup) não
+  avisam o cache. Rode `bun run cache:clear` depois delas; de qualquer forma,
+  nenhuma entrada vive mais de 1 hora.
+- Em produção, configure o Redis com `maxmemory` e `allkeys-lru` (como no
+  `docker-compose.yml`): é cache, o banco continua sendo a fonte da verdade.
 
 ## Outros comandos
 

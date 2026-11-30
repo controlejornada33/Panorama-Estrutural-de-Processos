@@ -2,6 +2,10 @@ import { headers } from "next/headers";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { panoramaMetaSchema } from "@/lib/panorama/schema";
+import {
+  getPanoramaMeta,
+  invalidatePanoramaMeta,
+} from "@/lib/panorama/server/data";
 
 async function currentUserId(): Promise<string | null> {
   const session = await auth.api.getSession({ headers: await headers() });
@@ -15,30 +19,8 @@ function unauthorized() {
 export async function GET() {
   if (!(await currentUserId())) return unauthorized();
 
-  const [statuses, dimensions] = await Promise.all([
-    prisma.operationalStatus.findMany({ orderBy: [{ order: "asc" }, { id: "asc" }] }),
-    prisma.supportDimension.findMany({ orderBy: [{ order: "asc" }, { id: "asc" }] }),
-  ]);
-
-  return Response.json({
-    statuses: statuses.map((status) => ({
-      id: status.id,
-      label: status.label,
-      shortLabel: status.shortLabel,
-      description: status.description,
-      hex: status.hex,
-      icon: status.icon,
-      order: status.order,
-    })),
-    dimensions: dimensions.map((dimension) => ({
-      id: dimension.id,
-      label: dimension.label,
-      shortLabel: dimension.shortLabel,
-      description: dimension.description,
-      icon: dimension.icon,
-      order: dimension.order,
-    })),
-  });
+  // Leitura com cache compartilhado (Redis quando configurado).
+  return Response.json(await getPanoramaMeta());
 }
 
 /** Substitui o catálogo global (criação/edição/exclusão em uma escrita). */
@@ -93,5 +75,6 @@ export async function PUT(request: Request) {
     return Response.json({ error: "Não foi possível salvar o catálogo." }, { status: 400 });
   }
 
+  invalidatePanoramaMeta();
   return Response.json({ statuses, dimensions });
 }

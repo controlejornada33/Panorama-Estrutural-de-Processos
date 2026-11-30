@@ -3,6 +3,7 @@ import { prismaAdapter } from "better-auth/adapters/prisma";
 import { admin } from "better-auth/plugins/admin";
 import { nextCookies } from "better-auth/next-js";
 import { prisma } from "@/lib/prisma";
+import { rateLimitStorage } from "@/lib/rate-limit-storage";
 
 const configuredOrigin = process.env.BETTER_AUTH_URL ?? "http://localhost:3000";
 
@@ -94,6 +95,9 @@ export const auth = betterAuth({
   },
   rateLimit: {
     enabled: true,
+    // Redis quando REDIS_URL existe (limite vale para todas as instâncias);
+    // senão, contador em memória por instância.
+    customStorage: rateLimitStorage,
     customRules: {
       "/sign-in/email": { window: 60, max: 5 },
       "/admin/create-user": { window: 60, max: 10 },
