@@ -11,12 +11,13 @@ import {
   LogIn,
   Network,
   Shapes,
+  UserPlus,
   Users,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { UserMenu, type HeaderUser } from "@/components/user-menu";
-import { panoramaPermissions } from "@/lib/permissions";
+import { canRegisterUsers, panoramaPermissions } from "@/lib/permissions";
 
 const APP_LINKS = [
   {
@@ -42,6 +43,12 @@ const APP_LINKS = [
     href: "/user/areas",
     label: "4. Áreas",
     icon: Shapes,
+  },
+  {
+    key: "usuarios",
+    href: "/user/novo-usuario",
+    label: "5. Usuários",
+    icon: UserPlus,
   },
 ];
 
@@ -74,10 +81,16 @@ export function AppHeader({
   const pathname = usePathname();
   // Cadastro de áreas só aparece para perfis que podem gerenciar áreas.
   const canManageAreas = panoramaPermissions(user?.role).area.create;
+  // Aba de registro de usuários: manager (o admin usa o painel /admin).
+  const canRegister = user?.role !== "admin" && canRegisterUsers(user?.role);
   const links =
     variant === "admin"
       ? ADMIN_LINKS
-      : APP_LINKS.filter((link) => link.key !== "areas" || canManageAreas);
+      : APP_LINKS.filter(
+          (link) =>
+            (link.key !== "areas" || canManageAreas) &&
+            (link.key !== "usuarios" || canRegister),
+        );
   const containerClassName =
     variant === "admin" ? "max-w-6xl" : "max-w-[1500px]";
 

@@ -78,7 +78,7 @@ Definidos com o controle de acesso do plugin `admin()` do Better Auth
 | Perfil | Escopo | Pode |
 | --- | --- | --- |
 | `admin` | tudo | tudo, incluindo usuários e catálogos |
-| `manager` | tudo | áreas, processos e plano de ação (o antigo `user`) e **registra usuários** (exceto admin) em `/user/novo-usuario` |
+| `manager` | tudo | áreas, processos e plano de ação (o antigo `user`) e **registra usuários** (exceto admin) na aba **5. Usuários** (`/user/novo-usuario`) |
 | `gerente` | tudo | igual ao manager, mas **não altera o prazo** de ações já cadastradas (define ao criar) |
 | `supervisor` | áreas e processos liberados no cadastro | ver, criar e editar processos e ações; não gerencia áreas nem altera prazos |
 | `user` | áreas e processos liberados no cadastro | ver e editar processos e ações; não cria, não exclui, não move de área nem altera prazos |
