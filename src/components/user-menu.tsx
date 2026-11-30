@@ -1,6 +1,5 @@
 "use client";
 
-import { useRouter } from "next/navigation";
 import { useState } from "react";
 import { ChevronDown, LogOut, ShieldCheck } from "lucide-react";
 import { cn } from "cn";
@@ -34,7 +33,6 @@ export function UserMenu({
   user: HeaderUser;
   variant?: "light" | "navy";
 }) {
-  const router = useRouter();
   const [isSigningOut, setIsSigningOut] = useState(false);
   const isAdmin = user.role === "admin";
   const isNavy = variant === "navy";
@@ -47,8 +45,11 @@ export function UserMenu({
         setIsSigningOut(false);
         return;
       }
-      router.replace("/sign-in");
-      router.refresh();
+      // Navegação completa (não client-side): com `cacheComponents`, o Next
+      // guarda as telas visitadas em <Activity> com o estado intacto. Sem
+      // recarregar, ao entrar de novo o menu voltaria com "Saindo..." e o cache
+      // do React Query (dados do usuário anterior) continuaria na memória.
+      window.location.replace("/sign-in");
     } catch {
       // Mantém o menu disponível para uma nova tentativa.
       setIsSigningOut(false);

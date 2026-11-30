@@ -1,7 +1,6 @@
 "use client";
 
 import { useState } from "react";
-import { useRouter } from "next/navigation";
 import { EyeIcon, EyeOffIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
@@ -53,7 +52,6 @@ function translateSignInError(error: {
 }
 
 export default function SignInPage() {
-  const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
   const [showPassword, setShowPassword] = useState(false);
@@ -73,6 +71,8 @@ export default function SignInPage() {
     }
 
     setIsLoading(true);
+    // Mantém o botão em "carregando" enquanto a página nova abre.
+    let navigating = false;
     try {
       const result = await authClient.signIn.email(parsed.data);
 
@@ -88,14 +88,16 @@ export default function SignInPage() {
       }
 
       // Admins caem no painel; usuários comuns caem no dashboard protegido.
-      router.replace(
+      // Navegação completa: começa sem estado/cache de uma sessão anterior
+      // (o Next preserva telas visitadas em <Activity> na navegação client-side).
+      navigating = true;
+      window.location.replace(
         sessionResult.data?.user?.role === "admin" ? "/admin" : "/user/dashboard",
       );
-      router.refresh();
     } catch {
       setError("Não foi possível conectar ao servidor. Tente novamente.");
     } finally {
-      setIsLoading(false);
+      if (!navigating) setIsLoading(false);
     }
   }
 
