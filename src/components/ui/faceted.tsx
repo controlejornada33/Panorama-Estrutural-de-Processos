@@ -161,7 +161,7 @@ function createFacetedStore(state: FacetedStoreState): FacetedStore {
         );
         const itemLabel =
           getLabels(state.items).get(selectedValue) ?? selectedValue;
-        state.announcement = `${itemLabel} ${isRemoving ? "not selected" : "selected"}`;
+        state.announcement = `${itemLabel} ${isRemoving ? "desmarcado" : "selecionado"}`;
         store.notify();
         return;
       }
@@ -288,7 +288,7 @@ interface FacetedValueProps {
 }
 
 function FacetedValue({
-  placeholder = "Select options...",
+  placeholder = "Selecione opções...",
   children,
 }: FacetedValueProps) {
   const store = useFacetedStore("FacetedValue");
@@ -317,7 +317,7 @@ function FacetedValue({
       {multiple && values.length > 0 ? (
         <FacetedBadgeList>
           {values.length > 2 ? (
-            <FacetedBadge>{values.length} selected</FacetedBadge>
+            <FacetedBadge>{values.length} selecionados</FacetedBadge>
           ) : (
             selected.map((selectedItem) => (
               <FacetedBadge key={selectedItem.value}>
@@ -649,7 +649,7 @@ function FacetedItemIndicator({
 
 function FacetedClear({
   className,
-  children = "Clear",
+  children = "Limpar",
   onSelect,
   ...props
 }: React.ComponentProps<typeof CommandPrimitive.Item>) {

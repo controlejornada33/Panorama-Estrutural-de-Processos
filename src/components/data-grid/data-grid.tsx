@@ -27,6 +27,7 @@ import {
   getColumnBorderVisibility,
   getColumnPinningStyle,
   getHeaderSizeVar,
+  getIsDataColumn,
   getRowDisplayIndex,
   getWindowedColumns,
 } from "@/lib/data-grid-utils";
@@ -721,7 +722,16 @@ function DataGridActionBar<TData extends RowData>({
         table.getHasRowSelection() || table.getHasCellRangeSelection()
       }
     >
-      {(hasSelection) => (hasSelection ? actionBar : null)}
+      {(hasSelection) =>
+        hasSelection ? (
+          // A barra fica fora da área da grade; sem esta marcação, o mousedown
+          // nela conta como "clique fora", limpa a seleção e a barra some
+          // antes de o clique do botão acontecer.
+          <div data-grid-popover="" className="contents">
+            {actionBar}
+          </div>
+        ) : null
+      }
     </table.Subscribe>
   );
 }
@@ -821,7 +831,7 @@ function DataGridHeaderImpl<TData extends RowData>({
                       tabIndex={-1}
                       onMouseDown={onHeaderCellMouseDown}
                       className={cn("group/header relative", {
-                        grow: stretchColumns && header.column.id !== "select",
+                        grow: stretchColumns && getIsDataColumn(header.column),
                         "border-e":
                           showEndBorder && header.column.id !== "select",
                         "border-s":
@@ -830,6 +840,9 @@ function DataGridHeaderImpl<TData extends RowData>({
                       style={{
                         ...getColumnPinningStyle(header.column),
                         width: getHeaderSizeVar(header.id),
+                        // Igual às células: pode crescer, nunca encolher,
+                        // para cabeçalho e linhas ficarem alinhados.
+                        flexShrink: 0,
                       }}
                     >
                       {header.isPlaceholder ? null : header.column.columnDef

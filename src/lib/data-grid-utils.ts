@@ -632,6 +632,9 @@ export function getCellLayoutStyle({
     insetInlineEnd: pinned === "end" ? `${pinnedOffset}px` : undefined,
     position: pinned ? "sticky" : "relative",
     width,
+    // Nunca encolhe abaixo da largura da coluna (com `stretchColumns` a
+    // célula pode crescer, mas não ser espremida quando não há espaço).
+    flexShrink: 0,
     zIndex: pinned ? 20 : undefined,
   };
 }

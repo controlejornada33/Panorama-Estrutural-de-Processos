@@ -92,7 +92,11 @@ function DataGridActionsCell<TData extends RowData>({
           <Ellipsis
           />
         </DropdownMenuTrigger>
-        <DropdownMenuContent data-grid-popover align="end">
+        <DropdownMenuContent
+          data-grid-popover
+          align="end"
+          className="w-auto min-w-48 *:data-[slot=dropdown-menu-item]:whitespace-nowrap"
+        >
           {actions({ row, table })}
         </DropdownMenuContent>
       </DropdownMenu>

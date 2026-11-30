@@ -2,15 +2,16 @@
 
 import {
   useCallback,
-  useEffect,
   useMemo,
   useState,
   useSyncExternalStore,
 } from "react";
 import { useSearchParams } from "next/navigation";
+import { cn } from "cn";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
   FileSpreadsheet,
+  Pencil,
   Plus,
   Search,
   SignalHigh,
@@ -34,22 +35,8 @@ import {
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import {
-  Select,
-  SelectContent,
-  SelectItem,
-  SelectTrigger,
-  SelectValue,
-} from "@/components/ui/select";
-import {
-  Combobox,
-  createComboboxItems,
-  ComboboxInput,
-  ComboboxContent,
-  ComboboxList,
-  ComboboxItem,
-  ComboboxEmpty,
-} from "@/components/ui/combobox";
+import { Status, StatusIndicator, StatusLabel } from "@/components/ui/status";
+import { useToast } from "@/components/ui/toast";
 import { DataGrid } from "@/components/data-grid/data-grid";
 import { DataGridKeyboardShortcuts } from "@/components/data-grid/data-grid-keyboard-shortcuts";
 import { DataGridRowHeightMenu } from "@/components/data-grid/data-grid-row-height-menu";
@@ -61,6 +48,8 @@ import { useDataGrid } from "@/hooks/use-data-grid";
 import type { DataGridFeatures } from "@/lib/data-grid-features";
 import { PanoramaShell } from "@/components/panorama/panorama-shell";
 import { ActionDialog } from "@/components/panorama/action-dialog";
+import { FacetedFilter } from "@/components/panorama/faceted-filter";
+import { SelectFilter } from "@/components/panorama/select-filter";
 import { usePanorama } from "@/lib/panorama/store";
 import { exportActionsXlsx } from "@/lib/panorama/export-xlsx";
 import type { DataChangeDetails } from "@/lib/data-grid-types";
@@ -76,6 +65,26 @@ import {
 } from "@/lib/panorama/types";
 
 type ActionDialogState = { action: Action | null } | null;
+
+// Mesmos obrigatórios do formulário de ação (ActionDialog).
+const REQUIRED_ACTION_FIELDS = [
+  "areaId",
+  "processId",
+  "problem",
+  "action",
+  "responsible",
+] as const satisfies readonly (keyof ActionInput)[];
+
+const REQUIRED_FIELD_LABELS: Record<
+  (typeof REQUIRED_ACTION_FIELDS)[number],
+  string
+> = {
+  areaId: "Área",
+  processId: "Processo relacionado",
+  problem: "Problema / oportunidade",
+  action: "Ação proposta",
+  responsible: "Responsável",
+};
 
 // Ícone de "sinal" por nível (padrão Linear/Jira): a prioridade fica legível
 // mesmo sem depender só da cor.
@@ -111,22 +120,54 @@ function getSelectedActions(
     .filter((action): action is Action => action !== undefined);
 }
 
+const STATUS_FILTER_OPTIONS = ACTION_STATUSES.map((status) => ({
+  value: status,
+  label: ACTION_STATUS_META[status].label,
+  color: ACTION_STATUS_META[status].color,
+}));
+
+const PRIORITY_FILTER_OPTIONS = ACTION_PRIORITIES.map((priority) => ({
+  value: priority,
+  label: PRIORITY_META[priority].label,
+  color: PRIORITY_META[priority].color,
+  icon: PRIORITY_ICONS[priority],
+}));
+
+function getAreaFilterFromParam(area: string | null): string[] {
+  return area && area !== "todas" ? [area] : [];
+}
+
+function countBy<T>(items: T[], getKey: (item: T) => string) {
+  const counts = new Map<string, number>();
+  for (const item of items) {
+    const key = getKey(item);
+    counts.set(key, (counts.get(key) ?? 0) + 1);
+  }
+  return counts;
+}
+
 export default function PlanoDeAcaoPage() {
   const { areas, processes, actions, removeActions, updateAction } =
     usePanorama();
 
   const searchParams = useSearchParams();
+  const { toast } = useToast();
 
   const [search, setSearch] = useState("");
-  const [areaFilter, setAreaFilter] = useState("todas");
+  // Seleção múltipla: lista vazia = todas as áreas / todos os processos.
   const requestedArea = searchParams.get("area");
-
-  useEffect(() => {
-    setAreaFilter(
-      requestedArea && requestedArea !== "todas" ? requestedArea : "todas",
-    );
-  }, [requestedArea]);
-  const [processFilter, setProcessFilter] = useState("todos");
+  const [areaFilter, setAreaFilter] = useState<string[]>(() =>
+    getAreaFilterFromParam(requestedArea),
+  );
+  const [processFilter, setProcessFilter] = useState<string[]>([]);
+  // Reaplica o filtro quando o ?area= da URL muda (ex.: vindo do Dashboard),
+  // ajustando o estado durante a renderização em vez de num efeito.
+  const [syncedArea, setSyncedArea] = useState(requestedArea);
+  if (requestedArea !== syncedArea) {
+    setSyncedArea(requestedArea);
+    setAreaFilter(getAreaFilterFromParam(requestedArea));
+    setProcessFilter([]);
+  }
   const [statusFilter, setStatusFilter] = useState<"todos" | ActionStatus>(
     "todos",
   );
@@ -135,6 +176,9 @@ export default function PlanoDeAcaoPage() {
   >("todas");
   const [dialog, setDialog] = useState<ActionDialogState>(null);
   const [deleteTargets, setDeleteTargets] = useState<Action[]>([]);
+  // Incrementado quando uma edição é revertida: gera um novo array de dados
+  // para a grade descartar a cópia local (com o campo vazio) e reexibir o salvo.
+  const [gridRevision, setGridRevision] = useState(0);
 
   const areaById = useMemo(
     () => new Map(areas.map((area) => [area.id, area])),
@@ -156,47 +200,47 @@ export default function PlanoDeAcaoPage() {
     (action) => action.status === "em-andamento",
   ).length;
   const late = actions.filter((action) => action.status === "atrasada").length;
+  const pending = actions.filter(
+    (action) => action.status === "pendente",
+  ).length;
 
-  const processOptions = processes.filter(
-    (process) => areaFilter === "todas" || process.areaId === areaFilter,
-  );
+  const areaOptions = useMemo(() => {
+    const counts = countBy(actions, (action) => action.areaId);
+    return areas.map((area) => ({
+      value: area.id,
+      label: area.name,
+      color: area.color,
+      count: counts.get(area.id) ?? 0,
+    }));
+  }, [actions, areas]);
 
-  const areaItems = useMemo(
-    () =>
-      createComboboxItems(
-        [
-          { value: "todas", label: `Todas as Áreas (${areas.length})` },
-          ...areas.map((area) => ({ value: area.id, label: area.name })),
-        ],
-        { getValue: (option) => option.value, getLabel: (option) => option.label },
-      ),
-    [areas],
-  );
-
-  const processItems = useMemo(
-    () =>
-      createComboboxItems(
-        [
-          {
-            value: "todos",
-            label: `Todos os Processos (${processOptions.length})`,
-          },
-          ...processOptions.map((process) => ({
-            value: process.id,
-            label: process.name,
-          })),
-        ],
-        { getValue: (option) => option.value, getLabel: (option) => option.label },
-      ),
-    [processOptions],
-  );
+  const processOptions = useMemo(() => {
+    const counts = countBy(actions, (action) => action.processId);
+    return processes
+      .filter(
+        (process) =>
+          areaFilter.length === 0 || areaFilter.includes(process.areaId),
+      )
+      .map((process) => ({
+        value: process.id,
+        label: process.name,
+        color: areaById.get(process.areaId)?.color,
+        count: counts.get(process.id) ?? 0,
+      }));
+  }, [actions, areaById, areaFilter, processes]);
 
   const filtered = useMemo(() => {
+    void gridRevision;
     const term = search.trim().toLowerCase();
 
     return actions.filter((action) => {
-      if (areaFilter !== "todas" && action.areaId !== areaFilter) return false;
-      if (processFilter !== "todos" && action.processId !== processFilter) {
+      if (areaFilter.length > 0 && !areaFilter.includes(action.areaId)) {
+        return false;
+      }
+      if (
+        processFilter.length > 0 &&
+        !processFilter.includes(action.processId)
+      ) {
         return false;
       }
       if (statusFilter !== "todos" && action.status !== statusFilter) {
@@ -225,6 +269,7 @@ export default function PlanoDeAcaoPage() {
     actions,
     areaById,
     areaFilter,
+    gridRevision,
     priorityFilter,
     processById,
     processFilter,
@@ -234,8 +279,8 @@ export default function PlanoDeAcaoPage() {
 
   const filtersActive =
     search.trim() !== "" ||
-    areaFilter !== "todas" ||
-    processFilter !== "todos" ||
+    areaFilter.length > 0 ||
+    processFilter.length > 0 ||
     statusFilter !== "todos" ||
     priorityFilter !== "todas";
 
@@ -252,6 +297,8 @@ export default function PlanoDeAcaoPage() {
         return;
       }
 
+      const reverted = new Set<string>();
+      const messages = new Set<string>();
       const changedColumns = new Map<string, Set<string>>();
       for (const change of details.changes) {
         const columns = changedColumns.get(change.rowId) ?? new Set<string>();
@@ -266,6 +313,15 @@ export default function PlanoDeAcaoPage() {
 
         const input = toActionInput(next);
 
+        // Campos obrigatórios nunca podem ficar vazios: se a edição (digitação,
+        // Delete, recortar, colar ou desfazer) os esvaziar, volta o valor salvo.
+        for (const field of REQUIRED_ACTION_FIELDS) {
+          if (!String(input[field] ?? "").trim()) {
+            input[field] = current[field];
+            reverted.add(REQUIRED_FIELD_LABELS[field]);
+          }
+        }
+
         if (columns.has("processId")) {
           // Ao trocar o processo, a área acompanha a área do processo escolhido.
           const process = processes.find((item) => item.id === input.processId);
@@ -274,9 +330,30 @@ export default function PlanoDeAcaoPage() {
           // Ao trocar a área, mantém o processo só se ele pertencer à nova área.
           const process = processes.find((item) => item.id === input.processId);
           if (!process || process.areaId !== input.areaId) {
-            input.processId =
-              processes.find((item) => item.areaId === input.areaId)?.id ?? "";
+            const firstProcess = processes.find(
+              (item) => item.areaId === input.areaId,
+            );
+            if (firstProcess) {
+              input.processId = firstProcess.id;
+            } else {
+              // Área sem processos deixaria o processo vazio: mantém a anterior.
+              input.areaId = current.areaId;
+              input.processId = current.processId;
+              messages.add(
+                "A área escolhida não tem processos cadastrados; a área anterior foi mantida.",
+              );
+            }
           }
+        }
+
+        if (
+          input.startDate &&
+          input.dueDate &&
+          input.dueDate < input.startDate
+        ) {
+          input.startDate = current.startDate;
+          input.dueDate = current.dueDate;
+          messages.add("O prazo deve ser posterior à data de início.");
         }
 
         if (columns.has("status") && input.status === "concluida") {
@@ -284,13 +361,35 @@ export default function PlanoDeAcaoPage() {
         }
         if (columns.has("progress")) {
           if (input.progress === 100) input.status = "concluida";
-          else if (current.status === "concluida") input.status = "em-andamento";
+          else if (current.status === "concluida")
+            input.status = "em-andamento";
         }
 
         updateAction(id, input);
       }
+
+      if (reverted.size > 0) {
+        const fields = [...reverted].join(", ");
+        messages.add(
+          reverted.size === 1
+            ? `O campo obrigatório ${fields} não pode ficar vazio.`
+            : `Os campos obrigatórios ${fields} não podem ficar vazios.`,
+        );
+      }
+      if (messages.size > 0) {
+        // Os dados salvos podem ser idênticos aos anteriores (o React Query
+        // mantém a mesma referência), então força a grade a ressincronizar.
+        setGridRevision((revision) => revision + 1);
+      }
+      for (const message of messages) {
+        toast({
+          title: "Edição não aplicada",
+          description: message,
+          type: "error",
+        });
+      }
     },
-    [actionById, processes, updateAction],
+    [actionById, processes, toast, updateAction],
   );
 
   const columns = useMemo<ColumnDef<DataGridFeatures, Action>[]>(
@@ -433,16 +532,18 @@ export default function PlanoDeAcaoPage() {
       {
         id: "progress",
         accessorKey: "progress",
-        header: "% concluído",
+        header: "Concluído",
         size: 140,
         minSize: 110,
         meta: {
-          label: "% concluído",
+          label: "Concluído",
           variant: "number",
           min: 0,
           max: 100,
           step: 1,
-          format: { maximumFractionDigits: 0 },
+          // "unit: percent" exibe 15 → "15%" sem multiplicar por 100
+          // (diferente de style: "percent"). O valor editado continua 0–100.
+          format: { style: "unit", unit: "percent", maximumFractionDigits: 0 },
         },
       },
       getDataGridActionsColumn<Action>({
@@ -452,15 +553,26 @@ export default function PlanoDeAcaoPage() {
             actionById,
           );
           const targets =
-            selected.length > 1 && selected.some((item) => item.id === row.original.id)
+            selected.length > 1 &&
+            selected.some((item) => item.id === row.original.id)
               ? selected
               : [row.original];
 
           return (
             <>
-              <DropdownMenuItem onClick={() => setDialog({ action: row.original })}>
+              <DropdownMenuItem
+                className="gap-2"
+                onClick={() => {
+                  // Abre o formulário depois que o menu termina de fechar,
+                  // para o menu não devolver o foco ao gatilho e "brigar" com o diálogo.
+                  const action = row.original;
+                  requestAnimationFrame(() => setDialog({ action }));
+                }}
+              >
+                <Pencil className="size-4" />
                 Editar ação
               </DropdownMenuItem>
+              <DropdownMenuSeparator />
               <DropdownMenuItem
                 onClick={() => handleExport([row.original])}
                 className="gap-2"
@@ -477,18 +589,13 @@ export default function PlanoDeAcaoPage() {
                 Exportar selecionadas
                 {selected.length > 0 ? ` (${selected.length})` : ""}
               </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => handleExport(filtered)}
-                className="gap-2"
-              >
-                <FileSpreadsheet className="size-4" />
-                Exportar visíveis ({filtered.length})
-              </DropdownMenuItem>
               <DropdownMenuSeparator />
               <DropdownMenuItem
+                className="gap-2"
                 onClick={() => table.setRowSelection({})}
                 disabled={selected.length === 0}
               >
+                <X className="size-4" />
                 Limpar seleção
               </DropdownMenuItem>
               <DropdownMenuSeparator />
@@ -508,7 +615,7 @@ export default function PlanoDeAcaoPage() {
         getAriaLabel: (row) => `Ações da ação ${row.original.id}`,
       }),
     ],
-    [actionById, areaById, areas, filtered, handleExport, processById, processes],
+    [actionById, areaById, areas, handleExport, processById, processes],
   );
 
   const { table, ...dataGridProps } = useDataGrid({
@@ -590,19 +697,22 @@ export default function PlanoDeAcaoPage() {
 
   function clearFilters() {
     setSearch("");
-    setAreaFilter("todas");
-    setProcessFilter("todos");
+    setAreaFilter([]);
+    setProcessFilter([]);
     setStatusFilter("todos");
     setPriorityFilter("todas");
   }
 
-  function handleAreaChange(nextArea: string) {
-    setAreaFilter(nextArea);
-    if (nextArea === "todas") return;
-    const selected = processes.find((process) => process.id === processFilter);
-    if (!selected || selected.areaId !== nextArea) {
-      setProcessFilter("todos");
-    }
+  function handleAreaChange(nextAreas: string[]) {
+    setAreaFilter(nextAreas);
+    if (nextAreas.length === 0) return;
+    // Mantém só os processos que pertencem às áreas selecionadas.
+    setProcessFilter((current) =>
+      current.filter((processId) => {
+        const process = processById.get(processId);
+        return process ? nextAreas.includes(process.areaId) : false;
+      }),
+    );
   }
 
   return (
@@ -616,183 +726,143 @@ export default function PlanoDeAcaoPage() {
           execução. Os indicadores são refletidos automaticamente no Dashboard.
         </p>
 
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs">
-          <span>
-            Cadastradas: <strong>{actions.length}</strong>
-          </span>
-          <span>
-            Concluídas: <strong>{concluded}</strong>
-          </span>
-          <span>
-            Em andamento: <strong>{inProgress}</strong>
-          </span>
-          <span>
-            Atrasadas: <strong>{late}</strong>
-          </span>
-        </div>
+        <ul
+          aria-label="Resumo das ações"
+          className="flex flex-wrap items-center gap-2"
+        >
+          {(
+            [
+              { label: "Pendentes", value: pending, variant: "default" },
+              { label: "Concluídas", value: concluded, variant: "success" },
+              { label: "Em andamento", value: inProgress, variant: "info" },
+              { label: "Atrasadas", value: late, variant: "error" },
+            ] as const
+          ).map((item) => (
+            <li key={item.label}>
+              <Status variant={item.variant}>
+                <StatusIndicator
+                  // Só "Atrasadas" pulsa, e só quando há alguma: chama atenção
+                  // onde importa sem deixar a barra toda animada.
+                  className={cn(
+                    !(item.variant === "error" && item.value > 0) &&
+                      "before:hidden",
+                  )}
+                />
+                <StatusLabel>
+                  {item.label}{" "}
+                  <strong className="font-semibold tabular-nums">
+                    {item.value}
+                  </strong>
+                </StatusLabel>
+              </Status>
+            </li>
+          ))}
+        </ul>
 
-        <div className="flex flex-wrap items-center gap-2">
-          <Button
-            variant="outline"
-            onClick={() => handleExport(selectedActions)}
-            disabled={selectedActions.length === 0}
-            className="gap-1.5"
-            title="Exportar as ações selecionadas como Excel"
-          >
-            <FileSpreadsheet className="size-4" />
-            Exportar Excel
-            {selectedActions.length > 0 ? ` (${selectedActions.length})` : ""}
-          </Button>
-
-          <Button
-            onClick={() => setDialog({ action: null })}
-            className="gap-1.5 bg-navy text-navy-foreground hover:bg-navy/90"
-          >
-            <Plus className="size-4" />
-            Nova Ação
-          </Button>
-        </div>
+        <Button
+          onClick={() => setDialog({ action: null })}
+          className="gap-1.5 bg-navy text-navy-foreground hover:bg-navy/90"
+        >
+          <Plus className="size-4" />
+          Nova Ação
+        </Button>
       </div>
-
-      <div className="grid gap-2 rounded-xl bg-card p-3 ring-1 ring-foreground/10 sm:grid-cols-2 xl:grid-cols-[1.8fr_1fr_1fr_1fr_1fr]">
-        <div className="relative">
-          <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
-          <Input
-            value={search}
-            onChange={(event) => setSearch(event.target.value)}
-            placeholder="Buscar por ID, problema, ação, responsável…"
-            className="pl-9"
-            aria-label="Buscar ações"
-          />
-        </div>
-
-        <Combobox
-          items={areaItems}
-          value={areaFilter}
-          onValueChange={(nextValue) => handleAreaChange(nextValue ?? "todas")}
-        >
-          <ComboboxInput
-            aria-label="Filtrar por área"
-            placeholder="Todas as Áreas"
-            className="w-full"
-          />
-          <ComboboxContent>
-            <ComboboxList>
-              {(option: { value: string; label: string }) => (
-                <ComboboxItem key={option.value} value={option.value}>
-                  {option.label}
-                </ComboboxItem>
-              )}
-            </ComboboxList>
-            <ComboboxEmpty>Nenhuma área encontrada.</ComboboxEmpty>
-          </ComboboxContent>
-        </Combobox>
-
-        <Combobox
-          items={processItems}
-          value={processFilter}
-          onValueChange={(nextValue) => setProcessFilter(nextValue ?? "todos")}
-        >
-          <ComboboxInput
-            aria-label="Filtrar por processo"
-            placeholder="Todos os Processos"
-            className="w-full"
-          />
-          <ComboboxContent>
-            <ComboboxList>
-              {(option: { value: string; label: string }) => (
-                <ComboboxItem key={option.value} value={option.value}>
-                  {option.label}
-                </ComboboxItem>
-              )}
-            </ComboboxList>
-            <ComboboxEmpty>Nenhum processo encontrado.</ComboboxEmpty>
-          </ComboboxContent>
-        </Combobox>
-
-        <Select
-          items={[
-            { value: "todos", label: "Todos os Status" },
-            ...ACTION_STATUSES.map((status) => ({
-              value: status,
-              label: ACTION_STATUS_META[status].label,
-            })),
-          ]}
-          value={statusFilter}
-          onValueChange={(nextValue) =>
-            setStatusFilter((nextValue ?? "todos") as "todos" | ActionStatus)
-          }
-        >
-          <SelectTrigger aria-label="Filtrar por status" className="w-full">
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="todos">Todos os Status</SelectItem>
-            {ACTION_STATUSES.map((status) => (
-              <SelectItem key={status} value={status}>
-                {ACTION_STATUS_META[status].label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-
-        <Select
-          items={[
-            { value: "todas", label: "Todas as prioridades" },
-            ...ACTION_PRIORITIES.map((priority) => ({
-              value: priority,
-              label: PRIORITY_META[priority].label,
-            })),
-          ]}
-          value={priorityFilter}
-          onValueChange={(nextValue) =>
-            setPriorityFilter(
-              (nextValue ?? "todas") as "todas" | ActionPriority,
-            )
-          }
-        >
-          <SelectTrigger
-            aria-label="Filtrar por prioridade"
-            className="w-full"
-          >
-            <SelectValue />
-          </SelectTrigger>
-          <SelectContent>
-            <SelectItem value="todas">Todas as prioridades</SelectItem>
-            {ACTION_PRIORITIES.map((priority) => (
-              <SelectItem key={priority} value={priority}>
-                {PRIORITY_META[priority].label}
-              </SelectItem>
-            ))}
-          </SelectContent>
-        </Select>
-      </div>
-
-      {filtersActive ? (
-        <div className="flex flex-wrap items-center gap-2 text-xs text-muted-foreground">
-          <span>
-            {filtered.length}{" "}
-            {filtered.length === 1 ? "ação encontrada" : "ações encontradas"}.
-          </span>
-          <button
-            type="button"
-            onClick={clearFilters}
-            className="font-semibold text-primary hover:underline"
-          >
-            Limpar filtros
-          </button>
-        </div>
-      ) : null}
 
       <div className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-foreground/10">
         <div
           role="toolbar"
+          aria-label="Filtros e opções da grade"
           aria-orientation="horizontal"
-          className="flex items-center justify-end gap-2 border-b p-2"
+          className="flex flex-col gap-2 border-b p-3"
         >
-          <DataGridSortMenu table={table} />
-          <DataGridRowHeightMenu table={table} />
-          <DataGridViewMenu table={table} />
+          {/* Linha 1: busca + opções da grade. Linha 2: filtros. */}
+          <div className="flex flex-wrap items-center gap-2">
+            <div className="relative w-full min-w-56 sm:w-auto sm:max-w-lg sm:flex-1">
+              <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+              <Input
+                value={search}
+                onChange={(event) => setSearch(event.target.value)}
+                placeholder="Buscar por ID, problema, ação, responsável…"
+                className="pl-9"
+                aria-label="Buscar ações"
+              />
+            </div>
+
+            <div className="ms-auto flex flex-wrap items-center justify-end gap-2">
+              <DataGridSortMenu table={table} />
+              <DataGridRowHeightMenu table={table} />
+              <DataGridViewMenu table={table} />
+            </div>
+          </div>
+
+          <div className="flex flex-wrap items-center gap-2">
+            <FacetedFilter
+              label="Áreas"
+              allLabel={`Todas as Áreas (${areaOptions.length})`}
+              searchPlaceholder="Buscar área..."
+              emptyText="Nenhuma área encontrada."
+              options={areaOptions}
+              value={areaFilter}
+              onValueChange={handleAreaChange}
+              className="w-full sm:w-52 sm:shrink-0"
+            />
+
+            <FacetedFilter
+              label="Processos"
+              allLabel={`Todos os Processos (${processOptions.length})`}
+              searchPlaceholder="Buscar processo..."
+              emptyText="Nenhum processo encontrado."
+              options={processOptions}
+              value={processFilter}
+              onValueChange={setProcessFilter}
+              className="w-full sm:w-60 sm:shrink-0"
+            />
+
+            <SelectFilter
+              label="Status"
+              allLabel="Todos os Status"
+              options={STATUS_FILTER_OPTIONS}
+              value={statusFilter === "todos" ? "" : statusFilter}
+              onValueChange={(next) =>
+                setStatusFilter((next || "todos") as "todos" | ActionStatus)
+              }
+              className="w-full sm:w-48 sm:shrink-0"
+            />
+
+            <SelectFilter
+              label="Prioridade"
+              allLabel="Todas as prioridades"
+              options={PRIORITY_FILTER_OPTIONS}
+              value={priorityFilter === "todas" ? "" : priorityFilter}
+              onValueChange={(next) =>
+                setPriorityFilter((next || "todas") as "todas" | ActionPriority)
+              }
+              className="w-full sm:w-56 sm:shrink-0"
+            />
+
+            {filtersActive ? (
+              <div className="flex items-center gap-1 text-xs text-muted-foreground">
+                <span
+                  className="whitespace-nowrap tabular-nums"
+                  aria-live="polite"
+                >
+                  {filtered.length}{" "}
+                  {filtered.length === 1
+                    ? "ação encontrada"
+                    : "ações encontradas"}
+                </span>
+                <Button
+                  variant="ghost"
+                  size="sm"
+                  onClick={clearFilters}
+                  className="gap-1 text-primary hover:text-primary"
+                >
+                  <X className="size-3.5" />
+                  Limpar filtros
+                </Button>
+              </div>
+            ) : null}
+          </div>
         </div>
 
         <DataGridKeyboardShortcuts />
@@ -820,6 +890,7 @@ export default function PlanoDeAcaoPage() {
             table={table}
             aria-label="Planos de ação"
             height={600}
+            stretchColumns
             actionBar={actionBar}
             className="rounded-none border-0"
           />

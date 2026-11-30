@@ -279,7 +279,8 @@ function DataGridRowContent<TData extends RowData>({
               isRowSelected={isRowSelected}
               pinned={pinned}
               pinnedOffset={pinnedOffset}
-              grow={stretchColumns && !isSelectColumn}
+              // Colunas utilitárias (seleção e ações) mantêm a largura fixa.
+              grow={false}
               showStartBorder={showStartBorder && !isSelectColumn}
               showEndBorder={showEndBorder && !isSelectColumn}
             />
