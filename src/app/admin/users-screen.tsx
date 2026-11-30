@@ -633,46 +633,46 @@ export function UsersScreen({ adminId }: { adminId: string }) {
                 )}
                 aria-busy={isPlaceholderData || undefined}
               >
-              <Table>
-                <TableHeader>
-                  <TableRow>
-                    <TableHead>Usuário</TableHead>
-                    <TableHead>Perfil</TableHead>
-                    <TableHead>Áreas e processos</TableHead>
-                    <TableHead className="text-right">Ações</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
-                  {users.map((user) => (
-                    <UserRow
-                      key={user.id}
-                      user={user}
-                      isSelf={user.id === adminId}
-                      access={accessByUser.get(user.id) ?? { kind: "all" }}
-                    />
-                  ))}
-                </TableBody>
-              </Table>
-              {/* Rodapé: carrega mais ao rolar (sentinela) ou pelo botão. */}
-              <div
-                ref={sentinelRef}
-                className="flex items-center justify-between gap-2 border-t px-4 py-3 text-xs text-muted-foreground"
-              >
-                <span className="tabular-nums" aria-live="polite">
-                  Mostrando {users.length} de {total}
-                </span>
-                {hasNextPage ? (
-                  <Button
-                    type="button"
-                    variant="outline"
-                    size="sm"
-                    onClick={() => void fetchNextPage()}
-                    disabled={isFetchingNextPage}
-                  >
-                    {isFetchingNextPage ? "Carregando..." : "Carregar mais"}
-                  </Button>
-                ) : null}
-              </div>
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Usuário</TableHead>
+                      <TableHead>Perfil</TableHead>
+                      <TableHead>Áreas e processos</TableHead>
+                      <TableHead className="text-right">Ações</TableHead>
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    {users.map((user) => (
+                      <UserRow
+                        key={user.id}
+                        user={user}
+                        isSelf={user.id === adminId}
+                        access={accessByUser.get(user.id) ?? { kind: "all" }}
+                      />
+                    ))}
+                  </TableBody>
+                </Table>
+                {/* Rodapé: carrega mais ao rolar (sentinela) ou pelo botão. */}
+                <div
+                  ref={sentinelRef}
+                  className="flex items-center justify-between gap-2 border-t px-4 py-3 text-xs text-muted-foreground"
+                >
+                  <span className="tabular-nums" aria-live="polite">
+                    Mostrando {users.length} de {total}
+                  </span>
+                  {hasNextPage ? (
+                    <Button
+                      type="button"
+                      variant="outline"
+                      size="sm"
+                      onClick={() => void fetchNextPage()}
+                      disabled={isFetchingNextPage}
+                    >
+                      {isFetchingNextPage ? "Carregando..." : "Carregar mais"}
+                    </Button>
+                  ) : null}
+                </div>
               </div>
             )}
           </CardContent>
