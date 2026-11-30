@@ -21,7 +21,18 @@ export function QuickStatusPopover({
     dimensionsCatalog,
     setProcessStatus,
     toggleDimension,
+    permissions,
+    canEditProcess,
   } = usePanorama();
+
+  // Sem permissão (perfil ou "só visualizar"): mostra só o status, sem o menu.
+  if (!permissions.process.update || !canEditProcess(process.id)) {
+    return trigger === "badge" ? (
+      <StatusBadge status={process.status} className="py-1 text-xs" />
+    ) : (
+      <StatusIcon status={process.status} />
+    );
+  }
 
   return (
     <Popover.Root>

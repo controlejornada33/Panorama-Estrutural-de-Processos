@@ -1,4 +1,9 @@
 import { z } from "zod";
+import { APP_ROLES } from "@/lib/permissions";
+
+const roleSchema = z.enum(APP_ROLES as [string, ...string[]], {
+  message: "Escolha um perfil válido",
+});
 
 export const signInSchema = z.object({
   email: z.email("Informe um e-mail válido"),
@@ -16,6 +21,7 @@ export const createUserSchema = z.object({
     .string()
     .min(8, "A senha deve ter pelo menos 8 caracteres")
     .max(128, "A senha deve ter no máximo 128 caracteres"),
+  role: roleSchema.default("user"),
 });
 
 export const updateUserSchema = z.object({
@@ -25,9 +31,7 @@ export const updateUserSchema = z.object({
     .min(2, "O nome deve ter pelo menos 2 caracteres")
     .max(100, "O nome deve ter no máximo 100 caracteres"),
   email: z.email("Informe um e-mail válido"),
-  role: z.enum(["admin", "user"], {
-    message: "Escolha um perfil válido",
-  }),
+  role: roleSchema,
 });
 
 export const changePasswordSchema = z

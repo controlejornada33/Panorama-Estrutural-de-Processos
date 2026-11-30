@@ -62,11 +62,36 @@ servidor pelo role `admin`, via `requireAdmin()`):
 
 - `/admin` — tela com a lista de usuários (nome, e-mail, perfil), botão
   **Registrar usuário** e atualização da lista.
-- `/admin/novo-usuario` — tela de registro de usuário; a conta é criada como
-  perfil comum (`role: "user"`) e senha inicial.
+- `/admin/novo-usuario` — tela de registro de usuário com perfil, senha inicial
+  e, para supervisor/usuário, as áreas e processos liberados.
+- API `GET|PUT /api/admin/users/:id/scope` — áreas e processos liberados para o
+  usuário (exige permissão `user:update`).
 - API `POST /api/auth/admin/create-user` — exige sessão com permissão `user:create`.
 - API `POST /api/auth/admin/set-user-password` — exige sessão com permissão
   `user:set-password`.
+
+### Perfis de acesso
+
+Definidos com o controle de acesso do plugin `admin()` do Better Auth
+(`createAccessControl`) em `src/lib/permissions.ts`:
+
+| Perfil | Escopo | Pode |
+| --- | --- | --- |
+| `admin` | tudo | tudo, incluindo usuários e catálogos |
+| `manager` | tudo | áreas, processos e plano de ação (o antigo `user`) |
+| `gerente` | tudo | igual ao manager, mas **não altera o prazo** de ações já cadastradas (define ao criar) |
+| `supervisor` | áreas e processos liberados no cadastro | ver, criar e editar processos e ações; não gerencia áreas nem altera prazos |
+| `user` | áreas e processos liberados no cadastro | ver e editar processos e ações; não cria, não exclui, não move de área nem altera prazos |
+
+O servidor (`/api/panorama`) recorta o documento pelo escopo e recusa (403)
+qualquer alteração que o perfil não permite (`src/lib/panorama/access-rules.ts`).
+No cadastro, supervisor e user recebem áreas e, opcionalmente, processos
+dentro delas; área sem processo marcado libera todos os processos da área.
+Cada área/processo liberado tem nível **Editar** ou **Só visualizar** (para
+quem não atua diretamente no processo, mas precisa acompanhá-lo). O processo
+que um supervisor cria numa área limitada fica liberado para ele. O acesso
+não tem relação com o campo **Gestor** do processo.
+A migração `user_roles_scope` converte os usuários `user` existentes em `manager`.
 
 Na lista de usuários, o botão **Alterar senha** abre um **dialog** com nova
 senha e confirmação. A validação usa `changePasswordSchema` (Zod) e a

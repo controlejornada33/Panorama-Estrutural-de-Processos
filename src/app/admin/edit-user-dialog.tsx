@@ -5,17 +5,27 @@ import { Pencil } from "lucide-react";
 import { useQueryClient } from "@tanstack/react-query";
 import { Button } from "@/components/ui/button";
 import {
-  Dialog,
-  DialogContent,
-  DialogDescription,
-  DialogFooter,
-  DialogHeader,
-  DialogTitle,
-} from "@/components/ui/dialog";
+  Sheet,
+  SheetContent,
+  SheetDescription,
+  SheetFooter,
+  SheetHeader,
+  SheetTitle,
+} from "@/components/ui/sheet";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
 import { fieldErrors, updateUserSchema } from "@/lib/validation/auth";
+import { toAppRole, type AppRole } from "@/lib/permissions";
+import {
+  EMPTY_SCOPE,
+  UserRoleFields,
+  fetchUserScope,
+  saveUserScope,
+  scopeError,
+  scopeForRole,
+  type UserScope,
+} from "./user-role-fields";
 
 type EditUserDialogUser = {
   id: string;
@@ -25,7 +35,8 @@ type EditUserDialogUser = {
 };
 
 /**
- * Botão que abre um dialog para o admin editar dados básicos do usuário.
+ * Botão que abre uma sheet lateral (igual a "Registrar usuário") para o admin
+ * editar dados, perfil e áreas/processos liberados do usuário.
  * A alteração é feita pelo plugin `admin()` do Better Auth (`updateUser`).
  * Senha permanece no dialog separado `ChangePasswordDialog`.
  */
@@ -40,7 +51,9 @@ export function EditUserDialog({
   const [open, setOpen] = useState(false);
   const [name, setName] = useState(user.name);
   const [email, setEmail] = useState(user.email);
-  const [role, setRole] = useState(user.role === "admin" ? "admin" : "user");
+  const [role, setRole] = useState<AppRole>(toAppRole(user.role));
+  const [scope, setScope] = useState<UserScope>(EMPTY_SCOPE);
+  const [scopeLoading, setScopeLoading] = useState(false);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [formError, setFormError] = useState<string | null>(null);
   const [isSaving, setIsSaving] = useState(false);
@@ -50,15 +63,27 @@ export function EditUserDialog({
   function resetForm() {
     setName(user.name);
     setEmail(user.email);
-    setRole(user.role === "admin" ? "admin" : "user");
+    setRole(toAppRole(user.role));
+    setScope(EMPTY_SCOPE);
     setErrors({});
     setFormError(null);
   }
 
+  async function loadScope() {
+    setScopeLoading(true);
+    try {
+      setScope(await fetchUserScope(user.id));
+    } catch (failure) {
+      setFormError((failure as Error).message);
+    } finally {
+      setScopeLoading(false);
+    }
+  }
+
   function handleOpenChange(nextOpen: boolean) {
     setOpen(nextOpen);
-    if (nextOpen) resetForm();
-    else resetForm();
+    resetForm();
+    if (nextOpen) void loadScope();
   }
 
   async function handleUpdateUser(event: React.FormEvent<HTMLFormElement>) {
@@ -67,8 +92,12 @@ export function EditUserDialog({
     setErrors({});
 
     const parsed = updateUserSchema.safeParse({ name, email, role });
-    if (!parsed.success) {
-      setErrors(fieldErrors(parsed.error));
+    const missingScope = scopeError(role, scope);
+    if (!parsed.success || missingScope) {
+      setErrors({
+        ...(parsed.success ? {} : fieldErrors(parsed.error)),
+        ...(missingScope ? { scope: missingScope } : {}),
+      });
       return;
     }
 
@@ -79,7 +108,7 @@ export function EditUserDialog({
         data: {
           name: parsed.data.name,
           email: parsed.data.email.toLowerCase(),
-          role: parsed.data.role,
+          role,
         },
       });
 
@@ -88,13 +117,20 @@ export function EditUserDialog({
         return;
       }
 
+      // Áreas/processos liberados (vazio para perfis com acesso total).
+      await saveUserScope(user.id, scopeForRole(role, scope));
+
       await queryClient.invalidateQueries({ queryKey: ["admin-users"] });
 
       resetForm();
       setOpen(false);
       onSuccess?.(`Usuário ${parsed.data.email.toLowerCase()} atualizado.`);
-    } catch {
-      setFormError("Não foi possível conectar ao servidor. Tente novamente.");
+    } catch (failure) {
+      setFormError(
+        failure instanceof Error && failure.message
+          ? failure.message
+          : "Não foi possível conectar ao servidor. Tente novamente.",
+      );
     } finally {
       setIsSaving(false);
     }
@@ -113,97 +149,85 @@ export function EditUserDialog({
         Editar
       </Button>
 
-      <Dialog open={open} onOpenChange={handleOpenChange}>
-        <DialogContent>
-          <DialogHeader>
-            <DialogTitle>Editar usuário</DialogTitle>
-            <DialogDescription>
-              Atualize nome, e-mail e perfil de {user.name}. Para senha, use
-              Alterar senha.
-            </DialogDescription>
-          </DialogHeader>
+      <Sheet open={open} onOpenChange={handleOpenChange}>
+        <SheetContent side="right" className="w-full gap-0 sm:max-w-lg">
+          <SheetHeader className="border-b">
+            <SheetTitle>Editar usuário</SheetTitle>
+            <SheetDescription>
+              Atualize nome, e-mail, perfil e áreas/processos liberados de{" "}
+              {user.name}. Para senha, use Alterar senha.
+            </SheetDescription>
+          </SheetHeader>
 
           <form
             onSubmit={handleUpdateUser}
             noValidate
-            className="flex flex-col gap-4"
+            className="flex min-h-0 flex-1 flex-col"
           >
-            <div className="flex flex-col gap-2">
-              <Label htmlFor={`${fieldId}-name`}>Nome</Label>
-              <Input
-                id={`${fieldId}-name`}
-                autoComplete="name"
-                autoFocus
-                value={name}
-                onChange={(event) => setName(event.target.value)}
-                aria-invalid={Boolean(errors.name)}
-                aria-describedby={errors.name ? `${fieldId}-name-error` : undefined}
+            {/* Só o corpo rola; cabeçalho e botões ficam fixos. */}
+            <div className="flex flex-1 flex-col gap-4 overflow-y-auto p-4">
+              <div className="flex flex-col gap-2">
+                <Label htmlFor={`${fieldId}-name`}>Nome</Label>
+                <Input
+                  id={`${fieldId}-name`}
+                  autoComplete="name"
+                  autoFocus
+                  value={name}
+                  onChange={(event) => setName(event.target.value)}
+                  aria-invalid={Boolean(errors.name)}
+                  aria-describedby={errors.name ? `${fieldId}-name-error` : undefined}
+                />
+                {errors.name ? (
+                  <p
+                    id={`${fieldId}-name-error`}
+                    className="text-sm text-destructive"
+                  >
+                    {errors.name}
+                  </p>
+                ) : null}
+              </div>
+
+              <div className="flex flex-col gap-2">
+                <Label htmlFor={`${fieldId}-email`}>E-mail</Label>
+                <Input
+                  id={`${fieldId}-email`}
+                  type="email"
+                  autoComplete="email"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  aria-invalid={Boolean(errors.email)}
+                  aria-describedby={
+                    errors.email ? `${fieldId}-email-error` : undefined
+                  }
+                />
+                {errors.email ? (
+                  <p
+                    id={`${fieldId}-email-error`}
+                    className="text-sm text-destructive"
+                  >
+                    {errors.email}
+                  </p>
+                ) : null}
+              </div>
+
+              <UserRoleFields
+                idPrefix={fieldId}
+                role={role}
+                onRoleChange={setRole}
+                scope={scope}
+                onScopeChange={setScope}
+                error={errors.scope ?? errors.role}
+                disabled={scopeLoading}
               />
-              {errors.name ? (
-                <p
-                  id={`${fieldId}-name-error`}
-                  className="text-sm text-destructive"
-                >
-                  {errors.name}
+
+              {formError ? (
+                <p role="alert" className="text-sm text-destructive">
+                  {formError}
                 </p>
               ) : null}
             </div>
 
-            <div className="flex flex-col gap-2">
-              <Label htmlFor={`${fieldId}-email`}>E-mail</Label>
-              <Input
-                id={`${fieldId}-email`}
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                aria-invalid={Boolean(errors.email)}
-                aria-describedby={
-                  errors.email ? `${fieldId}-email-error` : undefined
-                }
-              />
-              {errors.email ? (
-                <p
-                  id={`${fieldId}-email-error`}
-                  className="text-sm text-destructive"
-                >
-                  {errors.email}
-                </p>
-              ) : null}
-            </div>
-
-            <div className="flex flex-col gap-2">
-              <Label htmlFor={`${fieldId}-role`}>Perfil</Label>
-              <select
-                id={`${fieldId}-role`}
-                value={role}
-                onChange={(event) => setRole(event.target.value)}
-                className="h-9 rounded-md border border-input bg-background px-3 py-1 text-sm shadow-xs outline-none focus-visible:border-ring focus-visible:ring-3 focus-visible:ring-ring/50"
-                aria-invalid={Boolean(errors.role)}
-                aria-describedby={
-                  errors.role ? `${fieldId}-role-error` : undefined
-                }
-              >
-                <option value="user">Usuário</option>
-                <option value="admin">Admin</option>
-              </select>
-              {errors.role ? (
-                <p
-                  id={`${fieldId}-role-error`}
-                  className="text-sm text-destructive"
-                >
-                  {errors.role}
-                </p>
-              ) : null}
-            </div>
-
-            {formError ? (
-              <p role="alert" className="text-sm text-destructive">
-                {formError}
-              </p>
-            ) : null}
-
-            <DialogFooter>
+            <SheetFooter className="mt-0 flex-row justify-end border-t">
               <Button
                 type="button"
                 variant="outline"
@@ -215,10 +239,10 @@ export function EditUserDialog({
               <Button type="submit" disabled={isSaving}>
                 {isSaving ? "Salvando..." : "Salvar alterações"}
               </Button>
-            </DialogFooter>
+            </SheetFooter>
           </form>
-        </DialogContent>
-      </Dialog>
+        </SheetContent>
+      </Sheet>
     </>
   );
 }

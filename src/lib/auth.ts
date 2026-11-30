@@ -5,6 +5,7 @@ import { nextCookies } from "better-auth/next-js";
 import { prisma } from "@/lib/prisma";
 import { rateLimitStorage } from "@/lib/rate-limit-storage";
 import { emitRealtimeEvent } from "@/lib/realtime";
+import { ac, DEFAULT_ROLE, roles } from "@/lib/permissions";
 
 // Na Vercel, as variáveis de sistema abaixo são definidas automaticamente
 // (https://vercel.com/docs/environment-variables/system-environment-variables).
@@ -191,7 +192,16 @@ export const auth = betterAuth({
     if (origin && isCodespaceOrigin(origin)) origins.push(origin);
     return origins;
   },
-  plugins: [admin(), nextCookies()],
+  plugins: [
+    admin({
+      // Perfis e permissões definidos em src/lib/permissions.ts.
+      ac,
+      roles,
+      defaultRole: DEFAULT_ROLE,
+      adminRoles: ["admin"],
+    }),
+    nextCookies(),
+  ],
 });
 
 export type Session = typeof auth.$Infer.Session;

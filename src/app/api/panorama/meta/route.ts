@@ -1,6 +1,5 @@
-import { headers } from "next/headers";
-import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
+import { getPanoramaAccess } from "@/lib/panorama/server/access";
 import { panoramaMetaSchema } from "@/lib/panorama/schema";
 import {
   getPanoramaMeta,
@@ -9,17 +8,12 @@ import {
 } from "@/lib/panorama/server/data";
 import { emitRealtimeEvent } from "@/lib/realtime";
 
-async function currentUserId(): Promise<string | null> {
-  const session = await auth.api.getSession({ headers: await headers() });
-  return session?.user?.id ?? null;
-}
-
 function unauthorized() {
   return Response.json({ error: "Não autenticado." }, { status: 401 });
 }
 
 export async function GET() {
-  if (!(await currentUserId())) return unauthorized();
+  if (!(await getPanoramaAccess())) return unauthorized();
 
   // Leitura com cache compartilhado (Redis quando configurado).
   return Response.json(await getPanoramaMeta());
@@ -27,7 +21,14 @@ export async function GET() {
 
 /** Substitui o catálogo global (criação/edição/exclusão em uma escrita). */
 export async function PUT(request: Request) {
-  if (!(await currentUserId())) return unauthorized();
+  const access = await getPanoramaAccess();
+  if (!access) return unauthorized();
+  if (!access.catalog.update) {
+    return Response.json(
+      { error: "Somente administradores alteram o catálogo." },
+      { status: 403 },
+    );
+  }
 
   let body: unknown;
   try {

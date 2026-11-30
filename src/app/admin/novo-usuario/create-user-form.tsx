@@ -9,6 +9,16 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
 import { createUserSchema, fieldErrors } from "@/lib/validation/auth";
+import { DEFAULT_ROLE, type AppRole } from "@/lib/permissions";
+import {
+  EMPTY_SCOPE,
+  UserRoleFields,
+  hasScope,
+  saveUserScope,
+  scopeError,
+  scopeForRole,
+  type UserScope,
+} from "../user-role-fields";
 
 type CreateUserFormProps = {
   onSuccess?: () => void;
@@ -17,7 +27,8 @@ type CreateUserFormProps = {
 
 /**
  * Formulário de registro de usuário (somente admin).
- * A conta é criada pelo plugin `admin()` do Better Auth (`createUser`) com role "user".
+ * A conta é criada pelo plugin `admin()` do Better Auth (`createUser`) com o perfil
+ * escolhido; supervisor/usuário recebem em seguida as áreas e processos liberados.
  */
 export function CreateUserForm({ onSuccess, onCancel }: CreateUserFormProps) {
   const router = useRouter();
@@ -25,6 +36,8 @@ export function CreateUserForm({ onSuccess, onCancel }: CreateUserFormProps) {
   const [name, setName] = useState("");
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [role, setRole] = useState<AppRole>(DEFAULT_ROLE);
+  const [scope, setScope] = useState<UserScope>(EMPTY_SCOPE);
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(false);
@@ -34,22 +47,44 @@ export function CreateUserForm({ onSuccess, onCancel }: CreateUserFormProps) {
     setError(null);
     setErrors({});
 
-    const parsed = createUserSchema.safeParse({ name, email, password });
-    if (!parsed.success) {
-      setErrors(fieldErrors(parsed.error));
+    const parsed = createUserSchema.safeParse({ name, email, password, role });
+    const missingScope = scopeError(role, scope);
+    if (!parsed.success || missingScope) {
+      setErrors({
+        ...(parsed.success ? {} : fieldErrors(parsed.error)),
+        ...(missingScope ? { scope: missingScope } : {}),
+      });
       return;
     }
 
     setIsLoading(true);
     try {
       const result = await authClient.admin.createUser({
-        ...parsed.data,
-        role: "user",
+        name: parsed.data.name,
+        email: parsed.data.email,
+        password: parsed.data.password,
+        role: role,
       });
 
       if (result.error) {
         setError(result.error.message ?? "Não foi possível criar a conta");
         return;
+      }
+
+      const createdId = result.data?.user?.id;
+      const finalScope = scopeForRole(role, scope);
+      if (createdId && hasScope(finalScope)) {
+        try {
+          await saveUserScope(createdId, finalScope);
+        } catch (scopeFailure) {
+          setError(
+            `Conta criada, mas as áreas e processos liberados não foram salvos: ${
+              (scopeFailure as Error).message
+            } Edite o usuário para tentar de novo.`,
+          );
+          await queryClient.invalidateQueries({ queryKey: ["admin-users"] });
+          return;
+        }
       }
 
       await queryClient.invalidateQueries({ queryKey: ["admin-users"] });
@@ -58,6 +93,8 @@ export function CreateUserForm({ onSuccess, onCancel }: CreateUserFormProps) {
         setName("");
         setEmail("");
         setPassword("");
+        setRole(DEFAULT_ROLE);
+        setScope(EMPTY_SCOPE);
         setError(null);
         setErrors({});
         onSuccess();
@@ -136,6 +173,15 @@ export function CreateUserForm({ onSuccess, onCancel }: CreateUserFormProps) {
           </p>
         )}
       </div>
+
+      <UserRoleFields
+        idPrefix="create-user"
+        role={role}
+        onRoleChange={setRole}
+        scope={scope}
+        onScopeChange={setScope}
+        error={errors.scope}
+      />
 
       {error ? (
         <p role="alert" className="text-sm text-destructive">

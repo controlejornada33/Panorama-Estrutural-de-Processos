@@ -1,7 +1,13 @@
-import { headers } from "next/headers";
-import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { panoramaDataSchema } from "@/lib/panorama/schema";
+import {
+  editableScopeJson,
+  getPanoramaAccess,
+  mergeScopedDocument,
+  restrictedAreaIds,
+  scopeDocument,
+  validateChanges,
+} from "@/lib/panorama/server/access";
 import {
   getPanoramaDocument,
   invalidatePanoramaDocument,
@@ -9,28 +15,33 @@ import {
 } from "@/lib/panorama/server/data";
 import { emitRealtimeEvent } from "@/lib/realtime";
 
-async function currentUserId(): Promise<string | null> {
-  const session = await auth.api.getSession({ headers: await headers() });
-  return session?.user?.id ?? null;
-}
-
 function unauthorized() {
   return Response.json({ error: "Não autenticado." }, { status: 401 });
 }
 
-export async function GET() {
-  if (!(await currentUserId())) return unauthorized();
+function forbidden(message: string) {
+  return Response.json({ error: message }, { status: 403 });
+}
 
-  // Leitura com cache compartilhado (Redis quando configurado).
-  const data = await getPanoramaDocument();
+export async function GET() {
+  const access = await getPanoramaAccess();
+  if (!access) return unauthorized();
+
+  // Leitura com cache compartilhado (Redis quando configurado), recortada pelo
+  // escopo do perfil (áreas e processos liberados no cadastro do usuário).
+  const document = await getPanoramaDocument();
+  const data = scopeDocument(document, access);
   return Response.json({
     data,
+    // O que dá para editar dentro do recorte (null = tudo); o PUT revalida.
+    editable: editableScopeJson(document, access),
     updatedAt: data.updatedAt,
   });
 }
 
 export async function PUT(request: Request) {
-  if (!(await currentUserId())) return unauthorized();
+  const access = await getPanoramaAccess();
+  if (!access) return unauthorized();
 
   let body: unknown;
   try {
@@ -47,8 +58,30 @@ export async function PUT(request: Request) {
     );
   }
 
-  const document = parsed.data;
+  // Permissões (RBAC do Better Auth) + escopo: compara com o que o usuário
+  // enxergava e recusa qualquer alteração que o perfil não permite.
+  const current = await readPanoramaDocument();
+  const before = scopeDocument(current, access);
+  const denied = validateChanges(before, parsed.data, access);
+  if (denied) return forbidden(denied);
+
+  const document =
+    access.scope === "all"
+      ? parsed.data
+      : mergeScopedDocument(current, before, parsed.data);
   const now = new Date();
+
+  // Supervisor limitado a processos específicos numa área: o processo que ele
+  // cria ali passa a ficar liberado para ele (senão sumiria da tela).
+  const restricted =
+    access.scope === "all" ? new Set<string>() : restrictedAreaIds(current, access);
+  const beforeProcessIds = new Set(before.processes.map((process) => process.id));
+  const autoAssigned = parsed.data.processes
+    .filter(
+      (process) =>
+        !beforeProcessIds.has(process.id) && restricted.has(process.areaId),
+    )
+    .map((process) => process.id);
 
   try {
     await prisma.$transaction(async (tx) => {
@@ -107,6 +140,25 @@ export async function PUT(request: Request) {
         })),
       });
 
+      // Remove vínculos de usuários com áreas/processos que deixaram de existir.
+      await tx.userArea.deleteMany({
+        where: { areaId: { notIn: document.areas.map((area) => area.id) } },
+      });
+      await tx.userProcess.deleteMany({
+        where: {
+          processId: { notIn: document.processes.map((process) => process.id) },
+        },
+      });
+      if (autoAssigned.length > 0) {
+        await tx.userProcess.createMany({
+          data: autoAssigned.map((processId) => ({
+            userId: access.userId,
+            processId,
+          })),
+          skipDuplicates: true,
+        });
+      }
+
       await tx.documentMeta.upsert({
         where: { id: "global" },
         create: { id: "global", updatedAt: now },
@@ -125,8 +177,14 @@ export async function PUT(request: Request) {
   invalidatePanoramaDocument();
   // Notifica outras sessões/instâncias em tempo real.
   emitRealtimeEvent({ topic: "panorama", type: "updated", entity: "document" });
+  const savedDocument = await readPanoramaDocument();
+  const savedAccess = {
+    ...access,
+    processIds: new Set([...access.processIds, ...autoAssigned]),
+  };
   return Response.json({
-    data: await readPanoramaDocument(),
+    data: scopeDocument(savedDocument, savedAccess),
+    editable: editableScopeJson(savedDocument, savedAccess),
     updatedAt: now.toISOString(),
   });
 }

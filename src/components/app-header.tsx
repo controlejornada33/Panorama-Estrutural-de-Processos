@@ -16,6 +16,7 @@ import {
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { UserMenu, type HeaderUser } from "@/components/user-menu";
+import { panoramaPermissions } from "@/lib/permissions";
 
 const APP_LINKS = [
   {
@@ -71,7 +72,12 @@ export function AppHeader({
   current?: "home" | "admin" | "status" | "dimensions";
 }) {
   const pathname = usePathname();
-  const links = variant === "admin" ? ADMIN_LINKS : APP_LINKS;
+  // Cadastro de áreas só aparece para perfis que podem gerenciar áreas.
+  const canManageAreas = panoramaPermissions(user?.role).area.create;
+  const links =
+    variant === "admin"
+      ? ADMIN_LINKS
+      : APP_LINKS.filter((link) => link.key !== "areas" || canManageAreas);
   const containerClassName =
     variant === "admin" ? "max-w-6xl" : "max-w-[1500px]";
 

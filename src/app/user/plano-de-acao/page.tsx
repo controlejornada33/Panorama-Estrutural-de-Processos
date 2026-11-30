@@ -155,8 +155,17 @@ function countBy<T>(items: T[], getKey: (item: T) => string) {
 }
 
 export default function PlanoDeAcaoPage() {
-  const { areas, processes, actions, removeActions, updateAction } =
-    usePanorama();
+  const {
+    areas,
+    processes,
+    actions,
+    removeActions,
+    updateAction,
+    permissions,
+    canEditProcess,
+  } = usePanorama();
+  const canCreateAction =
+    permissions.action.create && processes.some((item) => canEditProcess(item.id));
 
   const searchParams = useSearchParams();
   const { toast } = useToast();
@@ -325,6 +334,14 @@ export default function PlanoDeAcaoPage() {
         const next = nextData.find((action) => action.id === id);
         if (!current || !next) continue;
 
+        // Ação de processo liberado como "só visualizar": descarta a edição.
+        if (!canEditProcess(current.processId)) {
+          messages.add(
+            `A ação ${current.id} é de um processo que você só pode visualizar.`,
+          );
+          continue;
+        }
+
         const input = toActionInput(next);
 
         // Campos obrigatórios nunca podem ficar vazios: se a edição (digitação,
@@ -339,13 +356,17 @@ export default function PlanoDeAcaoPage() {
         if (columns.has("processId")) {
           // Ao trocar o processo, a área acompanha a área do processo escolhido.
           const process = processes.find((item) => item.id === input.processId);
-          if (process) input.areaId = process.areaId;
+          if (process && !canEditProcess(process.id)) {
+            input.processId = current.processId;
+            input.areaId = current.areaId;
+            messages.add("Você só pode mover a ação para processos que pode editar.");
+          } else if (process) input.areaId = process.areaId;
         } else if (columns.has("areaId")) {
           // Ao trocar a área, mantém o processo só se ele pertencer à nova área.
           const process = processes.find((item) => item.id === input.processId);
           if (!process || process.areaId !== input.areaId) {
             const firstProcess = processes.find(
-              (item) => item.areaId === input.areaId,
+              (item) => item.areaId === input.areaId && canEditProcess(item.id),
             );
             if (firstProcess) {
               input.processId = firstProcess.id;
@@ -358,6 +379,12 @@ export default function PlanoDeAcaoPage() {
               );
             }
           }
+        }
+
+        // Perfis sem "update-due-date" não alteram o prazo (ex.: via colar/desfazer).
+        if (!permissions.action.updateDueDate && input.dueDate !== current.dueDate) {
+          input.dueDate = current.dueDate;
+          messages.add("Seu perfil não altera o prazo de ações já cadastradas.");
         }
 
         if (
@@ -403,7 +430,14 @@ export default function PlanoDeAcaoPage() {
         });
       }
     },
-    [actionById, processes, toast, updateAction],
+    [
+      actionById,
+      canEditProcess,
+      permissions.action.updateDueDate,
+      processes,
+      toast,
+      updateAction,
+    ],
   );
 
   const columns = useMemo<ColumnDef<DataGridFeatures, Action>[]>(
@@ -541,6 +575,7 @@ export default function PlanoDeAcaoPage() {
         header: "Prazo",
         size: 110,
         minSize: 100,
+        enableCellEditing: permissions.action.updateDueDate,
         meta: { label: "Prazo", variant: "date" },
       },
       {
@@ -612,30 +647,50 @@ export default function PlanoDeAcaoPage() {
                 <X className="size-4" />
                 Limpar seleção
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                variant="destructive"
-                className="gap-2"
-                onClick={() => setDeleteTargets(targets)}
-              >
-                <Trash2 className="size-4" />
-                {targets.length > 1
-                  ? `Excluir ${targets.length} selecionadas`
-                  : "Excluir ação"}
-              </DropdownMenuItem>
+              {permissions.action.delete ? (
+                <>
+                  <DropdownMenuSeparator />
+                  <DropdownMenuItem
+                    variant="destructive"
+                    className="gap-2"
+                    onClick={() =>
+                      setDeleteTargets(
+                        targets.filter((item) => canEditProcess(item.processId)),
+                      )
+                    }
+                  >
+                    <Trash2 className="size-4" />
+                    {targets.length > 1
+                      ? `Excluir ${targets.length} selecionadas`
+                      : "Excluir ação"}
+                  </DropdownMenuItem>
+                </>
+              ) : null}
             </>
           );
         },
         getAriaLabel: (row) => `Ações da ação ${row.original.id}`,
       }),
     ],
-    [actionById, areaById, areas, handleExport, processById, processes],
+    [
+      actionById,
+      areaById,
+      areas,
+      canEditProcess,
+      handleExport,
+      permissions.action.delete,
+      permissions.action.updateDueDate,
+      processById,
+      processes,
+    ],
   );
 
   const { table, ...dataGridProps } = useDataGrid({
     data: filtered,
     columns,
     onDataChange: handleDataChange,
+    // Sem permissão de editar ações, a grade fica somente leitura.
+    readOnly: !permissions.action.update,
     getRowId: (row) => row.id,
     initialState: {
       sorting: [{ id: "id", desc: false }],
@@ -697,15 +752,21 @@ export default function PlanoDeAcaoPage() {
           <FileSpreadsheet className="size-4" />
           Exportar Excel
         </Button>
-        <Button
-          size="sm"
-          variant="ghost"
-          className="gap-1.5 text-red-300 hover:bg-red-500/20 hover:text-red-200"
-          onClick={() => setDeleteTargets(selectedActions)}
-        >
-          <Trash2 className="size-4" />
-          Excluir
-        </Button>
+        {permissions.action.delete ? (
+          <Button
+            size="sm"
+            variant="ghost"
+            className="gap-1.5 text-red-300 hover:bg-red-500/20 hover:text-red-200"
+            onClick={() =>
+              setDeleteTargets(
+                selectedActions.filter((item) => canEditProcess(item.processId)),
+              )
+            }
+          >
+            <Trash2 className="size-4" />
+            Excluir
+          </Button>
+        ) : null}
       </div>
     ) : null;
 
@@ -769,13 +830,15 @@ export default function PlanoDeAcaoPage() {
           ))}
         </ul>
 
-        <Button
-          onClick={() => setDialog({ action: null })}
-          className="gap-1.5 bg-navy text-navy-foreground hover:bg-navy/90"
-        >
-          <Plus className="size-4" />
-          Nova Ação
-        </Button>
+        {canCreateAction ? (
+          <Button
+            onClick={() => setDialog({ action: null })}
+            className="gap-1.5 bg-navy text-navy-foreground hover:bg-navy/90"
+          >
+            <Plus className="size-4" />
+            Nova Ação
+          </Button>
+        ) : null}
       </div>
 
       <div className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-foreground/10">
@@ -885,7 +948,9 @@ export default function PlanoDeAcaoPage() {
                 : "Nenhuma ação encontrada para os filtros aplicados."}
             </p>
             <p className="max-w-2xl text-sm text-muted-foreground">
-              Utilize o botão Nova Ação para cadastrar uma nova iniciativa.
+              {canCreateAction
+                ? "Utilize o botão Nova Ação para cadastrar uma nova iniciativa."
+                : "Seu perfil não cadastra novas iniciativas."}
             </p>
 
             {actions.length === 0 ? (

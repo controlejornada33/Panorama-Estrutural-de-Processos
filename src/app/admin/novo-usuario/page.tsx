@@ -48,8 +48,8 @@ export default async function AdminCreateUserPage() {
                 Registrar usuário
               </h1>
               <p className="max-w-2xl text-sm text-muted-foreground">
-                Crie uma nova conta. O usuário entra como perfil comum e pode
-                entrar com e-mail e senha.
+                Crie uma nova conta e defina o perfil de acesso. Supervisores
+                e usuários são vinculados às áreas e processos que podem acessar.
               </p>
             </div>
           </div>

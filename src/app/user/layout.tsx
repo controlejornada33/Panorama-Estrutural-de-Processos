@@ -12,7 +12,7 @@ export default async function UserLayout({ children }: { children: ReactNode }) 
 
   return (
     <ToastProvider>
-      <PanoramaProvider>
+      <PanoramaProvider role={session.user.role}>
         <div className="min-h-screen font-sans">
           <AppHeader
             user={{

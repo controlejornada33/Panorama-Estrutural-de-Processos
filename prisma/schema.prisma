@@ -22,6 +22,8 @@ model User {
   updatedAt     DateTime  @updatedAt
   sessions      Session[]
   accounts      Account[]
+  areaScopes    UserArea[]
+  processScopes UserProcess[]
 
   role       String?
   banned     Boolean?  @default(false)
@@ -80,6 +82,37 @@ model Verification {
 
   @@index([identifier])
   @@map("verification")
+}
+
+/// Escopo de acesso definido no cadastro (perfis supervisor e user): áreas
+/// atribuídas. Ver também `UserProcess`.
+/// Sem FK para `area`: o PUT do Panorama recria as áreas a cada escrita e um
+/// cascade apagaria os vínculos. Vínculos órfãos são limpos no próprio PUT.
+model UserArea {
+  userId String
+  areaId String
+  /// "edit" (editar) ou "view" (só visualizar).
+  access String @default("edit")
+  user   User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, areaId])
+  @@index([areaId])
+  @@map("user_area")
+}
+
+/// Escopo de acesso: processos atribuídos dentro das áreas do usuário.
+/// Área sem nenhum processo atribuído = todos os processos da área.
+/// Sem FK para `process` pelo mesmo motivo de `UserArea`.
+model UserProcess {
+  userId    String
+  processId String
+  /// "edit" (editar) ou "view" (só visualizar).
+  access    String @default("edit")
+  user      User   @relation(fields: [userId], references: [id], onDelete: Cascade)
+
+  @@id([userId, processId])
+  @@index([processId])
+  @@map("user_process")
 }
 
 /// Dados globais e compartilhados: não há vínculo com User.

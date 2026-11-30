@@ -4,6 +4,7 @@ import Link from "next/link";
 import {
   useEffect,
   useRef,
+  useMemo,
   useState,
   type KeyboardEvent,
   type ReactNode,
@@ -101,7 +102,7 @@ export function ProcessDialog({
   children?: ReactNode;
 }) {
   const {
-    areas,
+    areas: allAreas,
     processes,
     actions,
     statuses,
@@ -109,7 +110,27 @@ export function ProcessDialog({
     addProcess,
     updateProcess,
     removeProcess,
+    permissions,
+    canEditProcess,
+    canEditArea,
   } = usePanorama();
+  // Processo liberado como "só visualizar" abre em modo leitura.
+  const editableProcess = !process || canEditProcess(process.id);
+  const canSave = process
+    ? permissions.process.update && editableProcess
+    : permissions.process.create;
+  // Editando: só move de área quem tem permissão; criando: escolhe entre as áreas visíveis.
+  const canChangeArea = canSave && (!process || permissions.process.changeArea);
+  // Ao salvar, só oferece áreas com nível "Editar" (mantém a atual do processo).
+  const areas = useMemo(
+    () =>
+      canSave
+        ? allAreas.filter(
+            (item) => canEditArea(item.id) || item.id === process?.areaId,
+          )
+        : allAreas,
+    [allAreas, canEditArea, canSave, process?.areaId],
+  );
   const { toast } = useToast();
 
   const [values, setValues] = useState<FormValues>({
@@ -211,6 +232,7 @@ export function ProcessDialog({
   }
 
   function handleSave() {
+    if (!canSave) return;
     const nextErrors: Record<string, string> = {};
     const name = values.name.trim();
     if (!name) nextErrors.name = "Informe o nome do processo.";
@@ -281,7 +303,7 @@ export function ProcessDialog({
         >
           <DialogHeader>
             <DialogTitle className="text-base font-bold">
-              {process ? "Editar processo" : "Novo processo"}
+              {!process ? "Novo processo" : canSave ? "Editar processo" : "Processo (somente visualização)"}
             </DialogTitle>
             <DialogDescription>
               {process ? (
@@ -328,6 +350,7 @@ export function ProcessDialog({
                 }))}
                 value={values.areaId || null}
                 onValueChange={(nextValue) => setField("areaId", nextValue ?? "")}
+                disabled={!canChangeArea}
               >
                 <SelectTrigger
                   id="process-area"
@@ -517,7 +540,7 @@ export function ProcessDialog({
               <h3 id="process-actions-title" className="text-sm font-semibold">
                 Iniciativas no Plano de Ação ({linkedActions.length})
               </h3>
-              {process ? (
+              {process && permissions.action.create && editableProcess ? (
                 <Button
                   type="button"
                   variant="outline"
@@ -581,7 +604,7 @@ export function ProcessDialog({
         {/* Rodapé fixo: Salvar/Cancelar sempre visíveis, mesmo rolando. */}
         <DialogFooter className="sticky -bottom-4 z-10 flex-row flex-wrap items-center gap-2 bg-popover sm:justify-between">
           <div className="flex flex-wrap items-center gap-2">
-            {process ? (
+            {process && permissions.process.delete && editableProcess ? (
               <Button
                 type="button"
                 variant="destructive"
@@ -601,13 +624,15 @@ export function ProcessDialog({
             <Button type="button" variant="outline" onClick={requestClose}>
               Cancelar
             </Button>
-            <Button
-              type="submit"
-              form="process-form"
-              className="bg-navy text-navy-foreground hover:bg-navy/90"
-            >
-              Salvar processo
-            </Button>
+            {canSave ? (
+              <Button
+                type="submit"
+                form="process-form"
+                className="bg-navy text-navy-foreground hover:bg-navy/90"
+              >
+                Salvar processo
+              </Button>
+            ) : null}
           </div>
         </DialogFooter>
         {children}

@@ -59,7 +59,12 @@ export default function PanoramaPage() {
     dimensionsCatalog,
     updatedAt,
     hydrated,
+    permissions,
+    canEditArea,
   } = usePanorama();
+  // "Novo Processo" só se houver alguma área com nível "Editar".
+  const canCreateProcess =
+    permissions.process.create && areas.some((area) => canEditArea(area.id));
 
   // ?status= na URL (ex.: vindo dos cartões do Dashboard) pré-filtra os processos.
   const searchParams = useSearchParams();
@@ -362,15 +367,17 @@ export default function PanoramaPage() {
           </Button>
         ) : null}
 
-        <div className="ml-auto flex items-center gap-2">
-          <Button
-            onClick={() => openNewProcess()}
-            className="gap-1.5 bg-navy text-navy-foreground hover:bg-navy/90"
-          >
-            <Plus className="size-4" />
-            Novo Processo
-          </Button>
-        </div>
+        {canCreateProcess ? (
+          <div className="ml-auto flex items-center gap-2">
+            <Button
+              onClick={() => openNewProcess()}
+              className="gap-1.5 bg-navy text-navy-foreground hover:bg-navy/90"
+            >
+              <Plus className="size-4" />
+              Novo Processo
+            </Button>
+          </div>
+        ) : null}
       </div>
 
       {!hydrated ? (
@@ -387,20 +394,36 @@ export default function PanoramaPage() {
         </div>
       ) : areas.length === 0 ? (
         <div className="flex flex-col items-center gap-2 rounded-xl border border-dashed border-border bg-card px-4 py-12 text-center">
-          <p className="text-sm font-semibold">
-            Nenhuma macro-área cadastrada.
-          </p>
-          <p className="max-w-md text-sm text-muted-foreground">
-            Cadastre as áreas do panorama para organizar os processos em
-            colunas.
-          </p>
-          <Button
-            render={<Link href="/user/areas" />}
-            nativeButton={false}
-            className="mt-2 bg-navy text-navy-foreground hover:bg-navy/90"
-          >
-            Cadastrar áreas
-          </Button>
+          {permissions.scope === "all" ? (
+            <>
+              <p className="text-sm font-semibold">
+                Nenhuma macro-área cadastrada.
+              </p>
+              <p className="max-w-md text-sm text-muted-foreground">
+                Cadastre as áreas do panorama para organizar os processos em
+                colunas.
+              </p>
+            </>
+          ) : (
+            <>
+              <p className="text-sm font-semibold">
+                Nenhuma área ou processo liberado para você.
+              </p>
+              <p className="max-w-md text-sm text-muted-foreground">
+                Peça ao administrador para vincular você às áreas e
+                processos que acompanha.
+              </p>
+            </>
+          )}
+          {permissions.area.create ? (
+            <Button
+              render={<Link href="/user/areas" />}
+              nativeButton={false}
+              className="mt-2 bg-navy text-navy-foreground hover:bg-navy/90"
+            >
+              Cadastrar áreas
+            </Button>
+          ) : null}
         </div>
       ) : (
         <div className={cn("grid items-start gap-3", areaGridClass)}>
@@ -464,16 +487,18 @@ export default function PanoramaPage() {
                       <ListChecks className="size-3.5" />0 ações
                     </span>
                   )}
-                  <button
-                    type="button"
-                    aria-label={`Novo processo em ${area.name}`}
-                    title={`Novo processo em ${area.name}`}
-                    onClick={() => openNewProcess(area.id)}
-                    className="flex size-6 shrink-0 items-center justify-center rounded border transition-colors hover:bg-white/20"
-                    style={{ borderColor: `${textColor}66` }}
-                  >
-                    <Plus className="size-3.5" />
-                  </button>
+                  {permissions.process.create && canEditArea(area.id) ? (
+                    <button
+                      type="button"
+                      aria-label={`Novo processo em ${area.name}`}
+                      title={`Novo processo em ${area.name}`}
+                      onClick={() => openNewProcess(area.id)}
+                      className="flex size-6 shrink-0 items-center justify-center rounded border transition-colors hover:bg-white/20"
+                      style={{ borderColor: `${textColor}66` }}
+                    >
+                      <Plus className="size-3.5" />
+                    </button>
+                  ) : null}
                 </header>
 
                 <div className="flex flex-col gap-2 p-2">

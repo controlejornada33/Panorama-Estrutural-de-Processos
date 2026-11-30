@@ -10,6 +10,11 @@ import {
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { useRealtime } from "@/hooks/use-realtime";
+import { useToast } from "@/components/ui/toast";
+import {
+  panoramaPermissions,
+  type PanoramaPermissions,
+} from "@/lib/permissions";
 import { DEFAULT_CATALOG } from "./catalog";
 import type {
   Action,
@@ -36,9 +41,13 @@ const EMPTY_DATA: PanoramaData = {
   updatedAt: new Date(0).toISOString(),
 };
 
+/** O que dá para editar dentro do recorte do usuário (null = tudo). */
+type EditableScope = { areaIds: string[] | null; processIds: string[] | null };
+
 type ServerState = {
   data: PanoramaData | null;
   updatedAt: string | null;
+  editable?: EditableScope;
 };
 
 async function fetchPanorama(): Promise<ServerState> {
@@ -109,6 +118,12 @@ type PanoramaContextValue = {
   dimensionsCatalog: SupportDimension[];
   updatedAt: string;
   hydrated: boolean;
+  /** O que o perfil logado pode fazer (RBAC do Better Auth). O servidor revalida. */
+  permissions: PanoramaPermissions;
+  /** Processo liberado no cadastro do usuário com nível "Editar" (sempre true para escopo total). */
+  canEditProcess: (processId: string) => boolean;
+  /** Área onde o usuário pode criar processos (nível "Editar"). */
+  canEditArea: (areaId: string) => boolean;
   addArea: (input: AreaInput) => Area;
   updateArea: (id: string, input: AreaInput) => void;
   removeArea: (id: string) => { ok: boolean; reason?: string };
@@ -132,8 +147,16 @@ type PanoramaContextValue = {
 
 const PanoramaContext = createContext<PanoramaContextValue | null>(null);
 
-export function PanoramaProvider({ children }: { children: ReactNode }) {
+export function PanoramaProvider({
+  children,
+  role,
+}: {
+  children: ReactNode;
+  role?: string | null;
+}) {
   const queryClient = useQueryClient();
+  const { toast } = useToast();
+  const permissions = useMemo(() => panoramaPermissions(role), [role]);
   const { data: serverState, isSuccess } = useQuery({
     queryKey: QUERY_KEY,
     queryFn: fetchPanorama,
@@ -163,6 +186,23 @@ export function PanoramaProvider({ children }: { children: ReactNode }) {
   });
 
   const data = serverState?.data ?? EMPTY_DATA;
+  const editable = serverState?.editable;
+  const editableSets = useMemo(
+    () => ({
+      areas: editable?.areaIds ? new Set(editable.areaIds) : null,
+      processes: editable?.processIds ? new Set(editable.processIds) : null,
+    }),
+    [editable],
+  );
+  const canEditProcess = useCallback(
+    (processId: string) =>
+      !editableSets.processes || editableSets.processes.has(processId),
+    [editableSets],
+  );
+  const canEditArea = useCallback(
+    (areaId: string) => !editableSets.areas || editableSets.areas.has(areaId),
+    [editableSets],
+  );
   const statuses =
     metaState?.statuses?.length ? metaState.statuses : DEFAULT_CATALOG.statuses;
   const dimensionsCatalog = metaState?.dimensions?.length
@@ -184,20 +224,30 @@ export function PanoramaProvider({ children }: { children: ReactNode }) {
             body: JSON.stringify(next),
           });
           if (!response.ok) {
-            throw new Error("Não foi possível salvar os dados.");
+            const body = (await response.json().catch(() => null)) as {
+              error?: string;
+            } | null;
+            throw new Error(body?.error ?? "Não foi possível salvar os dados.");
           }
           const saved = (await response.json()) as ServerState;
-          queryClient.setQueryData<ServerState>(QUERY_KEY, {
+          queryClient.setQueryData<ServerState>(QUERY_KEY, (current) => ({
             data: saved.data ?? next,
             updatedAt: saved.updatedAt,
-          });
+            editable: saved.editable ?? current?.editable,
+          }));
         })
-        .catch(() => {
+        .catch((error: unknown) => {
           // Volta ao estado do servidor se alguma escrita falhar.
           void queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+          toast({
+            title: "Alteração não salva",
+            description:
+              error instanceof Error ? error.message : "Tente novamente.",
+            type: "error",
+          });
         });
     },
-    [queryClient],
+    [queryClient, toast],
   );
 
   const mutate = useCallback(
@@ -206,6 +256,7 @@ export function PanoramaProvider({ children }: { children: ReactNode }) {
       queryClient.setQueryData<ServerState>(QUERY_KEY, (current) => ({
         data: next,
         updatedAt: current?.updatedAt ?? null,
+        editable: current?.editable,
       }));
       persist(next);
     },
@@ -564,6 +615,9 @@ export function PanoramaProvider({ children }: { children: ReactNode }) {
       dimensionsCatalog,
       updatedAt: data.updatedAt,
       hydrated: isSuccess,
+      permissions,
+      canEditProcess,
+      canEditArea,
       addArea,
       updateArea,
       removeArea,
@@ -588,6 +642,8 @@ export function PanoramaProvider({ children }: { children: ReactNode }) {
       addAction,
       addArea,
       addProcess,
+      canEditArea,
+      canEditProcess,
       data,
       dimensionsCatalog,
       exportActionsCsv,
@@ -595,6 +651,7 @@ export function PanoramaProvider({ children }: { children: ReactNode }) {
       exportProcessesCsv,
       isSuccess,
       moveArea,
+      permissions,
       removeAction,
       removeActions,
       removeArea,

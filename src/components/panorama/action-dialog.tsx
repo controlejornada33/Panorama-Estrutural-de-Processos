@@ -1,6 +1,6 @@
 "use client";
 
-import { useEffect, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { Trash2 } from "lucide-react";
 import {
   AlertDialog,
@@ -66,13 +66,35 @@ export function ActionDialog({
   defaultAreaId?: string;
 }) {
   const {
-    areas,
-    processes,
+    areas: allAreas,
+    processes: allProcesses,
     statuses,
     addAction,
     updateAction,
     removeAction,
+    permissions,
+    canEditProcess,
   } = usePanorama();
+  // Ação de processo liberado como "só visualizar" abre em modo leitura.
+  const editableAction = !action || canEditProcess(action.processId);
+  const canSave = action
+    ? permissions.action.update && editableAction
+    : permissions.action.create;
+  // Ao salvar, só oferece processos (e áreas) com nível "Editar".
+  const processes = useMemo(
+    () =>
+      canSave ? allProcesses.filter((item) => canEditProcess(item.id)) : allProcesses,
+    [allProcesses, canEditProcess, canSave],
+  );
+  const areas = useMemo(
+    () =>
+      canSave
+        ? allAreas.filter((area) => processes.some((item) => item.areaId === area.id))
+        : allAreas,
+    [allAreas, canSave, processes],
+  );
+  // Prazo de uma ação já cadastrada: só perfis com "update-due-date".
+  const dueDateLocked = Boolean(action) && !permissions.action.updateDueDate;
   const { toast } = useToast();
 
   const [areaId, setAreaId] = useState("");
@@ -158,6 +180,7 @@ export function ActionDialog({
   }
 
   function handleSave() {
+    if (!canSave) return;
     const nextErrors: Record<string, string> = {};
     if (!areaId) nextErrors.areaId = "Selecione a área operacional.";
     if (!processId) nextErrors.processId = "Selecione o processo relacionado.";
@@ -182,7 +205,8 @@ export function ActionDialog({
       priority,
       status,
       startDate,
-      dueDate,
+      // Garante que o prazo não muda mesmo se o campo for manipulado.
+      dueDate: dueDateLocked && action ? action.dueDate : dueDate,
       progress,
       notes: notes.trim(),
     };
@@ -220,7 +244,11 @@ export function ActionDialog({
       <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl">
         <DialogHeader>
           <DialogTitle className="text-base font-bold">
-            {action ? "Editar Iniciativa no Plano de Ação" : "Nova Iniciativa no Plano de Ação"}
+            {!action
+              ? "Nova Iniciativa no Plano de Ação"
+              : canSave
+                ? "Editar Iniciativa no Plano de Ação"
+                : "Iniciativa (somente visualização)"}
           </DialogTitle>
           <DialogDescription>
             Os indicadores desta iniciativa atualizam automaticamente o
@@ -419,7 +447,14 @@ export function ActionDialog({
               value={dueDate}
               onChange={(event) => setDueDate(event.target.value)}
               aria-invalid={Boolean(errors.dueDate)}
+              disabled={dueDateLocked}
+              aria-describedby={dueDateLocked ? "action-due-locked" : undefined}
             />
+            {dueDateLocked ? (
+              <p id="action-due-locked" className="text-xs text-muted-foreground">
+                Seu perfil não altera o prazo de ações já cadastradas.
+              </p>
+            ) : null}
             {errors.dueDate ? (
               <p className="text-xs text-destructive">{errors.dueDate}</p>
             ) : null}
@@ -461,7 +496,7 @@ export function ActionDialog({
 
         <DialogFooter className="flex-wrap items-center gap-2 sm:justify-between">
           <div className="flex flex-wrap items-center gap-2">
-            {action ? (
+            {action && permissions.action.delete && editableAction ? (
               <Button
                 variant="destructive"
                 size="sm"
@@ -478,12 +513,14 @@ export function ActionDialog({
             <Button variant="outline" onClick={() => onOpenChange(false)}>
               Cancelar
             </Button>
-            <Button
-              onClick={handleSave}
-              className="bg-navy text-navy-foreground hover:bg-navy/90"
-            >
-              {action ? "Salvar Alterações" : "Cadastrar Ação"}
-            </Button>
+            {canSave ? (
+              <Button
+                onClick={handleSave}
+                className="bg-navy text-navy-foreground hover:bg-navy/90"
+              >
+                {action ? "Salvar Alterações" : "Cadastrar Ação"}
+              </Button>
+            ) : null}
           </div>
         </DialogFooter>
       </DialogContent>

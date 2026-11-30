@@ -1,0 +1,9 @@
+{
+  "name": "Panorama Estrutural de Processos",
+  // Mesma imagem padrão que o Codespaces usa quando não há configuração.
+  "image": "mcr.microsoft.com/devcontainers/universal:2",
+  // /workspaces é um disco em loop (lento). Monta .next sobre /tmp (disco local
+  // rápido) via bind mount — mantém o caminho dentro do projeto, então o Node
+  // continua resolvendo node_modules (um symlink quebraria o Turbopack).
+  "postStartCommand": "mkdir -p /tmp/next-cache .next && (mountpoint -q .next || sudo mount --bind /tmp/next-cache .next)"
+}
