@@ -19,7 +19,10 @@ function logError(message: string, error: unknown) {
   const now = Date.now();
   if (now - (globalForRedis.redisErrorLoggedAt ?? 0) < 30_000) return;
   globalForRedis.redisErrorLoggedAt = now;
-  console.warn(`[redis] ${message}:`, error instanceof Error ? error.message : error);
+  console.warn(
+    `[redis] ${message}:`,
+    error instanceof Error ? error.message : error,
+  );
 }
 
 export function isRedisConfigured() {
@@ -30,14 +33,21 @@ export async function getRedis(): Promise<Client | null> {
   if (!process.env.REDIS_URL) return null;
 
   if (!globalForRedis.redisClient) {
+    const redisUrl = process.env.REDIS_URL;
+    const hostname = new URL(redisUrl).hostname;
+
     const client = createClient({
-      url: process.env.REDIS_URL,
+      url: redisUrl,
       socket: {
+        tls: true,
+        servername: hostname,
         connectTimeout: 2_000,
         reconnectStrategy: (retries) => Math.min(retries * 200, 5_000),
       },
     });
+
     client.on("error", (error) => logError("Erro no Redis", error));
+
     globalForRedis.redisClient = client.connect().catch((error) => {
       logError("Não foi possível conectar ao Redis", error);
       globalForRedis.redisClient = undefined;

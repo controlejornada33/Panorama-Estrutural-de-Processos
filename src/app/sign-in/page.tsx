@@ -2,6 +2,7 @@
 
 import { useState } from "react";
 import { useRouter } from "next/navigation";
+import { EyeIcon, EyeOffIcon } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -15,10 +16,47 @@ import { Label } from "@/components/ui/label";
 import { authClient } from "@/lib/auth-client";
 import { fieldErrors, signInSchema } from "@/lib/validation/auth";
 
+/**
+ * Traduz erros de login do Better Auth (mensagens em inglês) para português.
+ * Em especial, credenciais incorretas: código INVALID_EMAIL_OR_PASSWORD
+ * (também chega como 401 sem código em algumas versões).
+ */
+function translateSignInError(error: {
+  code?: string;
+  message?: string;
+  status?: number;
+}): string {
+  const code = error.code;
+  const message = error.message ?? "";
+  const status = error.status;
+
+  // E-mail e/ou senha incorretos.
+  if (
+    code === "INVALID_EMAIL_OR_PASSWORD" ||
+    code === "INVALID_PASSWORD" ||
+    code === "USER_NOT_FOUND" ||
+    code === "CREDENTIAL_ACCOUNT_NOT_FOUND" ||
+    /invalid email or password/i.test(message) ||
+    /invalid password/i.test(message) ||
+    /user not found/i.test(message) ||
+    status === 401
+  ) {
+    return "E-mail ou senha incorretos. Verifique os dados e tente novamente.";
+  }
+
+  // Limite de tentativas do login (rate limit).
+  if (status === 429 || /too many requests/i.test(message)) {
+    return "Muitas tentativas de login. Aguarde um minuto e tente novamente.";
+  }
+
+  return message || "Não foi possível entrar";
+}
+
 export default function SignInPage() {
   const router = useRouter();
   const [email, setEmail] = useState("");
   const [password, setPassword] = useState("");
+  const [showPassword, setShowPassword] = useState(false);
   const [error, setError] = useState<string | null>(null);
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [isLoading, setIsLoading] = useState(false);
@@ -39,7 +77,7 @@ export default function SignInPage() {
       const result = await authClient.signIn.email(parsed.data);
 
       if (result.error) {
-        setError(result.error.message ?? "Não foi possível entrar");
+        setError(translateSignInError(result.error));
         return;
       }
 
@@ -93,15 +131,31 @@ export default function SignInPage() {
             </div>
             <div className="flex flex-col gap-2">
               <Label htmlFor="password">Senha</Label>
-              <Input
-                id="password"
-                type="password"
-                autoComplete="current-password"
-                value={password}
-                onChange={(event) => setPassword(event.target.value)}
-                aria-invalid={Boolean(errors.password)}
-                aria-describedby={errors.password ? "password-error" : undefined}
-              />
+              <div className="relative">
+                <Input
+                  id="password"
+                  type={showPassword ? "text" : "password"}
+                  autoComplete="current-password"
+                  value={password}
+                  onChange={(event) => setPassword(event.target.value)}
+                  aria-invalid={Boolean(errors.password)}
+                  aria-describedby={errors.password ? "password-error" : undefined}
+                  className="pr-10"
+                />
+                <Button
+                  type="button"
+                  variant="ghost"
+                  size="icon-sm"
+                  className="absolute top-1/2 right-1 -translate-y-1/2 text-muted-foreground"
+                  onClick={() => setShowPassword((visible) => !visible)}
+                  aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                  aria-pressed={showPassword}
+                  aria-controls="password"
+                  title={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                >
+                  {showPassword ? <EyeOffIcon /> : <EyeIcon />}
+                </Button>
+              </div>
               {errors.password ? (
                 <p id="password-error" className="text-sm text-destructive">
                   {errors.password}
