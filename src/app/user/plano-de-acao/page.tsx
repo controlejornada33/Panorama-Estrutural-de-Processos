@@ -547,8 +547,8 @@ export default function PlanoDeAcaoPage() {
         id: "progress",
         accessorKey: "progress",
         header: "% Concluído",
-        size: 150,
-        minSize: 120,
+        size: 170,
+        minSize: 140,
         meta: {
           label: "% Concluído",
           variant: "number",
