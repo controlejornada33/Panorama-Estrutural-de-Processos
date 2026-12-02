@@ -1,27 +1,15 @@
 "use client";
 
-import {
-  useEffect,
-  useMemo,
-  useRef,
-  useState,
-  type ComponentType,
-  type SVGProps,
-} from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import {
   keepPreviousData,
   useInfiniteQuery,
   useQueryClient,
 } from "@tanstack/react-query";
 import {
-  BriefcaseBusiness,
-  ClipboardCheck,
   Eye,
   RefreshCw,
   Search,
-  ShieldCheck,
-  User,
-  UserCog,
   UserPlus,
   Users,
   X,
@@ -63,13 +51,13 @@ import {
   ROLE_SCOPE,
   canManageUsers,
   toAppRole,
-  type AppRole,
 } from "@/lib/permissions";
 import type { PanoramaData } from "@/lib/panorama/types";
 import { useRealtime } from "@/hooks/use-realtime";
 import { ChangePasswordDialog } from "./change-password-dialog";
 import { EditUserDialog } from "./edit-user-dialog";
 import { CreateUserForm } from "./novo-usuario/create-user-form";
+import { ROLE_STYLE } from "./role-style";
 import { usePanoramaStructure, type UserScope } from "./user-role-fields";
 
 type ManagedUser = {
@@ -107,7 +95,10 @@ async function fetchUsersPage(filters: UsersFilters, offset: number): Promise<Us
   for (const area of filters.areas) params.append("area", area);
   for (const process of filters.processes) params.append("process", process);
   const response = await fetch(`/api/admin/users?${params}`, { cache: "no-store" });
-  if (!response.ok) throw new Error("Não foi possível carregar os usuários.");
+  if (!response.ok) {
+    const body = (await response.json().catch(() => null)) as { error?: string } | null;
+    throw new Error(body?.error ?? `Erro ${response.status}.`);
+  }
   return (await response.json()) as UsersPage;
 }
 
@@ -117,42 +108,6 @@ function initials(name: string) {
   const last = parts.length > 1 ? (parts[parts.length - 1]?.[0] ?? "") : "";
   return `${first}${last}`.toUpperCase() || "?";
 }
-
-/** Cor e ícone de cada perfil (badge da lista e opções do filtro). */
-const ROLE_STYLE: Record<
-  AppRole,
-  { className: string; color: string; icon: ComponentType<SVGProps<SVGSVGElement>> }
-> = {
-  admin: {
-    className: "bg-primary text-primary-foreground ring-primary/20",
-    color: "#0f172a",
-    icon: ShieldCheck,
-  },
-  manager: {
-    className:
-      "bg-violet-100 text-violet-800 ring-violet-200 dark:bg-violet-500/15 dark:text-violet-300 dark:ring-violet-500/30",
-    color: "#7c3aed",
-    icon: BriefcaseBusiness,
-  },
-  gerente: {
-    className:
-      "bg-sky-100 text-sky-800 ring-sky-200 dark:bg-sky-500/15 dark:text-sky-300 dark:ring-sky-500/30",
-    color: "#0284c7",
-    icon: UserCog,
-  },
-  supervisor: {
-    className:
-      "bg-amber-100 text-amber-800 ring-amber-200 dark:bg-amber-500/15 dark:text-amber-300 dark:ring-amber-500/30",
-    color: "#d97706",
-    icon: ClipboardCheck,
-  },
-  user: {
-    className:
-      "bg-emerald-100 text-emerald-800 ring-emerald-200 dark:bg-emerald-500/15 dark:text-emerald-300 dark:ring-emerald-500/30",
-    color: "#059669",
-    icon: User,
-  },
-};
 
 function RoleBadge({ role }: { role?: string | null }) {
   const appRole = toAppRole(role);
@@ -403,6 +358,7 @@ export function UsersScreen({
     data,
     isPending,
     isError,
+    error,
     isFetching,
     isPlaceholderData,
     refetch,
@@ -682,6 +638,7 @@ export function UsersScreen({
               <div className="flex flex-col items-start gap-3 px-4 py-8">
                 <p className="text-sm text-destructive">
                   Não foi possível carregar os usuários.
+                  {error?.message ? ` (${error.message})` : null}
                 </p>
                 <Button
                   type="button"

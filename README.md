@@ -81,7 +81,7 @@ Definidos com o controle de acesso do plugin `admin()` do Better Auth
 | `manager` | tudo | áreas, processos e plano de ação (o antigo `user`) e, na aba **5. Usuários** (`/user/novo-usuario`), **vê todas as contas** e **registra usuários** (exceto admin), sem editar contas nem redefinir senhas |
 | `gerente` | tudo | igual ao manager, mas **não altera o prazo** de ações já cadastradas (define ao criar) |
 | `supervisor` | áreas e processos liberados no cadastro | ver, criar e editar processos e ações; não gerencia áreas nem altera prazos |
-| `user` | áreas e processos liberados no cadastro | ver e editar processos e ações; não cria, não exclui, não move de área nem altera prazos |
+| `user` | áreas e processos liberados no cadastro | ver e editar processos e ações e **criar ações** (plano de ação) nos processos liberados para edição; não cria processos, não exclui, não move de área nem altera prazos de ações já cadastradas |
 
 O manager recebe `user:create`, `user:list` (lista somente leitura) e
 `user:set-role` (exigido pelo Better Auth para escolher o perfil no cadastro). Um hook em `src/lib/auth.ts` limita os perfis

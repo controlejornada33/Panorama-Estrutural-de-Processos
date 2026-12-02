@@ -60,10 +60,14 @@ export const supervisor = ac.newRole({
   action: ["create", "update"],
 });
 
-/** Vê e edita somente os processos (e ações) das áreas/processos liberados no cadastro. */
+/**
+ * Vê e edita somente os processos das áreas/processos liberados no cadastro e
+ * cria/edita ações (plano de ação) nesses processos. O servidor só aceita ação
+ * nova em processo que o usuário pode editar (não "só visualizar").
+ */
 export const user = ac.newRole({
   process: ["update"],
-  action: ["update"],
+  action: ["create", "update"],
 });
 
 export const roles = { admin, manager, gerente, supervisor, user };
@@ -115,7 +119,54 @@ export const ROLE_DESCRIPTIONS: Record<AppRole, string> = {
   supervisor:
     "Vê, cria e edita processos e ações apenas nas áreas e processos liberados no cadastro. Não altera prazos.",
   user:
-    "Vê e edita apenas as áreas e processos liberados no cadastro. Não cria, não exclui e não altera prazos.",
+    "Vê e edita apenas as áreas e processos liberados no cadastro e cria ações nesses processos. Não cria processos, não exclui e não altera prazos de ações já cadastradas.",
+};
+
+/** O que cada perfil pode e não pode fazer (destaque no cadastro de usuários). */
+export const ROLE_CAPABILITIES: Record<AppRole, { can: string[]; cannot: string[] }> = {
+  admin: {
+    can: [
+      "Todo o Panorama, em todas as áreas",
+      "Registra e edita usuários e redefine senhas",
+      "Gerencia status operacionais e ícones de suporte",
+    ],
+    cannot: [],
+  },
+  manager: {
+    can: [
+      "Todas as áreas: cria, edita e exclui áreas, processos e ações",
+      "Altera o prazo de ações já cadastradas",
+      "Vê todas as contas e registra usuários (exceto admin)",
+    ],
+    cannot: ["Editar contas ou redefinir senhas", "Gerenciar catálogos"],
+  },
+  gerente: {
+    can: [
+      "Todas as áreas: cria, edita e exclui áreas, processos e ações",
+      "Define o prazo ao criar a ação",
+    ],
+    cannot: ["Alterar o prazo de ações já cadastradas", "Gerenciar usuários"],
+  },
+  supervisor: {
+    can: [
+      "Só as áreas e processos liberados abaixo",
+      "Cria e edita processos e ações",
+      "Define o prazo ao criar a ação",
+    ],
+    cannot: ["Excluir", "Alterar o prazo de ações já cadastradas", "Gerenciar áreas"],
+  },
+  user: {
+    can: [
+      "Só as áreas e processos liberados abaixo",
+      "Edita processos e ações",
+      "Cria ações (plano de ação) nos seus processos",
+    ],
+    cannot: [
+      "Criar processos ou excluir",
+      "Mover processo de área",
+      "Alterar o prazo de ações já cadastradas",
+    ],
+  },
 };
 
 /**

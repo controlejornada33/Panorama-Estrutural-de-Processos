@@ -226,14 +226,18 @@ describe("user (áreas atribuídas no cadastro)", () => {
     expect(validateChanges(before, after, user)).toBeNull();
   });
 
-  test("não cria processos nem ações", () => {
+  test("não cria processos", () => {
     const before = scopeDocument(doc, user);
     expect(
       validateChanges(before, { ...before, processes: [...before.processes, process("p9", "a1")] }, user),
     ).not.toBeNull();
+  });
+
+  test("cria ações nos processos liberados", () => {
+    const before = scopeDocument(doc, user);
     expect(
       validateChanges(before, { ...before, actions: [...before.actions, action("A-009", "p1", "a1")] }, user),
-    ).not.toBeNull();
+    ).toBeNull();
   });
 
   test("não move processo de área nem altera prazo", () => {
@@ -322,6 +326,12 @@ describe("nível de acesso: editar × só visualizar", () => {
       ),
     };
     expect(validateChanges(before, editActionP2, user)).toContain("visualizar");
+
+    // Cria ação no processo que edita, mas não no "só visualizar".
+    const newActionP1 = { ...before, actions: [...before.actions, action("A-010", "p1", "a1")] };
+    expect(validateChanges(before, newActionP1, user)).toBeNull();
+    const newActionP2 = { ...before, actions: [...before.actions, action("A-011", "p2", "a1")] };
+    expect(validateChanges(before, newActionP2, user)).toContain("visualizar");
   });
 
   test("área 'só visualizar': supervisor vê tudo dela, mas não cria nem edita", () => {

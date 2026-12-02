@@ -1,16 +1,20 @@
 "use client";
 
 import { useQuery } from "@tanstack/react-query";
+import { Check, X } from "lucide-react";
+import { cn } from "cn";
 import { Checkbox } from "@/components/ui/checkbox";
 import { Label } from "@/components/ui/label";
 import {
   APP_ROLES,
+  ROLE_CAPABILITIES,
   ROLE_DESCRIPTIONS,
   ROLE_LABELS,
   ROLE_SCOPE,
   type AppRole,
 } from "@/lib/permissions";
 import type { PanoramaData } from "@/lib/panorama/types";
+import { ROLE_STYLE } from "./role-style";
 
 /** "edit": pode editar (conforme o perfil); "view": só visualizar. */
 export type AccessLevel = "edit" | "view";
@@ -103,6 +107,56 @@ function LevelSelect({
       <option value="edit">Editar</option>
       <option value="view">Só visualizar</option>
     </select>
+  );
+}
+
+/** Quadro destacado com o que o perfil escolhido pode e não pode fazer. */
+function RoleSummary({ id, role }: { id: string; role: AppRole }) {
+  const { callout, icon: Icon } = ROLE_STYLE[role];
+  const { can, cannot } = ROLE_CAPABILITIES[role];
+
+  return (
+    <div
+      id={id}
+      aria-live="polite"
+      className={cn("flex flex-col gap-2.5 rounded-lg border p-3", callout)}
+    >
+      <div className="flex items-start gap-2.5">
+        <span className="flex size-7 shrink-0 items-center justify-center rounded-md bg-background/70 ring-1 ring-current/15">
+          <Icon className="size-4" aria-hidden="true" />
+        </span>
+        <div className="min-w-0">
+          <p className="text-sm font-semibold">{ROLE_LABELS[role]}</p>
+          <p className="text-xs opacity-80">{ROLE_DESCRIPTIONS[role]}</p>
+        </div>
+      </div>
+      <div className="grid gap-2 sm:grid-cols-2">
+        <div className="flex flex-col gap-1">
+          <p className="text-[11px] font-semibold uppercase tracking-wide opacity-70">Pode</p>
+          <ul className="flex flex-col gap-1">
+            {can.map((item) => (
+              <li key={item} className="flex items-start gap-1.5 text-xs">
+                <Check className="mt-0.5 size-3.5 shrink-0 text-emerald-600 dark:text-emerald-400" aria-hidden="true" />
+                {item}
+              </li>
+            ))}
+          </ul>
+        </div>
+        {cannot.length ? (
+          <div className="flex flex-col gap-1">
+            <p className="text-[11px] font-semibold uppercase tracking-wide opacity-70">Não pode</p>
+            <ul className="flex flex-col gap-1">
+              {cannot.map((item) => (
+                <li key={item} className="flex items-start gap-1.5 text-xs">
+                  <X className="mt-0.5 size-3.5 shrink-0 text-destructive" aria-hidden="true" />
+                  {item}
+                </li>
+              ))}
+            </ul>
+          </div>
+        ) : null}
+      </div>
+    </div>
   );
 }
 
@@ -199,9 +253,7 @@ export function UserRoleFields({
             </option>
           ))}
         </select>
-        <p id={`${idPrefix}-role-hint`} className="text-xs text-muted-foreground">
-          {ROLE_DESCRIPTIONS[role]}
-        </p>
+        <RoleSummary id={`${idPrefix}-role-hint`} role={role} />
       </div>
 
       {kind !== "all" ? (
