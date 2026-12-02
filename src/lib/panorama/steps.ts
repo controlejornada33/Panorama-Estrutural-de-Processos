@@ -107,3 +107,22 @@ export function stepsOverview(actions: Action[], today: string) {
     withoutSteps: open.filter((action) => action.steps.length === 0).length,
   };
 }
+
+/** Filtro do Plano de Ação por situação das etapas (também em `?etapas=`). */
+export const STEP_FILTERS = ["vencidas", "a-vencer", "em-aberto", "sem-etapas"] as const;
+export type StepFilter = (typeof STEP_FILTERS)[number];
+
+/** Mesmas regras dos avisos e do Dashboard: ações concluídas ficam de fora. */
+export function matchesStepFilter(action: Action, filter: StepFilter, today: string) {
+  if (action.status === "concluida") return false;
+  switch (filter) {
+    case "vencidas":
+      return lateSteps([action], today).length > 0;
+    case "a-vencer":
+      return dueSoonSteps([action], today).length > 0;
+    case "em-aberto":
+      return action.steps.some((step) => !step.done);
+    case "sem-etapas":
+      return action.steps.length === 0;
+  }
+}

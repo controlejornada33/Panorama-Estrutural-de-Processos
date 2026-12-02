@@ -53,7 +53,16 @@ import { FacetedFilter } from "@/components/panorama/faceted-filter";
 import { SelectFilter } from "@/components/panorama/select-filter";
 import { usePanorama } from "@/lib/panorama/store";
 import { formatDate, todayISO } from "@/lib/panorama/format";
-import { applySteps, isStepLate, nextStep, stepsError } from "@/lib/panorama/steps";
+import {
+  applySteps,
+  DUE_SOON_DAYS,
+  isStepLate,
+  matchesStepFilter,
+  nextStep,
+  STEP_FILTERS,
+  stepsError,
+  type StepFilter,
+} from "@/lib/panorama/steps";
 import { exportActionsXlsx } from "@/lib/panorama/export-xlsx";
 import type { DataChangeDetails } from "@/lib/data-grid-types";
 import {
@@ -130,6 +139,13 @@ const STATUS_FILTER_OPTIONS = ACTION_STATUSES.map((status) => ({
   color: ACTION_STATUS_META[status].color,
 }));
 
+const STEP_FILTER_META: Record<StepFilter, { label: string; color: string }> = {
+  vencidas: { label: "Com etapa vencida", color: "#dc2626" },
+  "a-vencer": { label: `Com etapa a vencer (${DUE_SOON_DAYS} dias)`, color: "#f59e0b" },
+  "em-aberto": { label: "Com etapa em aberto", color: "#0ea5e9" },
+  "sem-etapas": { label: "Sem etapas", color: "#94a3b8" },
+};
+
 const PRIORITY_FILTER_OPTIONS = ACTION_PRIORITIES.map((priority) => ({
   value: priority,
   label: PRIORITY_META[priority].label,
@@ -142,6 +158,11 @@ function getStatusFromParam(value: string | null): "todos" | ActionStatus {
   return ACTION_STATUSES.includes(value as ActionStatus)
     ? (value as ActionStatus)
     : "todos";
+}
+
+/** ?etapas= da URL, se for uma situação válida; senão sem filtro. */
+function getStepFilterFromParam(value: string | null): StepFilter[] {
+  return STEP_FILTERS.filter((filter) => filter === value);
 }
 
 /** Valor de um filtro vindo da URL (?area= / ?process=); vazio = todos. */
@@ -179,6 +200,7 @@ export default function PlanoDeAcaoPage() {
   const requestedArea = searchParams.get("area");
   const requestedProcess = searchParams.get("process");
   const requestedStatus = searchParams.get("status");
+  const requestedSteps = searchParams.get("etapas");
   const [areaFilter, setAreaFilter] = useState<string[]>(() =>
     getAreaFilterFromParam(requestedArea),
   );
@@ -188,15 +210,20 @@ export default function PlanoDeAcaoPage() {
   const [statusFilter, setStatusFilter] = useState<"todos" | ActionStatus>(
     () => getStatusFromParam(requestedStatus),
   );
+  // Situação das etapas: a ação aparece se atender a qualquer uma das marcadas.
+  const [stepFilter, setStepFilter] = useState<StepFilter[]>(() =>
+    getStepFilterFromParam(requestedSteps),
+  );
   // Reaplica os filtros quando ?area= / ?process= da URL mudam (ex.: vindo do
   // Panorama ou do Dashboard), ajustando o estado durante a renderização.
-  const requestedKey = `${requestedArea ?? ""}|${requestedProcess ?? ""}|${requestedStatus ?? ""}`;
+  const requestedKey = `${requestedArea ?? ""}|${requestedProcess ?? ""}|${requestedStatus ?? ""}|${requestedSteps ?? ""}`;
   const [syncedKey, setSyncedKey] = useState(requestedKey);
   if (requestedKey !== syncedKey) {
     setSyncedKey(requestedKey);
     setAreaFilter(getAreaFilterFromParam(requestedArea));
     setProcessFilter(getAreaFilterFromParam(requestedProcess));
     setStatusFilter(getStatusFromParam(requestedStatus));
+    setStepFilter(getStepFilterFromParam(requestedSteps));
   }
   const [priorityFilter, setPriorityFilter] = useState<
     "todas" | ActionPriority
@@ -256,8 +283,18 @@ export default function PlanoDeAcaoPage() {
       }));
   }, [actions, areaById, areaFilter, processes]);
 
+  const stepOptions = useMemo(() => {
+    const today = todayISO();
+    return STEP_FILTERS.map((filter) => ({
+      value: filter,
+      ...STEP_FILTER_META[filter],
+      count: actions.filter((action) => matchesStepFilter(action, filter, today)).length,
+    }));
+  }, [actions]);
+
   const filtered = useMemo(() => {
     void gridRevision;
+    const today = todayISO();
     const term = search.trim().toLowerCase();
 
     return actions.filter((action) => {
@@ -274,6 +311,12 @@ export default function PlanoDeAcaoPage() {
         return false;
       }
       if (priorityFilter !== "todas" && action.priority !== priorityFilter) {
+        return false;
+      }
+      if (
+        stepFilter.length > 0 &&
+        !stepFilter.some((filter) => matchesStepFilter(action, filter, today))
+      ) {
         return false;
       }
       if (!term) return true;
@@ -303,6 +346,7 @@ export default function PlanoDeAcaoPage() {
     processFilter,
     search,
     statusFilter,
+    stepFilter,
   ]);
 
   const filtersActive =
@@ -310,7 +354,8 @@ export default function PlanoDeAcaoPage() {
     areaFilter.length > 0 ||
     processFilter.length > 0 ||
     statusFilter !== "todos" ||
-    priorityFilter !== "todas";
+    priorityFilter !== "todas" ||
+    stepFilter.length > 0;
 
   const handleExport = useCallback(
     (items: Action[]) => {
@@ -847,6 +892,7 @@ export default function PlanoDeAcaoPage() {
     setProcessFilter([]);
     setStatusFilter("todos");
     setPriorityFilter("todas");
+    setStepFilter([]);
   }
 
   function handleAreaChange(nextAreas: string[]) {
@@ -870,6 +916,10 @@ export default function PlanoDeAcaoPage() {
         actions={actions}
         today={todayISO()}
         onOpenAction={(action) => setDialog({ action })}
+        onShowAll={(filter) => {
+          clearFilters();
+          setStepFilter([filter]);
+        }}
       />
 
       <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card px-4 py-3 ring-1 ring-foreground/10">
@@ -988,6 +1038,19 @@ export default function PlanoDeAcaoPage() {
                 setPriorityFilter((next || "todas") as "todas" | ActionPriority)
               }
               className="w-full sm:w-56 sm:shrink-0"
+            />
+
+            <FacetedFilter
+              label="Etapas"
+              allLabel="Todas as Etapas"
+              searchPlaceholder="Buscar situação..."
+              emptyText="Nenhuma situação encontrada."
+              options={stepOptions}
+              value={stepFilter}
+              onValueChange={(next) =>
+                setStepFilter(STEP_FILTERS.filter((filter) => next.includes(filter)))
+              }
+              className="w-full sm:w-60 sm:shrink-0"
             />
 
             {filtersActive ? (

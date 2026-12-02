@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { panoramaDataSchema } from "../src/lib/panorama/schema";
-import { applySteps, dueSoonSteps, isStepLate, lateSteps, nextStep, stepsError, stepsOverview } from "../src/lib/panorama/steps";
+import { applySteps, dueSoonSteps, isStepLate, lateSteps, matchesStepFilter, nextStep, STEP_FILTERS, stepsError, stepsOverview } from "../src/lib/panorama/steps";
 import type { Action, ActionStatus, ActionStep } from "../src/lib/panorama/types";
 
 function steps(...done: boolean[]): ActionStep[] {
@@ -85,6 +85,16 @@ describe("stepsOverview", () => {
     expect(soon("2026-12-12")).toEqual(["s2", "s3", "s4", "s5"]);
     expect(soon("2026-12-09")).toEqual(["s1", "s2"]);
     expect(soon("2026-12-07")).toEqual([]);
+  });
+
+  test("matchesStepFilter: situações das etapas, sem ações concluídas", () => {
+    const match = (item: Action) =>
+      STEP_FILTERS.filter((filter) => matchesStepFilter(item, filter, "2026-12-11"));
+    expect(match(action("A-001", steps(false, false)))).toEqual(["vencidas", "a-vencer", "em-aberto"]);
+    expect(match(action("A-002", steps(true, false)))).toEqual(["a-vencer", "em-aberto"]);
+    expect(match(action("A-003", []))).toEqual(["sem-etapas"]);
+    expect(match(action("A-004", [], "concluida"))).toEqual([]);
+    expect(match(action("A-005", steps(true), "concluida"))).toEqual([]);
   });
 
   test("soma só ações em aberto e ordena pela etapa da vez", () => {

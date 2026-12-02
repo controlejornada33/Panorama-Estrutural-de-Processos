@@ -129,7 +129,7 @@ export function ActionStepsOverview({
 
       {rest > 0 ? (
         <Link
-          href="/user/plano-de-acao"
+          href="/user/plano-de-acao?etapas=em-aberto"
           className="mt-2 inline-block text-xs font-semibold text-primary no-underline hover:underline"
         >
           Mais {rest} no plano de ação →
@@ -137,8 +137,13 @@ export function ActionStepsOverview({
       ) : null}
       {withoutSteps > 0 ? (
         <p className="mt-2 text-xs text-muted-foreground">
-          {withoutSteps}{" "}
-          {pluralize(withoutSteps, "ação em aberto", "ações em aberto")} sem etapas
+          <Link
+            href="/user/plano-de-acao?etapas=sem-etapas"
+            className="text-inherit no-underline hover:underline"
+          >
+            {withoutSteps}{" "}
+            {pluralize(withoutSteps, "ação em aberto", "ações em aberto")} sem etapas →
+          </Link>
         </p>
       ) : null}
     </div>

@@ -1,9 +1,15 @@
 "use client";
 
+import Link from "next/link";
 import { useId } from "react";
 import { CalendarClock, TriangleAlert } from "lucide-react";
 import { daysUntil, deadlineLabel, pluralize } from "@/lib/panorama/format";
-import { DUE_SOON_DAYS, dueSoonSteps, lateSteps } from "@/lib/panorama/steps";
+import {
+  DUE_SOON_DAYS,
+  dueSoonSteps,
+  lateSteps,
+  type StepFilter,
+} from "@/lib/panorama/steps";
 import type { Action, ActionStep } from "@/lib/panorama/types";
 import { cn } from "@/lib/utils";
 
@@ -17,10 +23,13 @@ export function StepsAlert({
   actions,
   today,
   onOpenAction,
+  onShowAll,
 }: {
   actions: Action[];
   today: string;
   onOpenAction: (action: Action) => void;
+  /** Filtra na própria tela; sem ele, um link leva ao Plano de Ação filtrado. */
+  onShowAll?: (filter: StepFilter) => void;
 }) {
   const late = lateSteps(actions, today);
   const soon = dueSoonSteps(actions, today);
@@ -33,6 +42,7 @@ export function StepsAlert({
         rows={late}
         today={today}
         onOpenAction={onOpenAction}
+        onShowAll={onShowAll}
       />
       <AlertSection
         tone="soon"
@@ -40,6 +50,7 @@ export function StepsAlert({
         rows={soon}
         today={today}
         onOpenAction={onOpenAction}
+        onShowAll={onShowAll}
       />
     </>
   );
@@ -51,17 +62,20 @@ function AlertSection({
   rows,
   today,
   onOpenAction,
+  onShowAll,
 }: {
   tone: "late" | "soon";
   title: string;
   rows: StepRow[];
   today: string;
   onOpenAction: (action: Action) => void;
+  onShowAll?: (filter: StepFilter) => void;
 }) {
   const titleId = useId();
   if (rows.length === 0) return null;
 
   const late = tone === "late";
+  const filter: StepFilter = late ? "vencidas" : "a-vencer";
   const Icon = late ? TriangleAlert : CalendarClock;
   const textColor = late ? "text-destructive" : "text-amber-700 dark:text-amber-400";
 
@@ -119,6 +133,24 @@ function AlertSection({
                 e mais {rows.length - STEP_LIMIT}
               </li>
             ) : null}
+            <li className="self-center text-xs font-semibold text-primary">
+              {onShowAll ? (
+                <button
+                  type="button"
+                  onClick={() => onShowAll(filter)}
+                  className="px-1 hover:underline"
+                >
+                  Filtrar na lista
+                </button>
+              ) : (
+                <Link
+                  href={`/user/plano-de-acao?etapas=${filter}`}
+                  className="px-1 no-underline hover:underline"
+                >
+                  Ver no plano de ação →
+                </Link>
+              )}
+            </li>
           </ul>
         </div>
       </div>
