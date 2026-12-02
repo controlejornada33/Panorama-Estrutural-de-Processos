@@ -719,7 +719,7 @@ export default function PessoasPage() {
                                   </p>
                                 )}
 
-                                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+                                <div className="empty:hidden">
                                   {editable && permissions.headcount.manageShifts ? (
                                     <ShiftLinks
                                       processName={name}
