@@ -33,11 +33,13 @@ export async function GET(request: Request) {
       };
 
       controller.enqueue(encoder.encode(`retry: 1000\n\n`));
+      unsubscribe = await subscribeRealtime(send);
+
+      // Só depois de assinar: ao reconectar, o cliente busca os dados no `ready` e
+      // nenhuma alteração se perde entre a busca e a assinatura.
       controller.enqueue(
         encoder.encode(`event: ready\ndata: {"ok":true}\n\n`),
       );
-
-      unsubscribe = await subscribeRealtime(send);
 
       heartbeat = setInterval(() => {
         try {
