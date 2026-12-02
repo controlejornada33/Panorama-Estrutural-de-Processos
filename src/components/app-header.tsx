@@ -81,6 +81,13 @@ const ADMIN_LINKS = [
     icon: Users,
   },
   {
+    key: "demograma",
+    href: "/user/demograma",
+    label: "Demograma",
+    shortLabel: "Demograma",
+    icon: UsersRound,
+  },
+  {
     key: "status",
     href: "/admin/status-operacional",
     label: "Status operacional",
