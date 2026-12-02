@@ -1,0 +1,79 @@
+name: Android (Tauri)
+
+# Gera o APK do app Android. Rode manualmente ou com uma tag `android-v*`.
+# Para atualizar o app sem desinstalar, todo APK precisa da mesma assinatura:
+# cadastre ANDROID_KEYSTORE_BASE64, ANDROID_KEY_ALIAS e ANDROID_KEY_PASSWORD
+# (README, "App Android"). Sem eles o APK sai com uma chave de teste descartável.
+on:
+  workflow_dispatch:
+  push:
+    tags:
+      - "android-v*"
+
+jobs:
+  build:
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+    env:
+      NDK_VERSION: 27.3.13750724
+    steps:
+      - uses: actions/checkout@v4
+
+      - uses: oven-sh/setup-bun@v2
+        with:
+          bun-version: 1.4.5
+
+      - uses: actions/setup-java@v4
+        with:
+          distribution: temurin
+          java-version: 21
+
+      - name: Instalar o NDK
+        run: |
+          (yes || true) | "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" --licenses > /dev/null
+          "$ANDROID_HOME/cmdline-tools/latest/bin/sdkmanager" "ndk;$NDK_VERSION"
+          echo "NDK_HOME=$ANDROID_HOME/ndk/$NDK_VERSION" >> "$GITHUB_ENV"
+
+      - uses: dtolnay/rust-toolchain@stable
+        with:
+          targets: aarch64-linux-android,armv7-linux-androideabi
+
+      - uses: swatinem/rust-cache@v2
+        with:
+          workspaces: src-tauri -> target
+
+      - name: Instalar dependências
+        run: bun install --frozen-lockfile
+        env:
+          # `prisma generate` (postinstall) só precisa de uma URL com formato válido.
+          DATABASE_URL: postgresql://build:build@localhost:5432/build
+
+      - name: Preparar a assinatura
+        env:
+          KEYSTORE_BASE64: ${{ secrets.ANDROID_KEYSTORE_BASE64 }}
+          KEY_ALIAS: ${{ secrets.ANDROID_KEY_ALIAS }}
+          KEY_PASSWORD: ${{ secrets.ANDROID_KEY_PASSWORD }}
+        run: |
+          if [ -z "$KEYSTORE_BASE64" ]; then
+            echo "::warning::Sem chave de assinatura nos secrets: este APK serve só para teste."
+            exit 0
+          fi
+          echo "$KEYSTORE_BASE64" | base64 -d > "$RUNNER_TEMP/panorama.jks"
+          {
+            echo "storeFile=$RUNNER_TEMP/panorama.jks"
+            echo "keyAlias=$KEY_ALIAS"
+            echo "password=$KEY_PASSWORD"
+          } > src-tauri/gen/android/keystore.properties
+
+      # ARM de 64 e 32 bits: cobre os celulares e tablets Android.
+      - name: Gerar o APK
+        run: bun run android:build --target aarch64 armv7
+        env:
+          NEXT_PUBLIC_API_URL: https://panorama-estrutural-de-processos.vercel.app
+
+      - uses: actions/upload-artifact@v4
+        with:
+          name: panorama-android
+          path: src-tauri/gen/android/app/build/outputs/apk/**/*.apk
+          if-no-files-found: error

@@ -1,3 +1,4 @@
+import { saveXlsx } from "@/lib/save-file";
 import { todayISO } from "./format";
 import { headcountTotals, type HeadcountRow, type WorkShift } from "./headcount";
 import { isStepLate } from "./steps";
@@ -96,7 +97,7 @@ export async function exportActionsXlsx(
   ];
 
   const date = new Date().toISOString().slice(0, 10);
-  await writeExcelFile(
+  const file = writeExcelFile(
     [
       {
         data: sheetData,
@@ -113,7 +114,8 @@ export async function exportActionsXlsx(
         dateFormat: "dd/mm/yyyy",
       },
     ],
-  ).toFile(`panorama-plano-de-acao-${date}.xlsx`);
+  );
+  await saveXlsx(file, `panorama-plano-de-acao-${date}.xlsx`);
 }
 
 /** Exporta o quadro de pessoas: uma linha por processo e uma coluna por escala. */
@@ -170,7 +172,7 @@ export async function exportHeadcountXlsx(
     ].map(totalCell),
   ];
 
-  await writeExcelFile(data, {
+  const file = writeExcelFile(data, {
     sheet: "Pessoas",
     columns: [
       { width: 24 },
@@ -183,5 +185,6 @@ export async function exportHeadcountXlsx(
       { width: 16 },
     ],
     stickyRowsCount: 1,
-  }).toFile(`panorama-pessoas-${todayISO()}.xlsx`);
+  });
+  await saveXlsx(file, `panorama-pessoas-${todayISO()}.xlsx`);
 }

@@ -1,0 +1,14 @@
+{
+  "$schema": "../gen/schemas/mobile-schema.json",
+  "identifier": "android",
+  "description": "Exportação do Excel e botão Voltar no app Android",
+  "platforms": ["android"],
+  "windows": ["main"],
+  "permissions": [
+    "dialog:allow-save",
+    "fs:allow-write-file",
+    "core:app:allow-exit",
+    "core:app:allow-register-listener",
+    "core:app:allow-remove-listener"
+  ]
+}

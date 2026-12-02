@@ -57,6 +57,8 @@ const nextConfig: NextConfig = {
   agentRules: false,
   env: {
     NEXT_PUBLIC_TAURI: isTauri ? "1" : "",
+    // "android", "windows", "darwin" ou "linux"; vazio na web.
+    NEXT_PUBLIC_TAURI_PLATFORM: process.env.TAURI_ENV_PLATFORM ?? "",
     // API usada pelo app desktop empacotado (em `tauri dev` fica vazio: a API é
     // o próprio dev server). Sobrescreva com NEXT_PUBLIC_API_URL no build.
     NEXT_PUBLIC_API_URL:

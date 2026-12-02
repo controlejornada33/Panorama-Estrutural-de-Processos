@@ -372,9 +372,15 @@ export default function PlanoDeAcaoPage() {
 
   const handleExport = useCallback(
     (items: Action[]) => {
-      void exportActionsXlsx(items, areaById, processById);
+      exportActionsXlsx(items, areaById, processById).catch(() =>
+        toast({
+          title: "Não foi possível exportar",
+          description: "Tente novamente em instantes.",
+          type: "error",
+        }),
+      );
     },
-    [areaById, processById],
+    [areaById, processById, toast],
   );
 
   const handleDataChange = useCallback(

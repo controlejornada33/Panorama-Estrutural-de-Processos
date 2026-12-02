@@ -66,6 +66,19 @@ function subscribeResize(onChange: () => void) {
   return () => window.removeEventListener("resize", onChange);
 }
 
+/**
+ * Fecha só o modal de cima (botão Voltar do Android). Devolve `true` se havia
+ * um aberto, mesmo que ele tenha pedido confirmação em vez de fechar.
+ */
+export function closeTopModal() {
+  for (const [popup, actionsRef] of [...mountedModals].reverse()) {
+    if (!popup.hasAttribute("data-open")) continue;
+    actionsRef.current?.close();
+    return true;
+  }
+  return false;
+}
+
 /** Altura da barra na tela; 0 quando ela não está visível (desktop). */
 export function getBottomNavHeight() {
   return (

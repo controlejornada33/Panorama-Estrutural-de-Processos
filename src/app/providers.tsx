@@ -4,7 +4,8 @@ import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { ThemeProvider } from "next-themes";
-import { shouldRetryRead } from "@/lib/api";
+import { AndroidBackButton } from "@/components/android-back-button";
+import { IS_ANDROID_APP, shouldRetryRead } from "@/lib/api";
 
 let browserQueryClient: QueryClient | undefined;
 
@@ -35,6 +36,7 @@ export function Providers({ children }: { children: ReactNode }) {
       }}
     >
       <QueryClientProvider client={queryClient}>
+        {IS_ANDROID_APP ? <AndroidBackButton /> : null}
         {children}
         {process.env.NODE_ENV === "development" ? (
           <ReactQueryDevtools initialIsOpen={false} />

@@ -243,6 +243,43 @@ O que já está configurado no projeto:
   `VERCEL_BRANCH_URL`, `VERCEL_PROJECT_PRODUCTION_URL`): funciona em produção e
   em cada deploy de preview sem configurar uma URL por deploy.
 
+## App Android (APK)
+
+O APK usa a mesma base do app desktop (Tauri): o front-end vai embutido e a API é
+a deploy web, definida **no momento do build** por `NEXT_PUBLIC_API_URL` (padrão
+em `next.config.ts`). Se a deploy mudar de endereço, gere um APK novo.
+
+**Pelo GitHub (recomendado):** *Actions → Android (Tauri) → Run workflow* e baixe
+o artefato `panorama-android`.
+
+**Na sua máquina:** Java 21, Android SDK com NDK (`ANDROID_HOME` e `NDK_HOME`) e
+Rust com os alvos Android.
+
+```bash
+rustup target add aarch64-linux-android armv7-linux-androideabi
+bun run android:build --target aarch64 armv7
+# src-tauri/gen/android/app/build/outputs/apk/universal/release/
+```
+
+### Assinatura
+
+Sem chave própria o APK sai com a chave de debug da máquina: instala, mas só serve
+para teste. O Android só atualiza um app se a assinatura for a mesma, então crie a
+chave **uma vez** e guarde-a com a senha em local seguro (perdeu, só reinstalando):
+
+```bash
+keytool -genkeypair -v -keystore panorama.jks -alias panorama \
+  -keyalg RSA -keysize 2048 -validity 10000
+```
+
+- **GitHub:** secrets `ANDROID_KEYSTORE_BASE64` (`base64 -w0 panorama.jks`),
+  `ANDROID_KEY_ALIAS` e `ANDROID_KEY_PASSWORD`.
+- **Local:** `src-tauri/gen/android/keystore.properties` (ignorado pelo Git) com
+  `storeFile` (caminho absoluto), `keyAlias` e `password`.
+
+A cada versão nova, aumente `version` em `src-tauri/tauri.conf.json`: dela sai o
+`versionCode`, e o Android recusa instalar uma versão menor que a atual.
+
 ## Outros comandos
 
 ```bash

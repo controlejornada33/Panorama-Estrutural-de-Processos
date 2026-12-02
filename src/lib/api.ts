@@ -9,6 +9,9 @@
 
 export const IS_TAURI = process.env.NEXT_PUBLIC_TAURI === "1";
 
+/** App Android (APK gerado pelo Tauri). */
+export const IS_ANDROID_APP = process.env.NEXT_PUBLIC_TAURI_PLATFORM === "android";
+
 /** Origem da API; vazio = mesma origem da página. */
 export const API_BASE_URL = IS_TAURI
   ? (process.env.NEXT_PUBLIC_API_URL ?? "").replace(/\/+$/, "")

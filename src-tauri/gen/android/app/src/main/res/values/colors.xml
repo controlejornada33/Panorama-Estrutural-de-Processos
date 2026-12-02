@@ -1,0 +1,5 @@
+<?xml version="1.0" encoding="utf-8"?>
+<resources>
+    <!-- `--navy` do globals.css: fundo atrás das barras do sistema. -->
+    <color name="navy">#FF0B2A4A</color>
+</resources>
