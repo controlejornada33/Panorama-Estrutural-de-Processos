@@ -191,7 +191,8 @@ function SituationAlert({
                 >
                   <span className="truncate">{nameOf(row.processId)}</span>
                   <span className={cn("shrink-0 tabular-nums", textColor)}>
-                    {hire ? "−" : "+"}
+                    {/* O que fazer: + contratar, − reduzir. */}
+                    {hire ? "+" : "−"}
                     {Math.abs(row.difference ?? 0)}
                   </span>
                 </button>
@@ -456,7 +457,7 @@ export default function PessoasPage() {
             <SituationAlert
               tone="contratar"
               title={`${toHire.length} ${pluralize(toHire.length, "processo precisa", "processos precisam")} de contratação`}
-              hint="Pessoas que faltam para o objetivo. Clique para ver na tabela."
+              hint="Pessoas a contratar para chegar ao objetivo. Clique para ver na tabela."
               rows={toHire}
               nameOf={nameOf}
               onSelect={showOnly}
