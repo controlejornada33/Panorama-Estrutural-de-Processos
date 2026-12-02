@@ -1,0 +1,127 @@
+"use client";
+
+import { useId } from "react";
+import { CalendarClock, TriangleAlert } from "lucide-react";
+import { daysUntil, deadlineLabel, pluralize } from "@/lib/panorama/format";
+import { DUE_SOON_DAYS, dueSoonSteps, lateSteps } from "@/lib/panorama/steps";
+import type { Action, ActionStep } from "@/lib/panorama/types";
+import { cn } from "@/lib/utils";
+
+/** Quantas etapas listar em cada aviso. */
+const STEP_LIMIT = 6;
+
+type StepRow = { action: Action; step: ActionStep };
+
+/** Avisos de etapas vencidas (vermelho) e perto de vencer (amarelo). */
+export function StepsAlert({
+  actions,
+  today,
+  onOpenAction,
+}: {
+  actions: Action[];
+  today: string;
+  onOpenAction: (action: Action) => void;
+}) {
+  const late = lateSteps(actions, today);
+  const soon = dueSoonSteps(actions, today);
+
+  return (
+    <>
+      <AlertSection
+        tone="late"
+        title={`${late.length} ${pluralize(late.length, "etapa vencida", "etapas vencidas")}`}
+        rows={late}
+        today={today}
+        onOpenAction={onOpenAction}
+      />
+      <AlertSection
+        tone="soon"
+        title={`${soon.length} ${pluralize(soon.length, "etapa vence", "etapas vencem")} em até ${DUE_SOON_DAYS} dias`}
+        rows={soon}
+        today={today}
+        onOpenAction={onOpenAction}
+      />
+    </>
+  );
+}
+
+function AlertSection({
+  tone,
+  title,
+  rows,
+  today,
+  onOpenAction,
+}: {
+  tone: "late" | "soon";
+  title: string;
+  rows: StepRow[];
+  today: string;
+  onOpenAction: (action: Action) => void;
+}) {
+  const titleId = useId();
+  if (rows.length === 0) return null;
+
+  const late = tone === "late";
+  const Icon = late ? TriangleAlert : CalendarClock;
+  const textColor = late ? "text-destructive" : "text-amber-700 dark:text-amber-400";
+
+  return (
+    <section
+      aria-labelledby={titleId}
+      className={cn(
+        "rounded-xl border p-3 sm:p-4",
+        late
+          ? "border-destructive/30 bg-destructive/5"
+          : "border-amber-500/40 bg-amber-500/5",
+      )}
+    >
+      <div className="flex items-start gap-2.5">
+        <Icon aria-hidden="true" className={cn("mt-0.5 size-5 shrink-0", textColor)} />
+        <div className="min-w-0 flex-1">
+          <h2 id={titleId} className={cn("text-sm font-bold", textColor)}>
+            {title}
+          </h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Clique em uma etapa para abrir a ação.
+          </p>
+          <ul className="mt-2.5 flex flex-wrap gap-1.5">
+            {rows.slice(0, STEP_LIMIT).map(({ action, step }) => {
+              const responsible = step.responsible || action.responsible;
+              return (
+                <li key={`${action.id}:${step.id}`} className="max-w-full">
+                  <button
+                    type="button"
+                    title={`${step.title} — ${action.action || action.problem}`}
+                    onClick={() => onOpenAction(action)}
+                    className={cn(
+                      "flex max-w-full items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1 text-xs font-semibold transition-colors",
+                      late
+                        ? "hover:border-destructive/40 hover:bg-destructive/5"
+                        : "hover:border-amber-500/50 hover:bg-amber-500/5",
+                    )}
+                  >
+                    <span className="shrink-0 text-primary">{action.id}</span>
+                    <span className="max-w-60 truncate">{step.title}</span>
+                    {responsible ? (
+                      <span className="max-w-32 truncate font-normal text-muted-foreground">
+                        · {responsible}
+                      </span>
+                    ) : null}
+                    <span className={cn("shrink-0", textColor)}>
+                      {deadlineLabel(daysUntil(step.dueDate, today))}
+                    </span>
+                  </button>
+                </li>
+              );
+            })}
+            {rows.length > STEP_LIMIT ? (
+              <li className="self-center text-xs text-muted-foreground">
+                e mais {rows.length - STEP_LIMIT}
+              </li>
+            ) : null}
+          </ul>
+        </div>
+      </div>
+    </section>
+  );
+}

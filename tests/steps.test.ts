@@ -1,6 +1,6 @@
 import { describe, expect, test } from "bun:test";
 import { panoramaDataSchema } from "../src/lib/panorama/schema";
-import { applySteps, isStepLate, lateSteps, nextStep, stepsError, stepsOverview } from "../src/lib/panorama/steps";
+import { applySteps, dueSoonSteps, isStepLate, lateSteps, nextStep, stepsError, stepsOverview } from "../src/lib/panorama/steps";
 import type { Action, ActionStatus, ActionStep } from "../src/lib/panorama/types";
 
 function steps(...done: boolean[]): ActionStep[] {
@@ -74,6 +74,17 @@ describe("stepsOverview", () => {
     expect(late("2026-12-12")).toEqual(["A-002:s0", "A-001:s1", "A-002:s1"]);
     // No dia do prazo ainda não venceu.
     expect(late("2026-12-10")).toEqual([]);
+  });
+
+  test("dueSoonSteps: de hoje até 3 dias, sem vencidas nem concluídas", () => {
+    const list = [
+      action("A-001", steps(true, false, false, false, false, false)), // 10 a 15/12
+      action("A-002", steps(false, false), "concluida"),
+    ];
+    const soon = (today: string) => dueSoonSteps(list, today).map((item) => item.step.id);
+    expect(soon("2026-12-12")).toEqual(["s2", "s3", "s4", "s5"]);
+    expect(soon("2026-12-09")).toEqual(["s1", "s2"]);
+    expect(soon("2026-12-07")).toEqual([]);
   });
 
   test("soma só ações em aberto e ordena pela etapa da vez", () => {

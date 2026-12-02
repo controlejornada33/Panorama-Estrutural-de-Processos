@@ -1,4 +1,4 @@
-import { formatDate } from "./format";
+import { daysUntil, formatDate } from "./format";
 import type { Action, ActionStep } from "./types";
 
 /**
@@ -61,16 +61,30 @@ export function nextStep(steps: ActionStep[]): ActionStep | undefined {
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
 }
 
-/** Etapas vencidas das ações em aberto, da mais antiga para a mais recente. */
-export function lateSteps(actions: Action[], today: string) {
+/** A etapa está "perto de vencer" de hoje até este número de dias. */
+export const DUE_SOON_DAYS = 3;
+
+/** Etapas em aberto das ações em aberto, por prazo. */
+function openSteps(actions: Action[]) {
   return actions
     .filter((action) => action.status !== "concluida")
     .flatMap((action) =>
-      action.steps
-        .filter((step) => isStepLate(step, today))
-        .map((step) => ({ action, step })),
+      action.steps.filter((step) => !step.done).map((step) => ({ action, step })),
     )
     .sort((a, b) => a.step.dueDate.localeCompare(b.step.dueDate));
+}
+
+/** Etapas vencidas, da mais antiga para a mais recente. */
+export function lateSteps(actions: Action[], today: string) {
+  return openSteps(actions).filter(({ step }) => isStepLate(step, today));
+}
+
+/** Etapas que vencem de hoje até `DUE_SOON_DAYS` dias, das mais próximas em diante. */
+export function dueSoonSteps(actions: Action[], today: string) {
+  return openSteps(actions).filter(({ step }) => {
+    const days = daysUntil(step.dueDate, today);
+    return days >= 0 && days <= DUE_SOON_DAYS;
+  });
 }
 
 /**

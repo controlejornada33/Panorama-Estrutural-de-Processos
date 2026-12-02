@@ -48,7 +48,7 @@ import { useDataGrid } from "@/hooks/use-data-grid";
 import type { DataGridFeatures } from "@/lib/data-grid-features";
 import { PanoramaShell } from "@/components/panorama/panorama-shell";
 import { ActionDialog } from "@/components/panorama/action-dialog";
-import { LateStepsAlert } from "@/components/panorama/late-steps-alert";
+import { StepsAlert } from "@/components/panorama/steps-alert";
 import { FacetedFilter } from "@/components/panorama/faceted-filter";
 import { SelectFilter } from "@/components/panorama/select-filter";
 import { usePanorama } from "@/lib/panorama/store";
@@ -866,7 +866,7 @@ export default function PlanoDeAcaoPage() {
       title="Plano de Ação"
       titleHidden
     >
-      <LateStepsAlert
+      <StepsAlert
         actions={actions}
         today={todayISO()}
         onOpenAction={(action) => setDialog({ action })}

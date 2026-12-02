@@ -18,7 +18,7 @@ import { PanoramaShell } from "@/components/panorama/panorama-shell";
 import { Donut } from "@/components/panorama/donut";
 import { ActionDialog } from "@/components/panorama/action-dialog";
 import { ActionStepsOverview } from "@/components/panorama/action-steps-overview";
-import { LateStepsAlert } from "@/components/panorama/late-steps-alert";
+import { StepsAlert } from "@/components/panorama/steps-alert";
 import { StatusIcon } from "@/components/panorama/status";
 import { catalogIds, statusInfo } from "@/lib/panorama/lookup";
 import { computeInsights, type InsightTone } from "@/lib/panorama/insights";
@@ -330,7 +330,7 @@ export default function DashboardPage() {
         </section>
       ) : null}
 
-      <LateStepsAlert
+      <StepsAlert
         actions={actions}
         today={today}
         onOpenAction={(action) => setActionDialog({ action })}
