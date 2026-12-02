@@ -138,13 +138,13 @@ export function AppHeader({
           aria-current={active ? "page" : undefined}
           className={cn(
             "inline-flex h-8 items-center gap-2 rounded-md px-3 text-sm font-medium whitespace-nowrap no-underline outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/40",
-            isApp && "px-2 xl:px-3",
+            isApp && "px-2 min-[1400px]:px-3",
             active
               ? "bg-white/15 text-navy-foreground"
               : "text-navy-foreground/70 hover:bg-white/10 hover:text-navy-foreground",
           )}
         >
-          <Icon className={cn("size-4", isApp && "hidden xl:block")} />
+          <Icon className={cn("size-4", isApp && "hidden min-[1400px]:block")} />
           {isApp ? (
             // As abas do app só cabem por extenso em telas largas.
             <>
@@ -170,7 +170,7 @@ export function AppHeader({
           aria-label={label}
           aria-current={active ? "page" : undefined}
           className={cn(
-            "group flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-md text-[10px] leading-none font-medium no-underline outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-inset sm:text-xs",
+            "group flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-md text-[10px] leading-none font-medium no-underline max-[359px]:text-[9px] max-[359px]:tracking-tight outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-inset sm:text-xs",
             active
               ? "text-navy-foreground"
               : "text-navy-foreground/70 hover:text-navy-foreground",
@@ -203,12 +203,19 @@ export function AppHeader({
         >
           <Link
             href={variant === "admin" ? "/user/dashboard" : "/"}
+            aria-label="Panorama Estrutural"
             className="flex min-w-0 shrink-0 items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-white/40"
           >
             <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/10 ring-1 ring-white/20">
               <Layers className="size-4" />
             </span>
-            <span className="flex min-w-0 flex-col leading-none">
+            <span
+              className={cn(
+                "flex min-w-0 flex-col leading-none",
+                // Dá lugar às abas quando elas mal cabem no cabeçalho.
+                variant === "app" && "lg:hidden xl:flex",
+              )}
+            >
               <span className="truncate text-sm font-semibold tracking-tight">
                 Panorama Estrutural
               </span>

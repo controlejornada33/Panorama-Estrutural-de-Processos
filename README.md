@@ -94,7 +94,7 @@ Definidos com o controle de acesso do plugin `admin()` do Better Auth
 | Perfil | Escopo | Pode |
 | --- | --- | --- |
 | `admin` | tudo | tudo, incluindo usuários e catálogos |
-| `manager` | tudo | áreas, processos e plano de ação (o antigo `user`) e, na aba **5. Usuários** (`/user/novo-usuario`), **vê e edita** as contas de managers e dos perfis abaixo (gerente, supervisor e user); **registra, ativa/desativa e redefine a senha** só dos perfis abaixo; troca a própria senha, mas não o próprio perfil |
+| `manager` | tudo | áreas, processos e plano de ação (o antigo `user`) e, na aba **6. Usuários** (`/user/novo-usuario`), **vê e edita** as contas de managers e dos perfis abaixo (gerente, supervisor e user); **registra, ativa/desativa e redefine a senha** só dos perfis abaixo; troca a própria senha, mas não o próprio perfil |
 | `gerente` | tudo | igual ao manager, mas **não altera o prazo** de ações já cadastradas (define ao criar) |
 | `supervisor` | áreas e processos liberados no cadastro | ver, criar e editar processos e ações; não gerencia áreas nem altera prazos |
 | `user` | áreas e processos liberados no cadastro | ver e editar processos e ações e **criar ações** (plano de ação) nos processos liberados para edição; não cria processos, não exclui, não move de área nem altera prazos de ações já cadastradas |
@@ -121,6 +121,13 @@ o início e o prazo limite da ação. Com etapas, o % e a conclusão da ação s
 calculados por elas (`src/lib/panorama/steps.ts`). Quem edita a ação cria, renomeia,
 conclui e comenta etapas; mudar o prazo ou excluir uma etapa já salva exige
 `action:update-due-date` (admin e manager).
+
+**Demograma** (aba **5. Demograma**, `/user/demograma`): compara as pessoas de cada
+processo, por escala, com o objetivo definido e mostra onde contratar e onde há
+excedente (`src/lib/panorama/headcount.ts`). Tabelas `work_shift`,
+`process_headcount_target` e `process_headcount`; API `GET/PUT /api/demograma` (um
+campo por vez) e `/api/demograma/escalas`. Admin, manager e gerente cadastram escalas
+e objetivos; supervisor e user só informam as pessoas dos processos que podem editar.
 
 A migração `user_roles_scope` converte os usuários `user` existentes em `manager`.
 
@@ -182,6 +189,7 @@ O que vai para o Redis:
 | --- | --- | --- |
 | Documento do Panorama (`GET /api/panorama`) | `src/lib/panorama/server/data.ts` (`'use cache: remote'`, tag `panorama:document`) | `PUT /api/panorama` expira a tag na hora |
 | Catálogo de status/dimensões (`GET /api/panorama/meta`) | mesmo arquivo (tag `panorama:meta`) | `PUT /api/panorama/meta` expira a tag na hora |
+| Demograma (`GET /api/demograma`) | mesmo arquivo (tag `panorama:headcount`) | as escritas em `/api/demograma*` e `PUT /api/panorama` expiram a tag na hora |
 | Rate limit do login e do admin | `src/lib/rate-limit-storage.ts` | contagem atômica `INCR` + `EXPIRE` |
 
 - **Handler do Next:** `cache-handlers/redis-cache-handler.js`, ligado em

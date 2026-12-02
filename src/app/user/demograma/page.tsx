@@ -617,7 +617,7 @@ export default function DemogramaPage() {
                     );
                   })}
                 </TableBody>
-                <TableFooter>
+                <TableFooter className="bg-muted">
                   <TableRow className="font-bold">
                     <TableHead scope="row" className={cn(STICKY, "bg-muted px-4 font-bold")}>
                       {hasFilters ? "Total filtrado" : "Total geral"}
