@@ -35,17 +35,20 @@ type EditUserDialogUser = {
 };
 
 /**
- * Botão que abre uma sheet lateral (igual a "Registrar usuário") para o admin
- * editar dados, perfil e áreas/processos liberados do usuário.
+ * Botão que abre uma sheet lateral (igual a "Registrar usuário") para editar
+ * dados, perfil e áreas/processos liberados do usuário (admin ou manager).
  * A alteração é feita pelo plugin `admin()` do Better Auth (`updateUser`).
  * Senha permanece no dialog separado `ChangePasswordDialog`.
  */
 export function EditUserDialog({
   user,
   onSuccess,
+  roles,
 }: {
   user: EditUserDialogUser;
   onSuccess?: (message: string) => void;
+  /** Perfis que quem está editando pode atribuir (padrão: todos). */
+  roles?: AppRole[];
 }) {
   const queryClient = useQueryClient();
   const [open, setOpen] = useState(false);
@@ -212,6 +215,7 @@ export function EditUserDialog({
 
               <UserRoleFields
                 idPrefix={fieldId}
+                roles={roles}
                 role={role}
                 onRoleChange={setRole}
                 scope={scope}

@@ -376,17 +376,21 @@ describe("registro de usuários", () => {
 
   test("manager não atribui o perfil admin", () => {
     expect(ASSIGNABLE_ROLES.manager).not.toContain("admin");
-    expect(ASSIGNABLE_ROLES.manager).toEqual(["manager", "gerente", "supervisor", "user"]);
+    expect(ASSIGNABLE_ROLES.manager).not.toContain("manager");
+    expect(ASSIGNABLE_ROLES.manager).toEqual(["gerente", "supervisor", "user"]);
     expect(ASSIGNABLE_ROLES.admin).toContain("admin");
   });
 
-  test("manager lista usuários, mas não edita, bane nem redefine senha", () => {
+  test("manager lista, edita e redefine senha (alvo restrito no servidor), mas não bane nem exclui", () => {
     expect(roleCan("manager", { user: ["list"] })).toBe(true);
-    expect(roleCan("manager", { user: ["update"] })).toBe(false);
+    expect(roleCan("manager", { user: ["update", "set-email"] })).toBe(true);
+    expect(roleCan("manager", { user: ["set-password"] })).toBe(true);
     expect(roleCan("manager", { user: ["ban"] })).toBe(false);
-    expect(roleCan("manager", { user: ["set-password"] })).toBe(false);
     expect(roleCan("manager", { user: ["delete"] })).toBe(false);
-    expect(canManageUsers("manager")).toBe(false);
+    expect(roleCan("manager", { user: ["impersonate"] })).toBe(false);
+    expect(roleCan("manager", { session: ["list"] })).toBe(false);
+    expect(canManageUsers("manager")).toBe(true);
+    expect(canManageUsers("gerente")).toBe(false);
     expect(canManageUsers("admin")).toBe(true);
   });
 });

@@ -104,6 +104,18 @@ const devOrigins =
         "https://127.0.0.1:3001",
       ];
 
+/** Rotas do plugin admin revalidadas para quem não é admin (hook `before`). */
+const GUARDED_ADMIN_PATHS = new Set([
+  "/admin/create-user",
+  "/admin/set-role",
+  "/admin/list-users",
+  "/admin/update-user",
+  "/admin/set-user-password",
+]);
+
+/** Campos que quem não é admin pode alterar em `/admin/update-user`. */
+const MANAGER_EDITABLE_FIELDS = new Set(["name", "email", "role"]);
+
 export const auth = betterAuth({
   appName: "Panorama Estrutural de Processos",
   // Usa a URL pública do Codespace quando disponível (cookies Secure e redirects corretos).
@@ -121,10 +133,11 @@ export const auth = betterAuth({
     minPasswordLength: 8,
   },
   hooks: {
-    // Quem não é admin (ex.: manager) registra usuários só com os perfis
-    // permitidos e não troca o perfil de contas existentes.
+    // Quem não é admin (ex.: manager) só registra, edita e redefine a senha de
+    // contas com os perfis que gerencia (`ASSIGNABLE_ROLES`), e só atribui esses
+    // perfis. A lista de usuários vem de /api/admin/users, que aplica o mesmo filtro.
     before: createAuthMiddleware(async (ctx) => {
-      if (ctx.path !== "/admin/create-user" && ctx.path !== "/admin/set-role") return;
+      if (!GUARDED_ADMIN_PATHS.has(ctx.path)) return;
       const session = await getSessionFromCtx(ctx);
       if (!session) return; // o próprio endpoint responde 401
       // Perfil atual no banco (o cookie de sessão pode estar desatualizado).
@@ -134,20 +147,47 @@ export const auth = betterAuth({
       });
       const role = toAppRole(current?.role);
       if (role === "admin") return;
-      if (ctx.path === "/admin/set-role") {
-        throw new APIError("FORBIDDEN", {
-          message: "Somente administradores alteram o perfil de usuários.",
-        });
+      const allowed: string[] = ASSIGNABLE_ROLES[role];
+      const forbidden = (message: string) => new APIError("FORBIDDEN", { message });
+
+      if (ctx.path === "/admin/set-role" || ctx.path === "/admin/list-users") {
+        throw forbidden("Somente administradores podem fazer isso.");
       }
-      const body = (ctx.body ?? {}) as { role?: unknown; data?: { role?: unknown } };
-      const requested = body.role ?? body.data?.role ?? DEFAULT_ROLE;
-      const list = (Array.isArray(requested) ? requested : String(requested).split(","))
-        .map((item) => String(item).trim());
-      const allowed = ASSIGNABLE_ROLES[role];
-      if (list.some((item) => !allowed.includes(item as never))) {
-        throw new APIError("FORBIDDEN", {
-          message: "Seu perfil não pode registrar usuários com esse perfil.",
-        });
+
+      const body = (ctx.body ?? {}) as {
+        userId?: unknown;
+        role?: unknown;
+        data?: Record<string, unknown>;
+      };
+      const rolesOf = (value: unknown) =>
+        (Array.isArray(value) ? value : String(value).split(",")).map((item) =>
+          String(item).trim(),
+        );
+
+      if (ctx.path === "/admin/create-user") {
+        const requested = body.role ?? body.data?.role ?? DEFAULT_ROLE;
+        if (rolesOf(requested).some((item) => !allowed.includes(item))) {
+          throw forbidden("Seu perfil não pode registrar usuários com esse perfil.");
+        }
+        return;
+      }
+
+      // update-user / set-user-password: a conta alvo precisa ter um perfil gerenciável.
+      const target =
+        typeof body.userId === "string"
+          ? await prisma.user.findUnique({ where: { id: body.userId }, select: { role: true } })
+          : null;
+      if (!target || !allowed.includes(toAppRole(target.role))) {
+        throw forbidden("Seu perfil não pode gerenciar esta conta.");
+      }
+      if (ctx.path === "/admin/update-user") {
+        const data = body.data ?? {};
+        if (Object.keys(data).some((key) => !MANAGER_EDITABLE_FIELDS.has(key))) {
+          throw forbidden("Seu perfil só altera nome, e-mail e perfil.");
+        }
+        if ("role" in data && rolesOf(data.role).some((item) => !allowed.includes(item))) {
+          throw forbidden("Seu perfil não pode atribuir esse perfil.");
+        }
       }
     }),
   },

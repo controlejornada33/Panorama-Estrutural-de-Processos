@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { APP_ROLES } from "@/lib/permissions";
+import { APP_ROLES, ASSIGNABLE_ROLES, toAppRole } from "@/lib/permissions";
 import { buildUsersWhere } from "@/lib/admin-users-query";
 
 /**
@@ -13,7 +13,8 @@ import { buildUsersWhere } from "@/lib/admin-users-query";
  *  - areas / processes: quem acessa a área/processo. Perfis de escopo total
  *    acessam tudo; supervisor/user, o que foi liberado no cadastro (área sem
  *    processo selecionado = todos os processos da área).
- * Somente quem tem `user:list` (admin e manager, só leitura para o manager).
+ * Somente quem tem `user:list`. O admin vê todas as contas; os demais (manager)
+ * só as contas com os perfis que gerenciam (`ASSIGNABLE_ROLES`).
  */
 
 const PAGE_SIZE_MAX = 100;
@@ -56,7 +57,16 @@ export async function GET(request: Request) {
   }
   const { offset, limit, q, role, areas, processes } = parsed.data;
 
-  const where = await buildUsersWhere({ q, role, areas, processes });
+  // Perfil atual no banco (o cookie de sessão pode estar desatualizado).
+  const requester = await prisma.user.findUnique({
+    where: { id: session.user.id },
+    select: { role: true },
+  });
+  const requesterRole = toAppRole(requester?.role);
+  const allowedRoles = requesterRole === "admin" ? undefined : ASSIGNABLE_ROLES[requesterRole];
+  const visible = allowedRoles ? { role: { in: allowedRoles } } : {};
+
+  const where = await buildUsersWhere({ q, role, allowedRoles, areas, processes });
 
   const [users, total, totalAll, adminCount] = await Promise.all([
     prisma.user.findMany({
@@ -74,8 +84,8 @@ export async function GET(request: Request) {
       },
     }),
     prisma.user.count({ where }),
-    prisma.user.count(),
-    prisma.user.count({ where: { role: "admin" } }),
+    prisma.user.count({ where: visible }),
+    prisma.user.count({ where: { AND: [visible, { role: "admin" }] } }),
   ]);
 
   const nextOffset = offset + users.length;

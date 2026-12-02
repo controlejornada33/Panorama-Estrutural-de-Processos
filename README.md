@@ -78,15 +78,17 @@ Definidos com o controle de acesso do plugin `admin()` do Better Auth
 | Perfil | Escopo | Pode |
 | --- | --- | --- |
 | `admin` | tudo | tudo, incluindo usuários e catálogos |
-| `manager` | tudo | áreas, processos e plano de ação (o antigo `user`) e, na aba **5. Usuários** (`/user/novo-usuario`), **vê todas as contas** e **registra usuários** (exceto admin), sem editar contas nem redefinir senhas |
+| `manager` | tudo | áreas, processos e plano de ação (o antigo `user`) e, na aba **5. Usuários** (`/user/novo-usuario`), **vê, registra, edita e redefine a senha** das contas com perfil abaixo do dele (gerente, supervisor e user) |
 | `gerente` | tudo | igual ao manager, mas **não altera o prazo** de ações já cadastradas (define ao criar) |
 | `supervisor` | áreas e processos liberados no cadastro | ver, criar e editar processos e ações; não gerencia áreas nem altera prazos |
 | `user` | áreas e processos liberados no cadastro | ver e editar processos e ações e **criar ações** (plano de ação) nos processos liberados para edição; não cria processos, não exclui, não move de área nem altera prazos de ações já cadastradas |
 
-O manager recebe `user:create`, `user:list` (lista somente leitura) e
-`user:set-role` (exigido pelo Better Auth para escolher o perfil no cadastro). Um hook em `src/lib/auth.ts` limita os perfis
-que ele atribui (`ASSIGNABLE_ROLES`) e bloqueia `/admin/set-role` para quem não
-é admin; as áreas/processos ele só grava no cadastro do novo usuário.
+O manager recebe `user:create`, `user:list`, `user:update`, `user:set-email`,
+`user:set-password` e `user:set-role` (exigido pelo Better Auth para escolher o
+perfil). Essas permissões valem para qualquer conta no Better Auth, então o hook
+`before` em `src/lib/auth.ts` e as rotas `/api/admin/users*` restringem a conta
+alvo e os perfis atribuídos a `ASSIGNABLE_ROLES.manager`; `/admin/list-users` e
+`/admin/set-role` ficam só para admin, e na edição ele só altera nome, e-mail e perfil.
 
 O servidor (`/api/panorama`) recorta o documento pelo escopo e recusa (403)
 qualquer alteração que o perfil não permite (`src/lib/panorama/access-rules.ts`).

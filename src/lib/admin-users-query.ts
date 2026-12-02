@@ -9,6 +9,8 @@ const fullAccess: Prisma.UserWhereInput = { role: { in: FULL_ROLES } };
 export type UsersQuery = {
   q: string;
   role?: string;
+  /** Restringe a lista a estes perfis (quem não é admin só vê os que gerencia). */
+  allowedRoles?: string[];
   areas: string[];
   processes: string[];
 };
@@ -20,10 +22,12 @@ export type UsersQuery = {
 export async function buildUsersWhere({
   q,
   role,
+  allowedRoles,
   areas,
   processes,
 }: UsersQuery): Promise<Prisma.UserWhereInput> {
   const and: Prisma.UserWhereInput[] = [];
+  if (allowedRoles) and.push({ role: { in: allowedRoles } });
   if (q) {
     and.push({
       OR: [

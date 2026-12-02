@@ -45,12 +45,12 @@ import { Skeleton } from "@/components/ui/skeleton";
 import { FacetedFilter } from "@/components/panorama/faceted-filter";
 import { SelectFilter } from "@/components/panorama/select-filter";
 import {
-  APP_ROLES,
   ASSIGNABLE_ROLES,
   ROLE_LABELS,
   ROLE_SCOPE,
   canManageUsers,
   toAppRole,
+  type AppRole,
 } from "@/lib/permissions";
 import type { PanoramaData } from "@/lib/panorama/types";
 import { useRealtime } from "@/hooks/use-realtime";
@@ -226,11 +226,13 @@ function UserRow({
   isSelf,
   access,
   canManage,
+  allowedRoles,
 }: {
   user: ManagedUser;
   isSelf: boolean;
   access: UserAccess;
   canManage: boolean;
+  allowedRoles: AppRole[];
 }) {
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -276,7 +278,7 @@ function UserRow({
       {canManage ? (
         <TableCell className="text-right">
           <div className="flex flex-wrap items-center justify-end gap-2">
-            <EditUserDialog user={user} onSuccess={setSuccess} />
+            <EditUserDialog user={user} roles={allowedRoles} onSuccess={setSuccess} />
             <ChangePasswordDialog
               user={user}
               isSelf={isSelf}
@@ -336,6 +338,7 @@ export function UsersScreen({
   currentRole?: string | null;
 }) {
   const viewerRole = toAppRole(currentRole);
+  const isAdmin = viewerRole === "admin";
   const canManage = canManageUsers(viewerRole);
   const allowedRoles = ASSIGNABLE_ROLES[viewerRole];
   const [search, setSearch] = useState("");
@@ -416,7 +419,7 @@ export function UsersScreen({
     [structure, users],
   );
 
-  const roleOptions = APP_ROLES.map((role) => ({
+  const roleOptions = allowedRoles.map((role) => ({
     value: role,
     label: ROLE_LABELS[role],
     color: ROLE_STYLE[role].color,
@@ -472,7 +475,7 @@ export function UsersScreen({
       <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-1">
-            {canManage ? (
+            {isAdmin ? (
               <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
                 Administração
               </p>
@@ -481,9 +484,11 @@ export function UsersScreen({
               Usuários
             </h1>
             <p className="max-w-2xl text-sm text-muted-foreground">
-              {canManage
+              {isAdmin
                 ? "Liste as contas cadastradas, registre novos usuários e redefina a senha de acesso."
-                : "Veja as contas cadastradas e registre novos usuários (exceto administradores)."}
+                : `Veja, registre e edite as contas com perfil abaixo do seu (${allowedRoles
+                    .map((role) => ROLE_LABELS[role])
+                    .join(", ")}) e redefina a senha delas.`}
             </p>
           </div>
 
@@ -495,8 +500,12 @@ export function UsersScreen({
               ) : (
                 <>
                   {totalAll} {totalAll === 1 ? "conta" : "contas"}
-                  <span aria-hidden="true">·</span>
-                  {adminCount} {adminCount === 1 ? "admin" : "admins"}
+                  {isAdmin ? (
+                    <>
+                      <span aria-hidden="true">·</span>
+                      {adminCount} {adminCount === 1 ? "admin" : "admins"}
+                    </>
+                  ) : null}
                 </>
               )}
             </span>
@@ -689,6 +698,7 @@ export function UsersScreen({
                         isSelf={user.id === currentUserId}
                         access={accessByUser.get(user.id) ?? { kind: "all" }}
                         canManage={canManage}
+                        allowedRoles={allowedRoles}
                       />
                     ))}
                     {isFetchingNextPage ? (

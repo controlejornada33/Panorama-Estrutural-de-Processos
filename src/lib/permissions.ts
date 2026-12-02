@@ -34,14 +34,13 @@ export const admin = ac.newRole({
 });
 
 /**
- * Mesmo acesso que o perfil "user" tinha antes (todo o Panorama), registra
- * usuários e visualiza todas as contas ("list"). "set-role" é exigido pelo
- * Better Auth para escolher o perfil no cadastro; o hook em `auth.ts` limita os
- * perfis permitidos (`ASSIGNABLE_ROLES`, sem admin) e bloqueia a troca de
- * perfil de contas existentes. Não edita contas nem redefine senhas.
+ * Todo o Panorama e gestão das contas com perfil abaixo do dele
+ * (`ASSIGNABLE_ROLES.manager`): vê, registra, edita e redefine a senha.
+ * As permissões de `user` abaixo valem para qualquer conta no Better Auth; o
+ * hook em `auth.ts` e as APIs `/api/admin/users*` restringem o alvo a esses perfis.
  */
 export const manager = ac.newRole({
-  user: ["create", "list", "set-role"],
+  user: ["create", "list", "set-role", "update", "set-email", "set-password"],
   area: ["create", "update", "delete"],
   process: ["create", "update", "delete"],
   action: ["create", "update", "delete", "update-due-date"],
@@ -84,10 +83,14 @@ export const APP_ROLES: AppRole[] = [
 
 export const DEFAULT_ROLE: AppRole = "user";
 
-/** Perfis que cada perfil pode atribuir ao registrar um usuário. */
+/**
+ * Perfis cujas contas cada perfil pode ver e gerenciar (lista, registro,
+ * edição e senha). Admin: todos.
+ */
 export const ASSIGNABLE_ROLES: Record<AppRole, AppRole[]> = {
   admin: APP_ROLES,
-  manager: ["manager", "gerente", "supervisor", "user"],
+  // Só perfis abaixo do manager: ele não vê nem gerencia admin e outros managers.
+  manager: ["gerente", "supervisor", "user"],
   gerente: [],
   supervisor: [],
   user: [],
@@ -98,7 +101,7 @@ export function canRegisterUsers(role: string | null | undefined) {
   return roleCan(role, { user: ["create"] });
 }
 
-/** Pode editar contas e redefinir senhas na lista de usuários (admin). */
+/** Pode editar contas e redefinir senhas (admin; manager só nos perfis abaixo dele). */
 export function canManageUsers(role: string | null | undefined) {
   return roleCan(role, { user: ["update", "set-password"] });
 }

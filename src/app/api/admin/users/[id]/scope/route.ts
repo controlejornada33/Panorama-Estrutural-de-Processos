@@ -10,9 +10,8 @@ import { ASSIGNABLE_ROLES, toAppRole } from "@/lib/permissions";
  * Não tem relação com o campo "Gestor" do processo.
  * Área sem processo marcado = todos os processos da área.
  * Cada área/processo liberado tem nível "edit" (editar) ou "view" (só visualizar).
- * Admin (`user:update`) lê e grava sempre. Quem só registra usuários
- * (`user:create`, ex.: manager) grava apenas no cadastro: usuário com perfil que
- * ele pode atribuir e que ainda não tem nenhuma área/processo liberado.
+ * Admin lê e grava de qualquer conta. Quem gerencia usuários sem ser admin
+ * (ex.: manager) só das contas com perfil que ele gerencia (`ASSIGNABLE_ROLES`).
  */
 
 const levelSchema = z.enum(["edit", "view"]);
@@ -25,40 +24,24 @@ const scopeSchema = z.object({
     .max(2000),
 });
 
-async function authorize(targetUserId?: string) {
+async function authorize(targetUserId: string) {
   const session = await auth.api.getSession({ headers: await headers() });
   if (!session?.user) {
     return Response.json({ error: "Não autenticado." }, { status: 401 });
   }
-  const canUpdate = await auth.api.userHasPermission({
-    body: { userId: session.user.id, permissions: { user: ["update"] } },
+  // Perfis atuais no banco (o cookie de sessão pode estar desatualizado).
+  const [requester, target] = await Promise.all([
+    prisma.user.findUnique({ where: { id: session.user.id }, select: { role: true } }),
+    prisma.user.findUnique({ where: { id: targetUserId }, select: { role: true } }),
+  ]);
+  const role = toAppRole(requester?.role);
+  if (role === "admin") return null;
+  // Gravar no cadastro (create) ou na edição (update) exige alguma permissão de gestão.
+  const canManage = await auth.api.userHasPermission({
+    body: { userId: session.user.id, permissions: { user: ["create"] } },
   });
-  if (canUpdate.success) return null;
-
-  // Registro feito por quem não é admin: só o acesso inicial do novo usuário.
-  if (targetUserId) {
-    const canCreate = await auth.api.userHasPermission({
-      body: { userId: session.user.id, permissions: { user: ["create"] } },
-    });
-    if (canCreate.success) {
-      const [requester, target] = await Promise.all([
-        prisma.user.findUnique({ where: { id: session.user.id }, select: { role: true } }),
-        prisma.user.findUnique({
-          where: { id: targetUserId },
-          select: {
-            role: true,
-            _count: { select: { areaScopes: true, processScopes: true } },
-          },
-        }),
-      ]);
-      const assignable = ASSIGNABLE_ROLES[toAppRole(requester?.role)];
-      const fresh =
-        target &&
-        target._count.areaScopes === 0 &&
-        target._count.processScopes === 0 &&
-        assignable.includes(toAppRole(target.role));
-      if (fresh) return null;
-    }
+  if (canManage.success && target && ASSIGNABLE_ROLES[role].includes(toAppRole(target.role))) {
+    return null;
   }
   return Response.json({ error: "Acesso negado." }, { status: 403 });
 }
@@ -67,9 +50,9 @@ export async function GET(
   _request: Request,
   { params }: { params: Promise<{ id: string }> },
 ) {
-  const denied = await authorize();
-  if (denied) return denied;
   const { id } = await params;
+  const denied = await authorize(id);
+  if (denied) return denied;
 
   const [areas, processes] = await Promise.all([
     prisma.userArea.findMany({
