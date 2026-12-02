@@ -11,6 +11,9 @@ import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/a
 import {
   ac,
   ASSIGNABLE_ROLES,
+  MANAGEABLE_ROLES,
+  canSetPassword,
+  editableRoles,
   DEFAULT_ROLE,
   roles,
   toAppRole,
@@ -135,9 +138,10 @@ export const auth = betterAuth({
     minPasswordLength: 8,
   },
   hooks: {
-    // Quem não é admin (ex.: manager) só registra, edita e redefine a senha de
-    // contas com os perfis que gerencia (`ASSIGNABLE_ROLES`), e só atribui esses
-    // perfis. A lista de usuários vem de /api/admin/users, que aplica o mesmo filtro.
+    // Quem não é admin (ex.: manager) só edita contas de `MANAGEABLE_ROLES`, e só
+    // registra, atribui perfil e redefine senha dentro de `ASSIGNABLE_ROLES`
+    // (além da própria senha).
+    // A lista de usuários vem de /api/admin/users (também `MANAGEABLE_ROLES`).
     before: createAuthMiddleware(async (ctx) => {
       if (!GUARDED_ADMIN_PATHS.has(ctx.path)) return;
       const session = await getSessionFromCtx(ctx);
@@ -179,7 +183,13 @@ export const auth = betterAuth({
         typeof body.userId === "string"
           ? await prisma.user.findUnique({ where: { id: body.userId }, select: { role: true } })
           : null;
-      if (!target || !allowed.includes(toAppRole(target.role))) {
+      const isSelf = body.userId === session.user.id;
+      const targetRole = toAppRole(target?.role);
+      const canManageTarget =
+        ctx.path === "/admin/update-user"
+          ? MANAGEABLE_ROLES[role].includes(targetRole)
+          : canSetPassword(role, targetRole, isSelf);
+      if (!target || !canManageTarget) {
         throw forbidden("Seu perfil não pode gerenciar esta conta.");
       }
       if (ctx.path === "/admin/update-user") {
@@ -187,7 +197,8 @@ export const auth = betterAuth({
         if (Object.keys(data).some((key) => !MANAGER_EDITABLE_FIELDS.has(key))) {
           throw forbidden("Seu perfil só altera nome, e-mail e perfil.");
         }
-        if ("role" in data && rolesOf(data.role).some((item) => !allowed.includes(item))) {
+        const assignable: string[] = editableRoles(role, targetRole, isSelf);
+        if ("role" in data && rolesOf(data.role).some((item) => !assignable.includes(item))) {
           throw forbidden("Seu perfil não pode atribuir esse perfil.");
         }
       }

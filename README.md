@@ -94,7 +94,7 @@ Definidos com o controle de acesso do plugin `admin()` do Better Auth
 | Perfil | Escopo | Pode |
 | --- | --- | --- |
 | `admin` | tudo | tudo, incluindo usuários e catálogos |
-| `manager` | tudo | áreas, processos e plano de ação (o antigo `user`) e, na aba **5. Usuários** (`/user/novo-usuario`), **vê, registra, edita e redefine a senha** das contas com perfil abaixo do dele (gerente, supervisor e user) |
+| `manager` | tudo | áreas, processos e plano de ação (o antigo `user`) e, na aba **5. Usuários** (`/user/novo-usuario`), **vê e edita** as contas de managers e dos perfis abaixo (gerente, supervisor e user); **registra e redefine a senha** só dos perfis abaixo; troca a própria senha, mas não o próprio perfil |
 | `gerente` | tudo | igual ao manager, mas **não altera o prazo** de ações já cadastradas (define ao criar) |
 | `supervisor` | áreas e processos liberados no cadastro | ver, criar e editar processos e ações; não gerencia áreas nem altera prazos |
 | `user` | áreas e processos liberados no cadastro | ver e editar processos e ações e **criar ações** (plano de ação) nos processos liberados para edição; não cria processos, não exclui, não move de área nem altera prazos de ações já cadastradas |
@@ -103,7 +103,8 @@ O manager recebe `user:create`, `user:list`, `user:update`, `user:set-email`,
 `user:set-password` e `user:set-role` (exigido pelo Better Auth para escolher o
 perfil). Essas permissões valem para qualquer conta no Better Auth, então o hook
 `before` em `src/lib/auth.ts` e as rotas `/api/admin/users*` restringem a conta
-alvo e os perfis atribuídos a `ASSIGNABLE_ROLES.manager`; `/admin/list-users` e
+alvo a `MANAGEABLE_ROLES.manager` (ver e editar) e os perfis atribuídos e a troca
+de senha a `ASSIGNABLE_ROLES.manager` (a própria senha também é permitida); `/admin/list-users` e
 `/admin/set-role` ficam só para admin, e na edição ele só altera nome, e-mail e perfil.
 
 O servidor (`/api/panorama`) recorta o documento pelo escopo e recusa (403)

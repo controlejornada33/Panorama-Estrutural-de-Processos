@@ -2,7 +2,7 @@ import { headers } from "next/headers";
 import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
-import { APP_ROLES, ASSIGNABLE_ROLES, toAppRole } from "@/lib/permissions";
+import { APP_ROLES, MANAGEABLE_ROLES, toAppRole } from "@/lib/permissions";
 import { buildUsersWhere } from "@/lib/admin-users-query";
 
 /**
@@ -14,7 +14,7 @@ import { buildUsersWhere } from "@/lib/admin-users-query";
  *    acessam tudo; supervisor/user, o que foi liberado no cadastro (área sem
  *    processo selecionado = todos os processos da área).
  * Somente quem tem `user:list`. O admin vê todas as contas; os demais (manager)
- * só as contas com os perfis que gerenciam (`ASSIGNABLE_ROLES`).
+ * só as contas com os perfis que gerenciam (`MANAGEABLE_ROLES`).
  */
 
 const PAGE_SIZE_MAX = 100;
@@ -63,7 +63,7 @@ export async function GET(request: Request) {
     select: { role: true },
   });
   const requesterRole = toAppRole(requester?.role);
-  const allowedRoles = requesterRole === "admin" ? undefined : ASSIGNABLE_ROLES[requesterRole];
+  const allowedRoles = requesterRole === "admin" ? undefined : MANAGEABLE_ROLES[requesterRole];
   const visible = allowedRoles ? { role: { in: allowedRoles } } : {};
 
   const where = await buildUsersWhere({ q, role, allowedRoles, areas, processes });

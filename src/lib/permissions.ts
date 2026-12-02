@@ -34,8 +34,9 @@ export const admin = ac.newRole({
 });
 
 /**
- * Todo o Panorama e gestão das contas com perfil abaixo do dele
- * (`ASSIGNABLE_ROLES.manager`): vê, registra, edita e redefine a senha.
+ * Todo o Panorama e gestão de contas: vê e edita managers e perfis abaixo
+ * (`MANAGEABLE_ROLES.manager`); registra e redefine a senha só dos perfis abaixo
+ * (`ASSIGNABLE_ROLES.manager`), além da própria senha.
  * As permissões de `user` abaixo valem para qualquer conta no Better Auth; o
  * hook em `auth.ts` e as APIs `/api/admin/users*` restringem o alvo a esses perfis.
  */
@@ -84,24 +85,46 @@ export const APP_ROLES: AppRole[] = [
 export const DEFAULT_ROLE: AppRole = "user";
 
 /**
- * Perfis cujas contas cada perfil pode ver e gerenciar (lista, registro,
- * edição e senha). Admin: todos.
+ * Perfis que cada perfil pode atribuir (registro e troca de perfil) e cujas
+ * senhas pode redefinir. Admin: todos.
  */
 export const ASSIGNABLE_ROLES: Record<AppRole, AppRole[]> = {
   admin: APP_ROLES,
-  // Só perfis abaixo do manager: ele não vê nem gerencia admin e outros managers.
+  // Só perfis abaixo do manager: ele não cria nem promove admin e managers.
   manager: ["gerente", "supervisor", "user"],
   gerente: [],
   supervisor: [],
   user: [],
 };
 
+/** Perfis cujas contas cada perfil pode ver e editar (inclui o mesmo nível). */
+export const MANAGEABLE_ROLES: Record<AppRole, AppRole[]> = {
+  ...ASSIGNABLE_ROLES,
+  manager: ["manager", ...ASSIGNABLE_ROLES.manager],
+};
+
+/**
+ * Perfis que `viewer` pode escolher ao editar uma conta: os que ele atribui mais
+ * o perfil atual da conta (para salvar sem mudá-lo). Quem não é admin não troca
+ * o próprio perfil.
+ */
+export function editableRoles(viewer: AppRole, target: AppRole, isSelf: boolean): AppRole[] {
+  if (viewer === "admin") return APP_ROLES;
+  if (isSelf) return [target];
+  return APP_ROLES.filter((role) => role === target || ASSIGNABLE_ROLES[viewer].includes(role));
+}
+
+/** Pode redefinir a senha da conta: a própria ou as de perfis que `viewer` atribui. */
+export function canSetPassword(viewer: AppRole, target: AppRole, isSelf: boolean) {
+  return canManageUsers(viewer) && (isSelf || ASSIGNABLE_ROLES[viewer].includes(target));
+}
+
 /** Pode abrir a tela de registro de usuários. */
 export function canRegisterUsers(role: string | null | undefined) {
   return roleCan(role, { user: ["create"] });
 }
 
-/** Pode editar contas e redefinir senhas (admin; manager só nos perfis abaixo dele). */
+/** Pode editar contas e redefinir senhas (o alvo é restrito por `MANAGEABLE_ROLES`/`ASSIGNABLE_ROLES`). */
 export function canManageUsers(role: string | null | undefined) {
   return roleCan(role, { user: ["update", "set-password"] });
 }
@@ -139,9 +162,14 @@ export const ROLE_CAPABILITIES: Record<AppRole, { can: string[]; cannot: string[
     can: [
       "Todas as áreas: cria, edita e exclui áreas, processos e ações",
       "Altera o prazo de ações já cadastradas",
-      "Vê todas as contas e registra usuários (exceto admin)",
+      "Vê e edita contas de managers e perfis abaixo",
+      "Registra usuários e redefine senhas dos perfis abaixo e a própria",
     ],
-    cannot: ["Editar contas ou redefinir senhas", "Gerenciar catálogos"],
+    cannot: [
+      "Ver ou editar contas admin",
+      "Registrar managers ou redefinir a senha de outros managers",
+      "Gerenciar catálogos",
+    ],
   },
   gerente: {
     can: [

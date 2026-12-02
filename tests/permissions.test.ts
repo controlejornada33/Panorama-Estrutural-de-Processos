@@ -1,6 +1,9 @@
 import { describe, expect, test } from "bun:test";
 import {
   ASSIGNABLE_ROLES,
+  MANAGEABLE_ROLES,
+  canSetPassword,
+  editableRoles,
   canManageUsers,
   canRegisterUsers,
   panoramaPermissions,
@@ -379,6 +382,23 @@ describe("registro de usuários", () => {
     expect(ASSIGNABLE_ROLES.manager).not.toContain("manager");
     expect(ASSIGNABLE_ROLES.manager).toEqual(["gerente", "supervisor", "user"]);
     expect(ASSIGNABLE_ROLES.admin).toContain("admin");
+  });
+
+  test("manager vê e edita contas do mesmo nível, sem promover ninguém a manager", () => {
+    expect(MANAGEABLE_ROLES.manager).toEqual(["manager", "gerente", "supervisor", "user"]);
+    expect(editableRoles("manager", "manager", false)).toContain("manager");
+    expect(editableRoles("manager", "gerente", false)).toEqual(["gerente", "supervisor", "user"]);
+    expect(editableRoles("manager", "manager", true)).toEqual(["manager"]);
+    expect(editableRoles("admin", "admin", true)).toContain("manager");
+  });
+
+  test("manager troca a própria senha, mas não a de outro manager ou admin", () => {
+    expect(canSetPassword("manager", "manager", true)).toBe(true);
+    expect(canSetPassword("manager", "manager", false)).toBe(false);
+    expect(canSetPassword("manager", "admin", false)).toBe(false);
+    expect(canSetPassword("manager", "gerente", false)).toBe(true);
+    expect(canSetPassword("gerente", "gerente", true)).toBe(false);
+    expect(canSetPassword("admin", "admin", false)).toBe(true);
   });
 
   test("manager lista, edita e redefine senha (alvo restrito no servidor), mas não bane nem exclui", () => {

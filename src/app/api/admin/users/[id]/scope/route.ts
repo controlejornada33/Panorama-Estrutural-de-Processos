@@ -3,7 +3,7 @@ import { z } from "zod";
 import { auth } from "@/lib/auth";
 import { prisma } from "@/lib/prisma";
 import { emitRealtimeEvent } from "@/lib/realtime";
-import { ASSIGNABLE_ROLES, toAppRole } from "@/lib/permissions";
+import { MANAGEABLE_ROLES, toAppRole } from "@/lib/permissions";
 
 /**
  * Áreas e processos que o admin seleciona no cadastro do usuário (supervisor e user).
@@ -11,7 +11,7 @@ import { ASSIGNABLE_ROLES, toAppRole } from "@/lib/permissions";
  * Área sem processo marcado = todos os processos da área.
  * Cada área/processo liberado tem nível "edit" (editar) ou "view" (só visualizar).
  * Admin lê e grava de qualquer conta. Quem gerencia usuários sem ser admin
- * (ex.: manager) só das contas com perfil que ele gerencia (`ASSIGNABLE_ROLES`).
+ * (ex.: manager) só das contas com perfil que ele gerencia (`MANAGEABLE_ROLES`).
  */
 
 const levelSchema = z.enum(["edit", "view"]);
@@ -40,7 +40,7 @@ async function authorize(targetUserId: string) {
   const canManage = await auth.api.userHasPermission({
     body: { userId: session.user.id, permissions: { user: ["create"] } },
   });
-  if (canManage.success && target && ASSIGNABLE_ROLES[role].includes(toAppRole(target.role))) {
+  if (canManage.success && target && MANAGEABLE_ROLES[role].includes(toAppRole(target.role))) {
     return null;
   }
   return Response.json({ error: "Acesso negado." }, { status: 403 });

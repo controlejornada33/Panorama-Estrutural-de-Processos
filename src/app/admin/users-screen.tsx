@@ -46,9 +46,12 @@ import { FacetedFilter } from "@/components/panorama/faceted-filter";
 import { SelectFilter } from "@/components/panorama/select-filter";
 import {
   ASSIGNABLE_ROLES,
+  MANAGEABLE_ROLES,
   ROLE_LABELS,
   ROLE_SCOPE,
   canManageUsers,
+  canSetPassword,
+  editableRoles,
   toAppRole,
   type AppRole,
 } from "@/lib/permissions";
@@ -227,14 +230,15 @@ function UserRow({
   isSelf,
   access,
   canManage,
-  allowedRoles,
+  viewerRole,
 }: {
   user: ManagedUser;
   isSelf: boolean;
   access: UserAccess;
   canManage: boolean;
-  allowedRoles: AppRole[];
+  viewerRole: AppRole;
 }) {
+  const targetRole = toAppRole(user.role);
   const [success, setSuccess] = useState<string | null>(null);
 
   return (
@@ -279,12 +283,18 @@ function UserRow({
       {canManage ? (
         <TableCell className="text-right">
           <div className="flex flex-wrap items-center justify-end gap-2">
-            <EditUserDialog user={user} roles={allowedRoles} onSuccess={setSuccess} />
-            <ChangePasswordDialog
+            <EditUserDialog
               user={user}
-              isSelf={isSelf}
+              roles={editableRoles(viewerRole, targetRole, isSelf)}
               onSuccess={setSuccess}
             />
+            {canSetPassword(viewerRole, targetRole, isSelf) ? (
+              <ChangePasswordDialog
+                user={user}
+                isSelf={isSelf}
+                onSuccess={setSuccess}
+              />
+            ) : null}
           </div>
         </TableCell>
       ) : null}
@@ -293,9 +303,9 @@ function UserRow({
 }
 
 /**
- * Lista de usuários + registro. O admin edita contas e redefine senhas; quem só
- * registra (ex.: manager) vê todas as contas e cria apenas com os perfis de
- * `ASSIGNABLE_ROLES` (sem admin). O servidor revalida as duas regras.
+ * Lista de usuários + registro. O admin gerencia todas as contas; o manager vê e
+ * edita as de `MANAGEABLE_ROLES` e só registra/redefine senha das de
+ * `ASSIGNABLE_ROLES` (e a própria senha). O servidor revalida as duas regras.
  */
 /** Linhas de carregamento no mesmo formato de `UserRow`. */
 function UserRowsSkeleton({ rows, canManage }: { rows: number; canManage: boolean }) {
@@ -420,7 +430,7 @@ export function UsersScreen({
     [structure, users],
   );
 
-  const roleOptions = allowedRoles.map((role) => ({
+  const roleOptions = MANAGEABLE_ROLES[viewerRole].map((role) => ({
     value: role,
     label: ROLE_LABELS[role],
     color: ROLE_STYLE[role].color,
@@ -487,9 +497,9 @@ export function UsersScreen({
             <p className="max-w-2xl text-sm text-muted-foreground">
               {isAdmin
                 ? "Liste as contas cadastradas, registre novos usuários e redefina a senha de acesso."
-                : `Veja, registre e edite as contas com perfil abaixo do seu (${allowedRoles
+                : `Veja e edite as contas do seu nível e dos perfis abaixo (${allowedRoles
                     .map((role) => ROLE_LABELS[role])
-                    .join(", ")}) e redefina a senha delas.`}
+                    .join(", ")}). Registro e senha valem só para os perfis abaixo, além da sua própria senha.`}
             </p>
           </div>
 
@@ -699,7 +709,7 @@ export function UsersScreen({
                         isSelf={user.id === currentUserId}
                         access={accessByUser.get(user.id) ?? { kind: "all" }}
                         canManage={canManage}
-                        allowedRoles={allowedRoles}
+                        viewerRole={viewerRole}
                       />
                     ))}
                     {isFetchingNextPage ? (
