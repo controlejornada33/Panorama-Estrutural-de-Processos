@@ -17,12 +17,15 @@ import { Status, StatusIndicator, StatusLabel } from "@/components/ui/status";
 import { PanoramaShell } from "@/components/panorama/panorama-shell";
 import { Donut } from "@/components/panorama/donut";
 import { ActionDialog } from "@/components/panorama/action-dialog";
+import { ActionStepsOverview } from "@/components/panorama/action-steps-overview";
 import { StatusIcon } from "@/components/panorama/status";
 import { catalogIds, statusInfo } from "@/lib/panorama/lookup";
 import { computeInsights, type InsightTone } from "@/lib/panorama/insights";
 import { usePanorama } from "@/lib/panorama/store";
 import { readableTextColor } from "@/lib/panorama/colors";
 import {
+  daysUntil,
+  deadlineLabel,
   formatDate,
   formatDateTime,
   formatPercent,
@@ -119,23 +122,6 @@ function AttentionBar({
       </span>
     </Link>
   );
-}
-
-/** Dias entre hoje e a data (negativo = já passou). */
-function daysUntil(isoDate: string, today: string) {
-  const day = 24 * 60 * 60 * 1000;
-  return Math.round(
-    (Date.parse(`${isoDate.slice(0, 10)}T00:00:00`) -
-      Date.parse(`${today}T00:00:00`)) /
-      day,
-  );
-}
-
-function deadlineLabel(days: number) {
-  if (days < 0) return `Atrasada há ${-days} ${pluralize(-days, "dia", "dias")}`;
-  if (days === 0) return "Vence hoje";
-  if (days === 1) return "Vence amanhã";
-  return `Vence em ${days} dias`;
 }
 
 export default function DashboardPage() {
@@ -410,6 +396,24 @@ export default function DashboardPage() {
                 />
                 <div className="min-w-0 flex-1">
                   <p className="text-sm leading-snug">{insight.text}</p>
+                  {insight.actions?.map((action) => {
+                    const title = action.action || action.problem;
+                    return (
+                      <button
+                        key={action.id}
+                        type="button"
+                        title={title}
+                        onClick={() => setActionDialog({ action })}
+                        className="mt-1 flex max-w-full items-center gap-1 text-left text-xs font-semibold text-primary hover:underline"
+                      >
+                        <span className="truncate">
+                          Ver ação {action.id}
+                          {title ? `: ${title}` : ""}
+                        </span>
+                        <span aria-hidden="true">→</span>
+                      </button>
+                    );
+                  })}
                   {insight.createAction && insight.cta ? (
                     <button
                       type="button"
@@ -899,6 +903,12 @@ export default function DashboardPage() {
                 {pluralize(actions.length, "ação cadastrada", "ações cadastradas")}
               </p>
             </div>
+
+            <ActionStepsOverview
+              actions={actions}
+              today={today}
+              onOpenAction={(action) => setActionDialog({ action })}
+            />
           </div>
         </section>
 

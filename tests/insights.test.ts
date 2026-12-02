@@ -8,25 +8,28 @@ const step = (id: string, dueDate: string, extra: Partial<ActionStep> = {}): Act
   id, title: `Etapa ${id}`, responsible: "", dueDate, done: false, notes: "", ...extra,
 });
 
-function run(steps: ActionStep[], extra: Partial<Action> = {}) {
+function compute(steps: ActionStep[], extra: Partial<Action> = {}, copies = 1) {
   const action: Action = {
     id: "A-001", processId: "p1", areaId: "a1", problem: "P", action: "A", responsible: "Ana",
     priority: "media", status: "em-andamento", startDate: "2026-11-25", dueDate: "2027-03-01",
     progress: 0, notes: "", createdAt: "2026-11-25T00:00:00.000Z", steps, ...extra,
   };
-  const insights = computeInsights({
+  return computeInsights({
     areas: [{ id: "a1", name: "Área", color: "#000" }],
     processes: [{
       id: "p1", name: "Processo", areaId: "a1", status: "funcionando", dimensions: [], icon: "layers",
       manager: "Bia", scope: "", updatedAt: "2026-12-01T00:00:00.000Z",
     }],
-    actions: [action],
+    actions: Array.from({ length: copies }, (_, index) => ({ ...action, id: `A-00${index + 1}` })),
     statuses: DEFAULT_CATALOG.statuses,
     dimensionsCatalog: DEFAULT_CATALOG.dimensions,
     today: "2026-12-02",
   });
+}
+
+function run(steps: ActionStep[], extra: Partial<Action> = {}) {
   return new Map(
-    insights.map((item) => [item.key, renderToStaticMarkup(item.text as never).replace(/<[^>]+>/g, "")]),
+    compute(steps, extra).map((item) => [item.key, renderToStaticMarkup(item.text as never).replace(/<[^>]+>/g, "")]),
   );
 }
 
@@ -37,7 +40,7 @@ describe("insights das etapas", () => {
     expect(text).toContain("responsável: Ana");
   });
 
-  test("etapas a vencer em 7 dias e avanço geral", () => {
+  test("etapas a vencer em 7 dias", () => {
     const result = run([
       step("1", "2026-12-01", { done: true }),
       step("2", "2026-12-09"),
@@ -45,12 +48,26 @@ describe("insights das etapas", () => {
     ]);
     expect(result.has("late-steps")).toBe(false);
     expect(result.get("steps-due-soon")).toContain("1 etapa vence");
-    expect(result.get("steps-progress")).toContain("1 de 3 etapas concluídas");
   });
 
   test("concentração de etapas num responsável", () => {
     const list = ["1", "2", "3", "4"].map((id) => step(id, "2027-01-10", { responsible: "Caio" }));
     expect(run(list).get("steps-owner")).toContain("Caio responde por 4 de 4");
+  });
+
+  test("todo insight de etapa leva às ações, sem repetir e com limite", () => {
+    const list = [
+      step("1", "2026-11-30"), step("2", "2026-12-01"), step("3", "2026-12-05"), step("4", "2026-12-06"),
+    ].map((item) => ({ ...item, responsible: "Caio" }));
+    const links = (copies: number) =>
+      compute(list, {}, copies)
+        .filter((item) => item.key.includes("steps"))
+        .map((item) => [item.key, item.actions?.map((action) => action.id), item.cta]);
+    const keys = ["late-steps", "steps-owner", "steps-due-soon"];
+    expect(links(1)).toEqual(keys.map((key) => [key, ["A-001"], undefined]));
+    expect(links(5)).toEqual(
+      keys.map((key) => [key, ["A-001", "A-002", "A-003"], "Mais 2 no plano de ação"]),
+    );
   });
 
   test("sem etapas ou com a ação concluída, não gera insight de etapa", () => {

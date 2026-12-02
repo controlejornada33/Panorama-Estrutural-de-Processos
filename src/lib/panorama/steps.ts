@@ -60,3 +60,24 @@ export function nextStep(steps: ActionStep[]): ActionStep | undefined {
     .filter((step) => !step.done)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
 }
+
+/**
+ * Etapas das ações em aberto: totais e, por ação, a etapa da vez. Ordenado pelo
+ * prazo dessa etapa, então as atrasadas vêm primeiro.
+ */
+export function stepsOverview(actions: Action[], today: string) {
+  const open = actions.filter((action) => action.status !== "concluida");
+  const steps = open.flatMap((action) => action.steps);
+  return {
+    rows: open
+      .flatMap((action) => {
+        const next = nextStep(action.steps);
+        return next ? [{ action, next }] : [];
+      })
+      .sort((a, b) => a.next.dueDate.localeCompare(b.next.dueDate)),
+    total: steps.length,
+    done: steps.filter((step) => step.done).length,
+    late: steps.filter((step) => isStepLate(step, today)).length,
+    withoutSteps: open.filter((action) => action.steps.length === 0).length,
+  };
+}

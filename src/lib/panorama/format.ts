@@ -54,3 +54,21 @@ export function formatPercent(value: number) {
 export function pluralize(count: number, singular: string, plural: string) {
   return count === 1 ? singular : plural;
 }
+
+/** Dias entre hoje e a data (negativo = já passou). */
+export function daysUntil(isoDate: string, today: string) {
+  const day = 24 * 60 * 60 * 1000;
+  return Math.round(
+    (Date.parse(`${isoDate.slice(0, 10)}T00:00:00`) -
+      Date.parse(`${today}T00:00:00`)) /
+      day,
+  );
+}
+
+/** "Atrasada há 2 dias", a partir do resultado de `daysUntil`. */
+export function deadlineLabel(days: number) {
+  if (days < 0) return `Atrasada há ${-days} ${pluralize(-days, "dia", "dias")}`;
+  if (days === 0) return "Vence hoje";
+  if (days === 1) return "Vence amanhã";
+  return `Vence em ${days} dias`;
+}

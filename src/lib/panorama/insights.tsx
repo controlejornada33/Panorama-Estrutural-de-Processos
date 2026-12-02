@@ -21,6 +21,8 @@ export type Insight = {
   cta?: string;
   /** Ação rápida: criar uma ação já vinculada ao processo. */
   createAction?: { processId: string; areaId: string };
+  /** Ações de que o insight trata: cada uma vira um botão que abre a ação. */
+  actions?: Action[];
 };
 
 const TONE_ORDER: Record<InsightTone, number> = {
@@ -38,6 +40,8 @@ const DIMENSION_FOCUS: Record<string, string> = {
 };
 
 const MAX_INSIGHTS = 9;
+/** Botões de ação por insight; o restante fica no link para o plano. */
+const MAX_ACTION_LINKS = 3;
 const STALE_DAYS = 30;
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -185,8 +189,17 @@ export function computeInsights({
     .sort((x, y) => x.step.dueDate.localeCompare(y.step.dueDate));
   const stepNames = (rows: typeof openSteps) =>
     listNames(rows.map(({ action, step }) => `${step.title} (${action.id})`));
-  const actionHref = (a: Action) =>
-    `/user/plano-de-acao?area=${encodeURIComponent(a.areaId)}&process=${encodeURIComponent(a.processId)}`;
+  /** Ações do insight, sem repetir; passando do limite, inclui o link para o plano. */
+  const actionLinks = (list: Action[]): Pick<Insight, "actions" | "href" | "cta"> => {
+    const unique = [...new Set(list)];
+    const rest = unique.length - MAX_ACTION_LINKS;
+    return {
+      actions: unique.slice(0, MAX_ACTION_LINKS),
+      ...(rest > 0
+        ? { href: "/user/plano-de-acao", cta: `Mais ${rest} no plano de ação` }
+        : {}),
+    };
+  };
 
   const lateSteps = openSteps.filter(({ step }) => isStepLate(step, today));
   if (lateSteps.length > 0) {
@@ -208,8 +221,7 @@ export function computeInsights({
             <strong>{stepNames(lateSteps)}</strong>.
           </>
         ),
-      href: lateSteps.length === 1 ? actionHref(first.action) : "/user/plano-de-acao",
-      cta: lateSteps.length === 1 ? "Ver ação" : "Ver plano de ação",
+      ...actionLinks(lateSteps.map(({ action }) => action)),
     });
   }
 
@@ -358,6 +370,9 @@ export function computeInsights({
             de sobrecarga.
           </>
         ),
+        ...actionLinks(
+          openSteps.filter(({ owner }) => owner === top[0]).map(({ action }) => action),
+        ),
       });
     }
   }
@@ -398,29 +413,7 @@ export function computeInsights({
           7 dias: <strong>{stepNames(stepsDueSoon)}</strong>.
         </>
       ),
-      href: "/user/plano-de-acao",
-      cta: "Ver plano de ação",
-    });
-  }
-
-  // 7c. Avanço geral das etapas das ações em aberto.
-  const totalSteps = openActions.reduce((sum, a) => sum + a.steps.length, 0);
-  if (totalSteps > 0) {
-    const doneSteps = totalSteps - openSteps.length;
-    const withSteps = openActions.filter((a) => a.steps.length > 0).length;
-    insights.push({
-      key: "steps-progress",
-      tone: "info",
-      text: (
-        <>
-          <strong>
-            {doneSteps} de {totalSteps}
-          </strong>{" "}
-          {pluralize(totalSteps, "etapa concluída", "etapas concluídas")} (
-          {formatPercent(percent(doneSteps, totalSteps))}) em {withSteps}{" "}
-          {pluralize(withSteps, "ação em aberto", "ações em aberto")}.
-        </>
-      ),
+      ...actionLinks(stepsDueSoon.map(({ action }) => action)),
     });
   }
 

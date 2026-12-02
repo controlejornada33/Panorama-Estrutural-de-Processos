@@ -1,7 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import { panoramaDataSchema } from "../src/lib/panorama/schema";
-import { applySteps, isStepLate, nextStep, stepsError } from "../src/lib/panorama/steps";
-import type { ActionStatus, ActionStep } from "../src/lib/panorama/types";
+import { applySteps, isStepLate, nextStep, stepsError, stepsOverview } from "../src/lib/panorama/steps";
+import type { Action, ActionStatus, ActionStep } from "../src/lib/panorama/types";
 
 function steps(...done: boolean[]): ActionStep[] {
   return done.map((value, index) => ({
@@ -54,6 +54,30 @@ describe("prazos das etapas", () => {
     expect(isStepLate({ ...open, done: true }, "2026-12-11")).toBe(false);
     expect(nextStep(steps(true, false, false))?.id).toBe("s1");
     expect(nextStep(steps(true))).toBeUndefined();
+  });
+});
+
+describe("stepsOverview", () => {
+  const action = (id: string, list: ActionStep[], status: ActionStatus = "em-andamento"): Action => ({
+    id, processId: "p", areaId: "a", problem: "", action: "", responsible: "", priority: "alta",
+    status, startDate: "", dueDate: "", progress: 0, notes: "", createdAt: "x", steps: list,
+  });
+
+  test("soma só ações em aberto e ordena pela etapa da vez", () => {
+    const result = stepsOverview(
+      [
+        action("A-001", steps(true, true, false)), // próxima: 12/12
+        action("A-002", steps(false, false)), // próxima: 10/12 (atrasada)
+        action("A-003", []),
+        action("A-004", steps(true), "concluida"),
+      ],
+      "2026-12-11",
+    );
+    expect(result.rows.map((row) => [row.action.id, row.next.id])).toEqual([
+      ["A-002", "s0"],
+      ["A-001", "s2"],
+    ]);
+    expect(result).toMatchObject({ total: 5, done: 2, late: 1, withoutSteps: 1 });
   });
 });
 
