@@ -280,6 +280,10 @@ function PeopleInput({
   );
 }
 
+/** Cores de "Atual" e "Objetivo" nos cartões do celular. */
+const CURRENT_TEXT = "text-blue-700 dark:text-blue-300";
+const TARGET_TEXT = "text-violet-700 dark:text-violet-300";
+
 const STICKY = "sticky left-0 z-10 min-w-40 max-w-40 sm:min-w-64 sm:max-w-80";
 
 export default function PessoasPage() {
@@ -656,7 +660,9 @@ export default function PessoasPage() {
                           </h3>
                           <div className="shrink-0 text-right text-xs font-semibold">
                             <p className="tabular-nums">
-                              {areaTotals.current} de {areaTotals.target}
+                              <span className={CURRENT_TEXT}>Atual {areaTotals.current}</span>
+                              {" · "}
+                              <span className={TARGET_TEXT}>Objetivo {areaTotals.target}</span>
                             </p>
                             <TotalsSummary totals={areaTotals} />
                           </div>
@@ -729,26 +735,38 @@ export default function PessoasPage() {
                                       onManage={() => setShiftsOpen(true)}
                                     />
                                   ) : null}
-                                  <span className="ml-auto text-muted-foreground">
-                                    Atual{" "}
-                                    <strong className="text-foreground tabular-nums">
-                                      {row.current}
-                                    </strong>
+                                </div>
+
+                                {/* Azul = atual, roxo = objetivo: distinguíveis num relance. */}
+                                <div className="grid grid-cols-2 gap-2 text-sm font-semibold">
+                                  <span
+                                    className={cn(
+                                      "flex min-h-12 items-center justify-between gap-2 rounded-lg border border-blue-600/30 bg-blue-600/10 px-3",
+                                      CURRENT_TEXT,
+                                    )}
+                                  >
+                                    Atual
+                                    <strong className="text-lg tabular-nums">{row.current}</strong>
                                   </span>
-                                  <span className="flex items-center gap-2 pr-1 text-muted-foreground">
+                                  <span
+                                    className={cn(
+                                      "flex min-h-12 items-center justify-between gap-2 rounded-lg border border-violet-600/30 bg-violet-600/10 pr-1 pl-3",
+                                      TARGET_TEXT,
+                                    )}
+                                  >
                                     Objetivo
                                     {editable && permissions.headcount.updateTarget ? (
                                       <PeopleInput
                                         value={row.target}
                                         label={`Objetivo de pessoas em ${name}`}
                                         column="target"
-                                        className="h-10 text-foreground"
+                                        className="h-10 bg-card text-lg font-bold"
                                         onSave={(target) =>
                                           saveChange({ processId: row.processId, target })
                                         }
                                       />
                                     ) : (
-                                      <strong className="text-foreground tabular-nums">
+                                      <strong className="pr-2 text-lg tabular-nums">
                                         {row.target ?? "–"}
                                       </strong>
                                     )}
@@ -765,7 +783,9 @@ export default function PessoasPage() {
                     <span>{hasFilters ? "Total filtrado" : "Total geral"}</span>
                     <div className="text-right text-xs">
                       <p className="tabular-nums">
-                        {filteredTotals.current} de {filteredTotals.target}
+                        <span className={CURRENT_TEXT}>Atual {filteredTotals.current}</span>
+                        {" · "}
+                        <span className={TARGET_TEXT}>Objetivo {filteredTotals.target}</span>
                       </p>
                       <TotalsSummary totals={filteredTotals} />
                     </div>
