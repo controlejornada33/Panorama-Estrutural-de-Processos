@@ -127,7 +127,8 @@ export function AppHeader({
   }
 
   function renderNav() {
-    return links.map(({ key, href, label, icon: Icon }) => {
+    const isApp = variant === "app";
+    return links.map(({ key, href, label, shortLabel, icon: Icon }) => {
       const active = isActive(key, href);
 
       return (
@@ -137,13 +138,22 @@ export function AppHeader({
           aria-current={active ? "page" : undefined}
           className={cn(
             "inline-flex h-8 items-center gap-2 rounded-md px-3 text-sm font-medium whitespace-nowrap no-underline outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/40",
+            isApp && "px-2 xl:px-3",
             active
               ? "bg-white/15 text-navy-foreground"
               : "text-navy-foreground/70 hover:bg-white/10 hover:text-navy-foreground",
           )}
         >
-          <Icon className="size-4" />
-          {label}
+          <Icon className={cn("size-4", isApp && "hidden xl:block")} />
+          {isApp ? (
+            // As abas do app só cabem por extenso em telas largas.
+            <>
+              <span className="2xl:hidden">{shortLabel}</span>
+              <span className="hidden 2xl:inline">{label}</span>
+            </>
+          ) : (
+            label
+          )}
         </Link>
       );
     });
