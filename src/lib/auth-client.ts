@@ -17,6 +17,9 @@ export const authClient = createAuthClient({
     ? {
         baseURL: API_BASE_URL,
         fetchOptions: {
+          // O padrão do Better Auth é "include", que o WebView bloqueia sem
+          // `Access-Control-Allow-Credentials` (o CORS do `proxy.ts` não usa cookies).
+          credentials: "omit" as const,
           auth: { type: "Bearer" as const, token: () => getAuthToken() ?? "" },
           onSuccess: (context: { response: Response }) => {
             const token = context.response.headers.get("set-auth-token");
