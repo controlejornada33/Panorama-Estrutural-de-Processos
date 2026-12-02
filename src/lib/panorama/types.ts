@@ -37,6 +37,7 @@ export type ActionStep = {
   responsible: string;
   dueDate: string;
   done: boolean;
+  notes: string;
 };
 
 export type Action = {

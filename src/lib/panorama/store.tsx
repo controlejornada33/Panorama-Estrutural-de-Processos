@@ -93,6 +93,7 @@ function cleanActionInput(input: ActionInput): ActionInput {
       ...step,
       title: step.title.trim(),
       responsible: step.responsible.trim(),
+      notes: step.notes.trim(),
     })),
   });
 }
@@ -611,7 +612,7 @@ export function PanoramaProvider({
         action.steps
           .map(
             (step) =>
-              `${step.done ? "[x]" : "[ ]"} ${step.title} (${formatDate(step.dueDate)})`,
+              `${step.done ? "[x]" : "[ ]"} ${step.title} (${formatDate(step.dueDate)})${step.notes ? ` - ${step.notes}` : ""}`,
           )
           .join(" | "),
         action.notes,

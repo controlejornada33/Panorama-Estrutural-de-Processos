@@ -190,6 +190,7 @@ model ActionStep {
   responsible String
   dueDate     String
   done        Boolean @default(false)
+  notes       String  @default("")
   order       Int     @default(0)
 
   @@id([actionId, id])

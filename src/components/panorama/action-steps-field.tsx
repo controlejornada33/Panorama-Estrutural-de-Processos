@@ -1,10 +1,12 @@
 "use client";
 
-import { Plus, Trash2 } from "lucide-react";
+import { useState } from "react";
+import { MessageSquarePlus, Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
+import { Textarea } from "@/components/ui/textarea";
 import { todayISO } from "@/lib/panorama/format";
 import { isStepLate } from "@/lib/panorama/steps";
 import { uid } from "@/lib/panorama/store";
@@ -36,11 +38,17 @@ export function ActionStepsField({
   errors: Record<string, string>;
 }) {
   const today = todayISO();
+  /** Etapas com o campo de observações aberto, mesmo que vazio. */
+  const [openNotes, setOpenNotes] = useState<Set<string>>(new Set());
   const done = steps.filter((step) => step.done).length;
   const hasLocked = !canChangeSaved && steps.some((step) => savedIds.has(step.id));
 
   function update(id: string, patch: Partial<ActionStep>) {
     onChange(steps.map((step) => (step.id === id ? { ...step, ...patch } : step)));
+  }
+
+  function showNotes(id: string) {
+    setOpenNotes((current) => (current.has(id) ? current : new Set(current).add(id)));
   }
 
   return (
@@ -142,6 +150,35 @@ export function ActionStepsField({
                     Etapa atrasada
                   </p>
                 ) : null}
+                {step.notes || openNotes.has(step.id) ? (
+                  <label className="mt-2 grid gap-1">
+                    <span className="text-xs text-muted-foreground">Observações</span>
+                    <Textarea
+                      value={step.notes}
+                      maxLength={2000}
+                      disabled={readOnly}
+                      // Recém-aberto pelo botão: já começa a digitar.
+                      autoFocus={!step.notes}
+                      // Mantém o campo visível se o texto for apagado.
+                      onFocus={() => showNotes(step.id)}
+                      onChange={(event) => update(step.id, { notes: event.target.value })}
+                      placeholder="Observações ou evidências desta etapa"
+                      aria-label={`Observações da ${label}`}
+                    />
+                  </label>
+                ) : readOnly ? null : (
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="sm"
+                    className="mt-1 text-muted-foreground"
+                    onClick={() => showNotes(step.id)}
+                    aria-label={`Adicionar observação à ${label}`}
+                  >
+                    <MessageSquarePlus data-icon="inline-start" />
+                    Adicionar observação
+                  </Button>
+                )}
               </li>
             );
           })}
@@ -164,7 +201,14 @@ export function ActionStepsField({
           onClick={() =>
             onChange([
               ...steps,
-              { id: uid("step"), title: "", responsible: "", dueDate: "", done: false },
+              {
+                id: uid("step"),
+                title: "",
+                responsible: "",
+                dueDate: "",
+                done: false,
+                notes: "",
+              },
             ])
           }
         >

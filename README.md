@@ -116,10 +116,10 @@ quem não atua diretamente no processo, mas precisa acompanhá-lo). O processo
 que um supervisor cria numa área limitada fica liberado para ele. O acesso
 não tem relação com o campo **Gestor** do processo.
 **Etapas do plano de ação** (tabela `action_step`): cada ação pode ser dividida em
-etapas com nome, responsável opcional, prazo limite e conclusão. O prazo fica entre
+etapas com nome, responsável opcional, prazo limite, conclusão e observações. O prazo fica entre
 o início e o prazo limite da ação. Com etapas, o % e a conclusão da ação são
-calculados por elas (`src/lib/panorama/steps.ts`). Quem edita a ação cria, renomeia
-e conclui etapas; mudar o prazo ou excluir uma etapa já salva exige
+calculados por elas (`src/lib/panorama/steps.ts`). Quem edita a ação cria, renomeia,
+conclui e comenta etapas; mudar o prazo ou excluir uma etapa já salva exige
 `action:update-due-date` (admin e manager).
 
 A migração `user_roles_scope` converte os usuários `user` existentes em `manager`.

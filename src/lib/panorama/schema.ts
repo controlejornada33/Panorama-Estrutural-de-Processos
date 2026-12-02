@@ -32,6 +32,8 @@ const actionStepSchema = z.object({
   responsible: z.string().max(200),
   dueDate: z.iso.date(),
   done: z.boolean(),
+  // Ausente em clientes antigos: o servidor mantém a observação salva.
+  notes: z.string().max(2000).optional(),
 });
 
 const actionSchema = z.object({

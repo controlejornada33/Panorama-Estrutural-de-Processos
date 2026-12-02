@@ -157,6 +157,7 @@ export async function PUT(request: Request) {
             responsible: step.responsible,
             dueDate: step.dueDate,
             done: step.done,
+            notes: step.notes,
             order: index,
           })),
         ),

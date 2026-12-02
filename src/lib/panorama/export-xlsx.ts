@@ -32,7 +32,7 @@ const COLUMN_WIDTHS = [
   { width: 40 },
 ];
 
-const STEP_HEADERS = ["ID da ação", "Etapa", "Responsável", "Prazo", "Situação"];
+const STEP_HEADERS = ["ID da ação", "Etapa", "Responsável", "Prazo", "Situação", "Observações"];
 
 const STEP_COLUMN_WIDTHS = [
   { width: 12 },
@@ -40,6 +40,7 @@ const STEP_COLUMN_WIDTHS = [
   { width: 20 },
   { width: 13 },
   { width: 14 },
+  { width: 40 },
 ];
 
 function headerCell(value: string) {
@@ -88,6 +89,7 @@ export async function exportActionsXlsx(
         step.responsible || action.responsible,
         new Date(`${step.dueDate}T00:00:00`),
         step.done ? "Concluída" : isStepLate(step, today) ? "Atrasada" : "Em aberto",
+        step.notes,
       ]),
     ),
   ];

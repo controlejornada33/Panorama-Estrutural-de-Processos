@@ -37,7 +37,7 @@ const DIMENSION_FOCUS: Record<string, string> = {
   t: "sistemas e automações",
 };
 
-const MAX_INSIGHTS = 6;
+const MAX_INSIGHTS = 9;
 const STALE_DAYS = 30;
 const DAY = 24 * 60 * 60 * 1000;
 
@@ -171,28 +171,45 @@ export function computeInsights({
     });
   }
 
-  // 2b. Etapas vencidas em ações que ainda estão no prazo.
-  const lateSteps = openActions
-    .filter((a) => !overdue.includes(a))
+  // 2b. Etapas vencidas (mesmo que a ação ainda esteja no prazo).
+  const openSteps = openActions
     .flatMap((a) =>
-      a.steps.filter((step) => isStepLate(step, today)).map((step) => ({ a, step })),
-    );
+      a.steps
+        .filter((step) => !step.done)
+        .map((step) => ({
+          action: a,
+          step,
+          owner: step.responsible.trim() || a.responsible.trim(),
+        })),
+    )
+    .sort((x, y) => x.step.dueDate.localeCompare(y.step.dueDate));
+  const stepNames = (rows: typeof openSteps) =>
+    listNames(rows.map(({ action, step }) => `${step.title} (${action.id})`));
+  const actionHref = (a: Action) =>
+    `/user/plano-de-acao?area=${encodeURIComponent(a.areaId)}&process=${encodeURIComponent(a.processId)}`;
+
+  const lateSteps = openSteps.filter(({ step }) => isStepLate(step, today));
   if (lateSteps.length > 0) {
+    const [first] = lateSteps;
+    const late = -daysBetween(today, first.step.dueDate);
     insights.push({
       key: "late-steps",
       tone: "bad",
-      text: (
-        <>
-          <strong>{lateSteps.length}</strong>{" "}
-          {pluralize(lateSteps.length, "etapa passou", "etapas passaram")} do prazo:{" "}
-          <strong>
-            {listNames(lateSteps.map(({ a, step }) => `${step.title} (${a.id})`))}
-          </strong>
-          .
-        </>
-      ),
-      href: "/user/plano-de-acao",
-      cta: "Ver plano de ação",
+      text:
+        lateSteps.length === 1 ? (
+          <>
+            A etapa <strong>{first.step.title}</strong> ({first.action.id}) passou do
+            prazo há <strong>{late}</strong> {pluralize(late, "dia", "dias")}
+            {first.owner ? ` · responsável: ${first.owner}` : ""}.
+          </>
+        ) : (
+          <>
+            <strong>{lateSteps.length}</strong> etapas passaram do prazo:{" "}
+            <strong>{stepNames(lateSteps)}</strong>.
+          </>
+        ),
+      href: lateSteps.length === 1 ? actionHref(first.action) : "/user/plano-de-acao",
+      cta: lateSteps.length === 1 ? "Ver ação" : "Ver plano de ação",
     });
   }
 
@@ -293,6 +310,7 @@ export function computeInsights({
   }
 
   // 6. Concentração de ações em aberto num único responsável.
+  let overloadedOwner = "";
   if (openActions.length >= 4) {
     const byOwner = new Map<string, number>();
     for (const a of openActions) {
@@ -301,6 +319,7 @@ export function computeInsights({
     }
     const top = [...byOwner.entries()].sort((a, b) => b[1] - a[1])[0];
     if (top && top[1] / openActions.length >= 0.5) {
+      overloadedOwner = top[0];
       insights.push({
         key: "owner",
         tone: "warn",
@@ -312,6 +331,31 @@ export function computeInsights({
             </strong>{" "}
             ações em aberto ({formatPercent(percent(top[1], openActions.length))}
             ): risco de sobrecarga.
+          </>
+        ),
+      });
+    }
+  }
+
+  // 6b. Concentração de etapas em aberto num único responsável (se já não foi citado acima).
+  if (openSteps.length >= 4) {
+    const byOwner = new Map<string, number>();
+    for (const { owner } of openSteps) {
+      if (owner) byOwner.set(owner, (byOwner.get(owner) ?? 0) + 1);
+    }
+    const top = [...byOwner.entries()].sort((a, b) => b[1] - a[1])[0];
+    if (top && top[0] !== overloadedOwner && top[1] / openSteps.length >= 0.5) {
+      insights.push({
+        key: "steps-owner",
+        tone: "warn",
+        text: (
+          <>
+            <strong>{top[0]}</strong> responde por{" "}
+            <strong>
+              {top[1]} de {openSteps.length}
+            </strong>{" "}
+            etapas em aberto ({formatPercent(percent(top[1], openSteps.length))}): risco
+            de sobrecarga.
           </>
         ),
       });
@@ -333,6 +377,48 @@ export function computeInsights({
           <strong>{dueSoon.length}</strong>{" "}
           {pluralize(dueSoon.length, "ação vence", "ações vencem")} nos próximos
           7 dias: <strong>{listNames(dueSoon.map((a) => a.id))}</strong>.
+        </>
+      ),
+    });
+  }
+
+  // 7b. Etapas que vencem na próxima semana.
+  const stepsDueSoon = openSteps.filter(({ step }) => {
+    const days = daysBetween(today, step.dueDate);
+    return days >= 0 && days <= 7;
+  });
+  if (stepsDueSoon.length > 0) {
+    insights.push({
+      key: "steps-due-soon",
+      tone: "info",
+      text: (
+        <>
+          <strong>{stepsDueSoon.length}</strong>{" "}
+          {pluralize(stepsDueSoon.length, "etapa vence", "etapas vencem")} nos próximos
+          7 dias: <strong>{stepNames(stepsDueSoon)}</strong>.
+        </>
+      ),
+      href: "/user/plano-de-acao",
+      cta: "Ver plano de ação",
+    });
+  }
+
+  // 7c. Avanço geral das etapas das ações em aberto.
+  const totalSteps = openActions.reduce((sum, a) => sum + a.steps.length, 0);
+  if (totalSteps > 0) {
+    const doneSteps = totalSteps - openSteps.length;
+    const withSteps = openActions.filter((a) => a.steps.length > 0).length;
+    insights.push({
+      key: "steps-progress",
+      tone: "info",
+      text: (
+        <>
+          <strong>
+            {doneSteps} de {totalSteps}
+          </strong>{" "}
+          {pluralize(totalSteps, "etapa concluída", "etapas concluídas")} (
+          {formatPercent(percent(doneSteps, totalSteps))}) em {withSteps}{" "}
+          {pluralize(withSteps, "ação em aberto", "ações em aberto")}.
         </>
       ),
     });

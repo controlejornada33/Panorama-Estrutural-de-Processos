@@ -91,6 +91,7 @@ export async function readPanoramaDocument(): Promise<PanoramaData> {
         responsible: step.responsible,
         dueDate: step.dueDate,
         done: step.done,
+        notes: step.notes,
       })),
       createdAt: action.createdAt.toISOString(),
     })),

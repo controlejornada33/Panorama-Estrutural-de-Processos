@@ -377,6 +377,7 @@ describe("etapas da ação", () => {
     responsible: "",
     dueDate: "2026-11-15",
     done: false,
+    notes: "",
     ...extra,
   });
   const withSteps = (steps: ActionStep[]): PanoramaData => ({
@@ -392,6 +393,7 @@ describe("etapas da ação", () => {
       const check = (steps: ActionStep[]) =>
         validateChanges(scopeDocument(saved, viewer), scopeDocument(withSteps(steps), viewer), viewer);
       expect(check([step("s1", { done: true, title: "Novo nome" }), step("s2")])).toBeNull();
+      expect(check([step("s1", { notes: "Aguardando fornecedor" })])).toBeNull();
       expect(check([step("s1", { dueDate: "2026-11-20" })])).toContain("prazo das etapas");
       expect(check([])).toContain("excluir etapas");
       // Excluir e recriar não serve de atalho para trocar o prazo.
@@ -410,6 +412,8 @@ describe("etapas da ação", () => {
     const before = scopeDocument(saved, viewer);
     const after = scopeDocument(withSteps([step("s1", { done: true })]), viewer);
     expect(validateChanges(before, after, viewer)).toContain("somente para visualizar");
+    const commented = scopeDocument(withSteps([step("s1", { notes: "x" })]), viewer);
+    expect(validateChanges(before, commented, viewer)).toContain("somente para visualizar");
   });
 
   test("prazo fora do período da ação é recusado", () => {
@@ -427,6 +431,21 @@ describe("etapas da ação", () => {
       actions: saved.actions.map((item) => ({ ...item, steps: undefined })),
     };
     expect(withSavedSteps(saved, incoming)).toEqual(saved);
+  });
+
+  test("cliente antigo (etapas sem notes) não apaga as observações", () => {
+    const commented = withSteps([step("s1", { notes: "Evidência" })]);
+    const send = (notes?: string) =>
+      withSavedSteps(commented, {
+        ...commented,
+        actions: commented.actions.map((item) => ({
+          ...item,
+          steps: item.steps.map((entry) => ({ ...entry, notes })),
+        })),
+      });
+    expect(send()).toEqual(commented);
+    // Texto vazio é remoção de verdade.
+    expect(send("")).toEqual(withSteps([step("s1")]));
   });
 
   test("merge de escopo preserva etapas dentro e fora do recorte", () => {

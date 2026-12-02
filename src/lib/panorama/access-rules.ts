@@ -132,7 +132,8 @@ function sameSteps(a: ActionStep[], b: ActionStep[]) {
         step.title === other.title &&
         step.responsible === other.responsible &&
         step.dueDate === other.dueDate &&
-        step.done === other.done
+        step.done === other.done &&
+        step.notes === other.notes
       );
     })
   );
@@ -155,12 +156,14 @@ function sameAction(a: Action, b: Action) {
   );
 }
 
-/** Documento recebido do cliente: `steps` pode faltar em versões antigas. */
+/** Documento recebido do cliente: `steps` e as `notes` delas podem faltar em versões antigas. */
 export type IncomingPanoramaData = Omit<PanoramaData, "actions"> & {
-  actions: (Omit<Action, "steps"> & { steps?: ActionStep[] })[];
+  actions: (Omit<Action, "steps"> & {
+    steps?: (Omit<ActionStep, "notes"> & { notes?: string })[];
+  })[];
 };
 
-/** Completa ações enviadas sem `steps` com as etapas salvas, para não apagá-las. */
+/** Completa o que veio sem `steps` ou sem `notes` com o que está salvo, para não apagá-lo. */
 export function withSavedSteps(
   before: PanoramaData,
   incoming: IncomingPanoramaData,
@@ -168,10 +171,18 @@ export function withSavedSteps(
   const saved = byId(before.actions);
   return {
     ...incoming,
-    actions: incoming.actions.map((action) => ({
-      ...action,
-      steps: action.steps ?? saved.get(action.id)?.steps ?? [],
-    })),
+    actions: incoming.actions.map((action) => {
+      const savedSteps = saved.get(action.id)?.steps ?? [];
+      const savedById = byId(savedSteps);
+      return {
+        ...action,
+        steps:
+          action.steps?.map((step) => ({
+            ...step,
+            notes: step.notes ?? savedById.get(step.id)?.notes ?? "",
+          })) ?? savedSteps,
+      };
+    }),
   };
 }
 

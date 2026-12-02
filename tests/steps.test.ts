@@ -10,6 +10,7 @@ function steps(...done: boolean[]): ActionStep[] {
     responsible: "",
     dueDate: `2026-12-1${index}`,
     done: value,
+    notes: "",
   }));
 }
 
@@ -78,5 +79,6 @@ describe("schema", () => {
     expect(parse([item, item])).toBe(false);
     expect(parse([{ ...item, title: "  " }])).toBe(false);
     expect(parse([{ ...item, dueDate: "" }])).toBe(false);
+    expect(parse([{ ...item, notes: "x".repeat(2001) }])).toBe(false);
   });
 });
