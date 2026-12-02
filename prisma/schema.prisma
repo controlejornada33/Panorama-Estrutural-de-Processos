@@ -13,13 +13,13 @@ datasource db {
 }
 
 model User {
-  id            String    @id
+  id            String        @id
   name          String
   email         String
-  emailVerified Boolean   @default(false)
+  emailVerified Boolean       @default(false)
   image         String?
-  createdAt     DateTime  @default(now())
-  updatedAt     DateTime  @updatedAt
+  createdAt     DateTime      @default(now())
+  updatedAt     DateTime      @updatedAt
   sessions      Session[]
   accounts      Account[]
   areaScopes    UserArea[]
@@ -132,9 +132,9 @@ model Area {
 }
 
 model Process {
-  id         String              @id
+  id         String             @id
   areaId     String
-  area       Area                @relation(fields: [areaId], references: [id], onDelete: Cascade)
+  area       Area               @relation(fields: [areaId], references: [id], onDelete: Cascade)
   name       String
   status     String
   icon       String
@@ -158,11 +158,11 @@ model ProcessDimension {
 }
 
 model Action {
-  id          String   @id
+  id          String       @id
   areaId      String
   processId   String
-  area        Area     @relation(fields: [areaId], references: [id], onDelete: Cascade)
-  process     Process  @relation(fields: [processId], references: [id], onDelete: Cascade)
+  area        Area         @relation(fields: [areaId], references: [id], onDelete: Cascade)
+  process     Process      @relation(fields: [processId], references: [id], onDelete: Cascade)
   problem     String
   action      String
   responsible String
@@ -173,10 +173,27 @@ model Action {
   progress    Int
   notes       String
   createdAt   DateTime
+  steps       ActionStep[]
 
   @@index([areaId])
   @@index([processId])
   @@map("action")
+}
+
+/// Etapas de uma ação, cada uma com seu prazo limite.
+model ActionStep {
+  id          String
+  actionId    String
+  action      Action  @relation(fields: [actionId], references: [id], onDelete: Cascade)
+  title       String
+  /// Vazio = o responsável da ação.
+  responsible String
+  dueDate     String
+  done        Boolean @default(false)
+  order       Int     @default(0)
+
+  @@id([actionId, id])
+  @@map("action_step")
 }
 
 /// Relógio global do documento (atualizado a cada escrita).

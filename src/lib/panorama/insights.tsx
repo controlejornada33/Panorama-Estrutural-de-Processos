@@ -1,6 +1,7 @@
 import type { ReactNode } from "react";
 import { dimensionInfo, statusInfo } from "@/lib/panorama/lookup";
 import { formatPercent, percent, pluralize } from "@/lib/panorama/format";
+import { isStepLate } from "@/lib/panorama/steps";
 import type {
   Action,
   Area,
@@ -167,6 +168,31 @@ export function computeInsights({
         ),
       href: "/user/plano-de-acao?status=atrasada",
       cta: "Ver atrasadas",
+    });
+  }
+
+  // 2b. Etapas vencidas em ações que ainda estão no prazo.
+  const lateSteps = openActions
+    .filter((a) => !overdue.includes(a))
+    .flatMap((a) =>
+      a.steps.filter((step) => isStepLate(step, today)).map((step) => ({ a, step })),
+    );
+  if (lateSteps.length > 0) {
+    insights.push({
+      key: "late-steps",
+      tone: "bad",
+      text: (
+        <>
+          <strong>{lateSteps.length}</strong>{" "}
+          {pluralize(lateSteps.length, "etapa passou", "etapas passaram")} do prazo:{" "}
+          <strong>
+            {listNames(lateSteps.map(({ a, step }) => `${step.title} (${a.id})`))}
+          </strong>
+          .
+        </>
+      ),
+      href: "/user/plano-de-acao",
+      cta: "Ver plano de ação",
     });
   }
 

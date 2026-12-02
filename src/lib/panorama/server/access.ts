@@ -12,6 +12,7 @@ export {
   restrictedAreaIds,
   scopeDocument,
   validateChanges,
+  withSavedSteps,
   type PanoramaAccess,
 } from "@/lib/panorama/access-rules";
 

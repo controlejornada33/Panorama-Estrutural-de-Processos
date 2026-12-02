@@ -29,6 +29,8 @@ import type {
   SupportDimension,
 } from "./types";
 import { dimensionInfo, statusInfo } from "./lookup";
+import { formatDate } from "./format";
+import { applySteps } from "./steps";
 import { apiFetch } from "@/lib/api";
 
 const QUERY_KEY = ["panorama-data"] as const;
@@ -73,10 +75,26 @@ function nowIso() {
   return new Date().toISOString();
 }
 
-function uid(prefix: string) {
+export function uid(prefix: string) {
   return `${prefix}-${Date.now().toString(36)}-${Math.random()
     .toString(36)
     .slice(2, 8)}`;
+}
+
+/** Limpa os textos e, com etapas, recalcula % e status. */
+function cleanActionInput(input: ActionInput): ActionInput {
+  return applySteps({
+    ...input,
+    problem: input.problem.trim(),
+    action: input.action.trim(),
+    responsible: input.responsible.trim(),
+    notes: input.notes.trim(),
+    steps: input.steps.map((step) => ({
+      ...step,
+      title: step.title.trim(),
+      responsible: step.responsible.trim(),
+    })),
+  });
 }
 
 function nextActionId(actions: Action[]) {
@@ -463,11 +481,7 @@ export function PanoramaProvider({
     (input: ActionInput) => {
       const action: Action = {
         id: nextActionId(data.actions),
-        ...input,
-        problem: input.problem.trim(),
-        action: input.action.trim(),
-        responsible: input.responsible.trim(),
-        notes: input.notes.trim(),
+        ...cleanActionInput(input),
         createdAt: nowIso(),
       };
       mutate((previous) => ({
@@ -485,14 +499,7 @@ export function PanoramaProvider({
         ...previous,
         actions: previous.actions.map((action) =>
           action.id === id
-            ? {
-                ...action,
-                ...input,
-                problem: input.problem.trim(),
-                action: input.action.trim(),
-                responsible: input.responsible.trim(),
-                notes: input.notes.trim(),
-              }
+            ? { ...action, ...cleanActionInput(input) }
             : action,
         ),
       }));
@@ -586,6 +593,7 @@ export function PanoramaProvider({
         "Início",
         "Prazo",
         "% concluído",
+        "Etapas",
         "Observações",
       ],
       ...(items ?? data.actions).map((action) => [
@@ -600,6 +608,12 @@ export function PanoramaProvider({
         action.startDate,
         action.dueDate,
         `${action.progress}%`,
+        action.steps
+          .map(
+            (step) =>
+              `${step.done ? "[x]" : "[ ]"} ${step.title} (${formatDate(step.dueDate)})`,
+          )
+          .join(" | "),
         action.notes,
       ]),
     ];

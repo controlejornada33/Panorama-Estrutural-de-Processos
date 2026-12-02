@@ -1,3 +1,5 @@
+import { todayISO } from "./format";
+import { isStepLate } from "./steps";
 import type { Action } from "./types";
 
 const HEADERS = [
@@ -28,6 +30,16 @@ const COLUMN_WIDTHS = [
   { width: 13 },
   { width: 13 },
   { width: 40 },
+];
+
+const STEP_HEADERS = ["ID da ação", "Etapa", "Responsável", "Prazo", "Situação"];
+
+const STEP_COLUMN_WIDTHS = [
+  { width: 12 },
+  { width: 50 },
+  { width: 20 },
+  { width: 13 },
+  { width: 14 },
 ];
 
 function headerCell(value: string) {
@@ -66,11 +78,37 @@ export async function exportActionsXlsx(
     ]),
   ];
 
+  const today = todayISO();
+  const stepsData = [
+    STEP_HEADERS.map(headerCell),
+    ...actions.flatMap((action) =>
+      action.steps.map((step) => [
+        action.id,
+        step.title,
+        step.responsible || action.responsible,
+        new Date(`${step.dueDate}T00:00:00`),
+        step.done ? "Concluída" : isStepLate(step, today) ? "Atrasada" : "Em aberto",
+      ]),
+    ),
+  ];
+
   const date = new Date().toISOString().slice(0, 10);
-  await writeExcelFile(sheetData, {
-    sheet: "Plano de Ação",
-    columns: COLUMN_WIDTHS,
-    stickyRowsCount: 1,
-    dateFormat: "dd/mm/yyyy",
-  }).toFile(`panorama-plano-de-acao-${date}.xlsx`);
+  await writeExcelFile(
+    [
+      {
+        data: sheetData,
+        sheet: "Plano de Ação",
+        columns: COLUMN_WIDTHS,
+        stickyRowsCount: 1,
+        dateFormat: "dd/mm/yyyy",
+      },
+      {
+        data: stepsData,
+        sheet: "Etapas",
+        columns: STEP_COLUMN_WIDTHS,
+        stickyRowsCount: 1,
+        dateFormat: "dd/mm/yyyy",
+      },
+    ],
+  ).toFile(`panorama-plano-de-acao-${date}.xlsx`);
 }

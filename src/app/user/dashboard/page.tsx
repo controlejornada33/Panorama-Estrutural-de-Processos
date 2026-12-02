@@ -222,11 +222,31 @@ export default function DashboardPage() {
 
   // Ideia 9: ações em aberto com prazo, das mais urgentes para as mais distantes.
   const today = todayISO();
+  // Etapas em aberto entram na lista com o próprio prazo.
   const openWithDeadline = actions
-    .filter((action) => action.status !== "concluida" && action.dueDate)
+    .filter((action) => action.status !== "concluida")
+    .flatMap((action) => [
+      {
+        key: action.id,
+        action,
+        title: action.action || action.problem,
+        responsible: action.responsible,
+        dueDate: action.dueDate,
+      },
+      ...action.steps
+        .filter((step) => !step.done)
+        .map((step) => ({
+          key: `${action.id}:${step.id}`,
+          action,
+          title: `Etapa: ${step.title}`,
+          responsible: step.responsible || action.responsible,
+          dueDate: step.dueDate,
+        })),
+    ])
+    .filter((item) => item.dueDate)
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate));
   const overdue = openWithDeadline.filter(
-    (action) => daysUntil(action.dueDate, today) < 0,
+    (item) => daysUntil(item.dueDate, today) < 0,
   ).length;
   const deadlines = openWithDeadline.slice(0, DEADLINE_LIMIT);
 
@@ -901,11 +921,11 @@ export default function DashboardPage() {
             </p>
           ) : (
             <ul className="divide-y divide-border">
-              {deadlines.map((action) => {
-                const days = daysUntil(action.dueDate, today);
+              {deadlines.map(({ key, action, title, responsible, dueDate }) => {
+                const days = daysUntil(dueDate, today);
                 const process = processById.get(action.processId);
                 return (
-                  <li key={action.id}>
+                  <li key={key}>
                     <button
                       type="button"
                       onClick={() => setActionDialog({ action })}
@@ -917,17 +937,17 @@ export default function DashboardPage() {
                             {action.id}
                           </span>
                           <span className="truncate">
-                            {action.action || action.problem}
+                            {title}
                           </span>
                         </span>
                         <span className="mt-0.5 block truncate text-xs text-muted-foreground">
                           {process?.name ?? "—"}
-                          {action.responsible ? ` · ${action.responsible}` : ""}
+                          {responsible ? ` · ${responsible}` : ""}
                         </span>
                       </span>
                       <span className="shrink-0 text-right">
                         <span className="block text-xs font-semibold tabular-nums">
-                          {formatDate(action.dueDate)}
+                          {formatDate(dueDate)}
                         </span>
                         <span
                           className={cn(

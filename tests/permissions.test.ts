@@ -15,9 +15,10 @@ import {
   mergeScopedDocument,
   scopeDocument,
   validateChanges,
+  withSavedSteps,
   type PanoramaAccess,
 } from "@/lib/panorama/access-rules";
-import type { Action, PanoramaData, Process } from "@/lib/panorama/types";
+import type { Action, ActionStep, PanoramaData, Process } from "@/lib/panorama/types";
 
 function process(id: string, areaId: string, extra: Partial<Process> = {}): Process {
   return {
@@ -48,6 +49,7 @@ function action(id: string, processId: string, areaId: string, extra: Partial<Ac
     dueDate: "2026-12-01",
     progress: 0,
     notes: "",
+    steps: [],
     createdAt: "2026-11-01T00:00:00.000Z",
     ...extra,
   };
@@ -365,6 +367,75 @@ describe("nível de acesso: editar × só visualizar", () => {
       areaIds: null,
       processIds: null,
     });
+  });
+});
+
+describe("etapas da ação", () => {
+  const step = (id: string, extra: Partial<ActionStep> = {}): ActionStep => ({
+    id,
+    title: `Etapa ${id}`,
+    responsible: "",
+    dueDate: "2026-11-15",
+    done: false,
+    ...extra,
+  });
+  const withSteps = (steps: ActionStep[]): PanoramaData => ({
+    ...doc,
+    actions: doc.actions.map((item) => (item.id === "A-001" ? { ...item, steps } : item)),
+  });
+  const saved = withSteps([step("s1")]);
+  const scope = { areaIds: ["a1"] };
+
+  test("gerente, supervisor e user criam, renomeiam e concluem; não mudam prazo nem excluem", () => {
+    for (const role of ["gerente", "supervisor", "user"] as const) {
+      const viewer = access(role, scope);
+      const check = (steps: ActionStep[]) =>
+        validateChanges(scopeDocument(saved, viewer), scopeDocument(withSteps(steps), viewer), viewer);
+      expect(check([step("s1", { done: true, title: "Novo nome" }), step("s2")])).toBeNull();
+      expect(check([step("s1", { dueDate: "2026-11-20" })])).toContain("prazo das etapas");
+      expect(check([])).toContain("excluir etapas");
+      // Excluir e recriar não serve de atalho para trocar o prazo.
+      expect(check([step("s9", { dueDate: "2026-11-20" })])).toContain("excluir etapas");
+    }
+  });
+
+  test("manager muda prazo e exclui", () => {
+    const manager = access("manager");
+    expect(validateChanges(saved, withSteps([step("s1", { dueDate: "2026-11-20" })]), manager)).toBeNull();
+    expect(validateChanges(saved, withSteps([]), manager)).toBeNull();
+  });
+
+  test("só visualizar não altera etapas", () => {
+    const viewer = access("supervisor", { ...scope, viewOnlyAreaIds: ["a1"] });
+    const before = scopeDocument(saved, viewer);
+    const after = scopeDocument(withSteps([step("s1", { done: true })]), viewer);
+    expect(validateChanges(before, after, viewer)).toContain("somente para visualizar");
+  });
+
+  test("prazo fora do período da ação é recusado", () => {
+    const manager = access("manager");
+    for (const dueDate of ["2026-10-31", "2026-12-02"]) {
+      expect(validateChanges(doc, withSteps([step("s1", { dueDate })]), manager)).toContain("prazo da etapa");
+    }
+    // Encurtar o prazo da ação deixando a etapa de fora também.
+    expect(validateChanges(saved, withDueDate(saved, "A-001", "2026-11-10"), manager)).toContain("prazo da etapa");
+  });
+
+  test("cliente antigo (sem steps) não apaga as etapas", () => {
+    const incoming = {
+      ...saved,
+      actions: saved.actions.map((item) => ({ ...item, steps: undefined })),
+    };
+    expect(withSavedSteps(saved, incoming)).toEqual(saved);
+  });
+
+  test("merge de escopo preserva etapas dentro e fora do recorte", () => {
+    const current = {
+      ...doc,
+      actions: doc.actions.map((item) => ({ ...item, steps: [step(`s-${item.id}`)] })),
+    };
+    const before = scopeDocument(current, access("supervisor", scope));
+    expect(mergeScopedDocument(current, before, before).actions).toEqual(current.actions);
   });
 });
 

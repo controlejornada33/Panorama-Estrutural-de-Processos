@@ -46,7 +46,10 @@ export async function readPanoramaDocument(): Promise<PanoramaData> {
       orderBy: [{ area: { order: "asc" } }, { id: "asc" }],
       include: { dimensions: true },
     }),
-    prisma.action.findMany({ orderBy: { id: "asc" } }),
+    prisma.action.findMany({
+      orderBy: { id: "asc" },
+      include: { steps: { orderBy: [{ order: "asc" }, { id: "asc" }] } },
+    }),
     prisma.documentMeta.findUnique({ where: { id: "global" } }),
   ]);
 
@@ -82,6 +85,13 @@ export async function readPanoramaDocument(): Promise<PanoramaData> {
       dueDate: action.dueDate,
       progress: action.progress,
       notes: action.notes,
+      steps: action.steps.map((step) => ({
+        id: step.id,
+        title: step.title,
+        responsible: step.responsible,
+        dueDate: step.dueDate,
+        done: step.done,
+      })),
       createdAt: action.createdAt.toISOString(),
     })),
     updatedAt: meta?.updatedAt.toISOString() ?? new Date(0).toISOString(),

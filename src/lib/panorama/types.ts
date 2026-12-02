@@ -29,6 +29,16 @@ export type Process = {
   updatedAt: string;
 };
 
+/** Etapa de uma ação, com prazo próprio. */
+export type ActionStep = {
+  id: string;
+  title: string;
+  /** Vazio = o responsável da ação. */
+  responsible: string;
+  dueDate: string;
+  done: boolean;
+};
+
 export type Action = {
   id: string;
   processId: string;
@@ -42,6 +52,7 @@ export type Action = {
   dueDate: string;
   progress: number;
   notes: string;
+  steps: ActionStep[];
   createdAt: string;
 };
 
@@ -105,6 +116,7 @@ export type ActionInput = {
   dueDate: string;
   progress: number;
   notes: string;
+  steps: ActionStep[];
 };
 
 export const PROCESS_STATUSES: ProcessStatus[] = [

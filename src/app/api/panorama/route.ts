@@ -7,12 +7,14 @@ import {
   restrictedAreaIds,
   scopeDocument,
   validateChanges,
+  withSavedSteps,
 } from "@/lib/panorama/server/access";
 import {
   getPanoramaDocument,
   invalidatePanoramaDocument,
   readPanoramaDocument,
 } from "@/lib/panorama/server/data";
+import { applySteps } from "@/lib/panorama/steps";
 import { emitRealtimeEvent } from "@/lib/realtime";
 
 function unauthorized() {
@@ -64,13 +66,16 @@ export async function PUT(request: Request) {
   // enxergava e recusa qualquer alteração que o perfil não permite.
   const current = await readPanoramaDocument();
   const before = scopeDocument(current, access);
-  const denied = validateChanges(before, parsed.data, access);
+  const incoming = withSavedSteps(before, parsed.data);
+  const denied = validateChanges(before, incoming, access);
   if (denied) return forbidden(denied);
 
-  const document =
+  const merged =
     access.scope === "all"
-      ? parsed.data
-      : mergeScopedDocument(current, before, parsed.data);
+      ? incoming
+      : mergeScopedDocument(current, before, incoming);
+  // Com etapas, o % e a conclusão da ação são calculados por elas.
+  const document = { ...merged, actions: merged.actions.map(applySteps) };
   const now = new Date();
 
   // Supervisor limitado a processos específicos numa área: o processo que ele
@@ -78,7 +83,7 @@ export async function PUT(request: Request) {
   const restricted =
     access.scope === "all" ? new Set<string>() : restrictedAreaIds(current, access);
   const beforeProcessIds = new Set(before.processes.map((process) => process.id));
-  const autoAssigned = parsed.data.processes
+  const autoAssigned = incoming.processes
     .filter(
       (process) =>
         !beforeProcessIds.has(process.id) && restricted.has(process.areaId),
@@ -140,6 +145,21 @@ export async function PUT(request: Request) {
           notes: action.notes,
           createdAt: new Date(action.createdAt),
         })),
+      });
+
+      // As etapas antigas saem em cascata com as ações.
+      await tx.actionStep.createMany({
+        data: document.actions.flatMap((action) =>
+          action.steps.map((step, index) => ({
+            id: step.id,
+            actionId: action.id,
+            title: step.title,
+            responsible: step.responsible,
+            dueDate: step.dueDate,
+            done: step.done,
+            order: index,
+          })),
+        ),
       });
 
       // Remove vínculos de usuários com áreas/processos que deixaram de existir.

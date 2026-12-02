@@ -115,6 +115,13 @@ Cada área/processo liberado tem nível **Editar** ou **Só visualizar** (para
 quem não atua diretamente no processo, mas precisa acompanhá-lo). O processo
 que um supervisor cria numa área limitada fica liberado para ele. O acesso
 não tem relação com o campo **Gestor** do processo.
+**Etapas do plano de ação** (tabela `action_step`): cada ação pode ser dividida em
+etapas com nome, responsável opcional, prazo limite e conclusão. O prazo fica entre
+o início e o prazo limite da ação. Com etapas, o % e a conclusão da ação são
+calculados por elas (`src/lib/panorama/steps.ts`). Quem edita a ação cria, renomeia
+e conclui etapas; mudar o prazo ou excluir uma etapa já salva exige
+`action:update-due-date` (admin e manager).
+
 A migração `user_roles_scope` converte os usuários `user` existentes em `manager`.
 
 Na lista de usuários, o botão **Alterar senha** abre um **dialog** com nova
@@ -142,7 +149,7 @@ tratamento de erro. A leitura autenticada no servidor usa a DAL com
 As telas `/user/panorama`, `/user/dashboard`, `/user/plano-de-acao` e
 `/user/areas` usam **um único documento compartilhado** por todos os usuários
 autenticados — não há mais `localStorage`, seed nem vínculo com `User`. Os dados
-ficam em tabelas relacionais (`area`, `process`, `process_dimension`, `action`),
+ficam em tabelas relacionais (`area`, `process`, `process_dimension`, `action`, `action_step`),
 com status, prioridade e dimensões em colunas próprias. A API `GET/PUT
 /api/panorama` exige sessão, mas o conteúdo é o mesmo para qualquer usuário.
 

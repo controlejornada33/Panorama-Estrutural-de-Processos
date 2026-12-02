@@ -26,6 +26,14 @@ const processSchema = z.object({
   updatedAt: z.string().min(1),
 });
 
+const actionStepSchema = z.object({
+  id: z.string().min(1).max(200),
+  title: z.string().trim().min(1).max(500),
+  responsible: z.string().max(200),
+  dueDate: z.iso.date(),
+  done: z.boolean(),
+});
+
 const actionSchema = z.object({
   id: z.string().min(1),
   processId: z.string().min(1),
@@ -39,6 +47,15 @@ const actionSchema = z.object({
   dueDate: z.string(),
   progress: z.number().int().min(0).max(100),
   notes: z.string(),
+  // Ausente em clientes antigos (aba aberta, app desktop): o servidor mantém as
+  // etapas salvas (`withSavedSteps`).
+  steps: z
+    .array(actionStepSchema)
+    .max(100)
+    .refine((steps) => new Set(steps.map((step) => step.id)).size === steps.length, {
+      message: "IDs de etapa repetidos.",
+    })
+    .optional(),
   createdAt: z.string().min(1),
 });
 

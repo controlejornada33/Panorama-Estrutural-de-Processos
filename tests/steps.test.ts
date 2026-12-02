@@ -1,0 +1,82 @@
+import { describe, expect, test } from "bun:test";
+import { panoramaDataSchema } from "../src/lib/panorama/schema";
+import { applySteps, isStepLate, nextStep, stepsError } from "../src/lib/panorama/steps";
+import type { ActionStatus, ActionStep } from "../src/lib/panorama/types";
+
+function steps(...done: boolean[]): ActionStep[] {
+  return done.map((value, index) => ({
+    id: `s${index}`,
+    title: `Etapa ${index}`,
+    responsible: "",
+    dueDate: `2026-12-1${index}`,
+    done: value,
+  }));
+}
+
+function run(status: ActionStatus, progress: number, ...done: boolean[]) {
+  const result = applySteps({ status, progress, steps: steps(...done) });
+  return [result.status, result.progress];
+}
+
+describe("applySteps", () => {
+  test("sem etapas mantém o preenchimento manual", () => {
+    expect(run("pendente", 35)).toEqual(["pendente", 35]);
+  });
+
+  test("calcula o % e arredonda para baixo", () => {
+    expect(run("em-andamento", 0, true, true, false, false)).toEqual(["em-andamento", 50]);
+    expect(run("em-andamento", 0, true, true, false)).toEqual(["em-andamento", 66]);
+  });
+
+  test("transições de status", () => {
+    expect(run("pendente", 0, true, true)).toEqual(["concluida", 100]);
+    expect(run("concluida", 100, true, false)).toEqual(["em-andamento", 50]);
+    expect(run("pendente", 0, true, false)).toEqual(["em-andamento", 50]);
+    expect(run("pendente", 0, false)).toEqual(["pendente", 0]);
+    expect(run("atrasada", 0, true, false)).toEqual(["atrasada", 50]);
+  });
+});
+
+describe("prazos das etapas", () => {
+  test("precisam ficar entre o início e o prazo da ação (inclusive)", () => {
+    const list = steps(false, false); // 10 e 11/12
+    expect(stepsError({ steps: list, startDate: "2026-12-10", dueDate: "2026-12-11" })).toBeNull();
+    expect(stepsError({ steps: list, startDate: "2026-12-11", dueDate: "" })).toContain("início");
+    expect(stepsError({ steps: list, startDate: "", dueDate: "2026-12-10" })).toContain("prazo limite");
+    expect(stepsError({ steps: list, startDate: "", dueDate: "" })).toBeNull();
+  });
+
+  test("atraso e próxima etapa", () => {
+    const [open] = steps(false);
+    expect(isStepLate(open, "2026-12-10")).toBe(false);
+    expect(isStepLate(open, "2026-12-11")).toBe(true);
+    expect(isStepLate({ ...open, done: true }, "2026-12-11")).toBe(false);
+    expect(nextStep(steps(true, false, false))?.id).toBe("s1");
+    expect(nextStep(steps(true))).toBeUndefined();
+  });
+});
+
+describe("schema", () => {
+  const parse = (list?: ActionStep[]) =>
+    panoramaDataSchema.safeParse({
+      areas: [],
+      processes: [],
+      updatedAt: "x",
+      actions: [
+        {
+          id: "A-001", processId: "p", areaId: "a", problem: "", action: "", responsible: "",
+          priority: "alta", status: "pendente", startDate: "", dueDate: "", progress: 0,
+          notes: "", createdAt: "x", steps: list,
+        },
+      ],
+    }).success;
+
+  test("aceita ausência de steps e recusa etapas inválidas", () => {
+    expect(parse()).toBe(true);
+    expect(parse(steps(true, false))).toBe(true);
+    const [item] = steps(false);
+    expect(parse([item, item])).toBe(false);
+    expect(parse([{ ...item, title: "  " }])).toBe(false);
+    expect(parse([{ ...item, dueDate: "" }])).toBe(false);
+  });
+});

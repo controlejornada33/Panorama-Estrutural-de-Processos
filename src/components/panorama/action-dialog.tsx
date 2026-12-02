@@ -30,9 +30,11 @@ import {
   SelectValue,
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
+import { ActionStepsField } from "@/components/panorama/action-steps-field";
 import { statusInfo } from "@/lib/panorama/lookup";
 import { usePanorama } from "@/lib/panorama/store";
 import { todayISO } from "@/lib/panorama/format";
+import { applySteps, stepDueDateError } from "@/lib/panorama/steps";
 import {
   ACTION_PRIORITIES,
   ACTION_STATUSES,
@@ -41,6 +43,7 @@ import {
   type Action,
   type ActionPriority,
   type ActionStatus,
+  type ActionStep,
 } from "@/lib/panorama/types";
 
 function addDaysISO(days: number) {
@@ -108,6 +111,8 @@ export function ActionDialog({
   const [dueDate, setDueDate] = useState(addDaysISO(30));
   const [progress, setProgress] = useState(0);
   const [notes, setNotes] = useState("");
+  const [steps, setSteps] = useState<ActionStep[]>([]);
+  const [stepErrors, setStepErrors] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [confirmOpen, setConfirmOpen] = useState(false);
 
@@ -117,7 +122,12 @@ export function ActionDialog({
   const lastKey = useRef("");
 
   useEffect(() => {
-    if (!open || lastKey.current === formKey) return;
+    if (!open) {
+      // Ao reabrir, recarrega os dados salvos (descarta o rascunho cancelado).
+      lastKey.current = "";
+      return;
+    }
+    if (lastKey.current === formKey) return;
     lastKey.current = formKey;
 
     const initialProcess =
@@ -147,6 +157,8 @@ export function ActionDialog({
     setDueDate(action?.dueDate ?? addDaysISO(30));
     setProgress(action?.progress ?? 0);
     setNotes(action?.notes ?? "");
+    setSteps(action?.steps ?? []);
+    setStepErrors({});
     setErrors({});
     setConfirmOpen(false);
   }, [action, areas, defaultAreaId, defaultProcessId, formKey, open, processes]);
@@ -179,6 +191,17 @@ export function ActionDialog({
     }
   }
 
+  const hasSteps = steps.length > 0;
+  const allStepsDone = hasSteps && steps.every((step) => step.done);
+
+  function handleStepsChange(nextSteps: ActionStep[]) {
+    setSteps(nextSteps);
+    // Com etapas, o % e a conclusão da ação vêm delas.
+    const next = applySteps({ steps: nextSteps, progress, status });
+    setProgress(next.progress);
+    setStatus(next.status);
+  }
+
   function handleSave() {
     if (!canSave) return;
     const nextErrors: Record<string, string> = {};
@@ -193,8 +216,19 @@ export function ActionDialog({
       nextErrors.dueDate = "O prazo deve ser posterior à data de início.";
     }
 
+    const nextStepErrors: Record<string, string> = {};
+    for (const step of steps) {
+      const error = step.title.trim()
+        ? stepDueDateError(step, { startDate, dueDate })
+        : "Informe o nome da etapa.";
+      if (error) nextStepErrors[step.id] = error;
+    }
+
     setErrors(nextErrors);
-    if (Object.keys(nextErrors).length > 0) return;
+    setStepErrors(nextStepErrors);
+    if (Object.keys(nextErrors).length > 0 || Object.keys(nextStepErrors).length > 0) {
+      return;
+    }
 
     const input = {
       areaId,
@@ -209,6 +243,7 @@ export function ActionDialog({
       dueDate: dueDateLocked && action ? action.dueDate : dueDate,
       progress,
       notes: notes.trim(),
+      steps,
     };
 
     if (action) {
@@ -410,6 +445,7 @@ export function ActionDialog({
                 label: ACTION_STATUS_META[item].label,
               }))}
               value={status}
+              disabled={allStepsDone}
               onValueChange={(nextValue) =>
                 handleStatusChange((nextValue ?? "pendente") as ActionStatus)
               }
@@ -419,7 +455,12 @@ export function ActionDialog({
               </SelectTrigger>
               <SelectContent>
                 {ACTION_STATUSES.map((item) => (
-                  <SelectItem key={item} value={item}>
+                  <SelectItem
+                    key={item}
+                    value={item}
+                    // Com etapas em aberto, a ação só conclui por elas.
+                    disabled={item === "concluida" && hasSteps && !allStepsDone}
+                  >
                     {ACTION_STATUS_META[item].label}
                   </SelectItem>
                 ))}
@@ -471,17 +512,36 @@ export function ActionDialog({
               max={100}
               step={5}
               value={progress}
+              disabled={hasSteps}
+              aria-describedby={hasSteps ? "action-progress-auto" : undefined}
               onChange={(event) =>
                 handleProgressChange(Number(event.target.value))
               }
-              className="mt-2 h-2 w-full cursor-pointer accent-[#0f172a]"
+              className="mt-2 h-2 w-full cursor-pointer accent-[#0f172a] disabled:cursor-not-allowed disabled:opacity-60"
             />
             <div className="flex justify-between text-[10px] text-muted-foreground">
               <span>0%</span>
               <span>100%</span>
             </div>
+            {hasSteps ? (
+              <p id="action-progress-auto" className="text-xs text-muted-foreground">
+                Calculado pelas etapas concluídas.
+              </p>
+            ) : null}
           </div>
         </div>
+
+        <ActionStepsField
+          steps={steps}
+          onChange={handleStepsChange}
+          savedIds={new Set(action?.steps.map((step) => step.id))}
+          canChangeSaved={permissions.action.updateDueDate}
+          readOnly={!canSave}
+          minDate={startDate}
+          maxDate={dueDate}
+          actionResponsible={responsible}
+          errors={stepErrors}
+        />
 
         <div className="grid gap-1.5">
           <Label htmlFor="action-notes">Observações / Evidências</Label>

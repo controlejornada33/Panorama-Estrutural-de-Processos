@@ -51,6 +51,8 @@ import { ActionDialog } from "@/components/panorama/action-dialog";
 import { FacetedFilter } from "@/components/panorama/faceted-filter";
 import { SelectFilter } from "@/components/panorama/select-filter";
 import { usePanorama } from "@/lib/panorama/store";
+import { formatDate, todayISO } from "@/lib/panorama/format";
+import { applySteps, isStepLate, nextStep, stepsError } from "@/lib/panorama/steps";
 import { exportActionsXlsx } from "@/lib/panorama/export-xlsx";
 import type { DataChangeDetails } from "@/lib/data-grid-types";
 import {
@@ -107,6 +109,7 @@ function toActionInput(action: Action): ActionInput {
     dueDate: action.dueDate,
     progress: Math.min(100, Math.max(0, Math.round(action.progress || 0))),
     notes: action.notes,
+    steps: action.steps,
   };
 }
 
@@ -281,6 +284,7 @@ export default function PlanoDeAcaoPage() {
         action.problem,
         action.action,
         action.responsible,
+        ...action.steps.flatMap((step) => [step.title, step.responsible]),
         areaName,
         processName,
       ]
@@ -397,10 +401,30 @@ export default function PlanoDeAcaoPage() {
           messages.add("O prazo deve ser posterior à data de início.");
         }
 
-        if (columns.has("status") && input.status === "concluida") {
+        const invalidStep = stepsError(input);
+        if (invalidStep) {
+          input.startDate = current.startDate;
+          input.dueDate = current.dueDate;
+          messages.add(invalidStep);
+        }
+
+        if (input.steps.length > 0) {
+          // Com etapas, o % e a conclusão vêm delas.
+          const automatic = applySteps(input);
+          if (
+            input.progress !== automatic.progress ||
+            input.status !== automatic.status
+          ) {
+            input.progress = automatic.progress;
+            if (input.status !== automatic.status) input.status = current.status;
+            messages.add(
+              `O % e a conclusão da ação ${current.id} são calculados pelas etapas. Abra a ação para atualizá-las.`,
+            );
+          }
+        } else if (columns.has("status") && input.status === "concluida") {
           input.progress = 100;
         }
-        if (columns.has("progress")) {
+        if (columns.has("progress") && input.steps.length === 0) {
           if (input.progress === 100) input.status = "concluida";
           else if (current.status === "concluida")
             input.status = "em-andamento";
@@ -593,6 +617,52 @@ export default function PlanoDeAcaoPage() {
           // "unit: percent" exibe 15 → "15%" sem multiplicar por 100
           // (diferente de style: "percent"). O valor editado continua 0–100.
           format: { style: "unit", unit: "percent", maximumFractionDigits: 0 },
+        },
+      },
+      {
+        id: "steps",
+        // Texto da célula (ordenar, buscar e copiar); só se edita no formulário.
+        accessorFn: (action) =>
+          action.steps.length
+            ? `${action.steps.filter((step) => step.done).length}/${action.steps.length}`
+            : "",
+        header: "Etapas",
+        size: 180,
+        minSize: 120,
+        enableCellEditing: false,
+        meta: { label: "Etapas" },
+        cell: ({ row }) => {
+          const { steps } = row.original;
+          const next = nextStep(steps);
+          const late = next ? isStepLate(next, todayISO()) : false;
+          return (
+            <button
+              type="button"
+              data-slot="data-grid-cell-content"
+              title={`Ver etapas da ação ${row.original.id}`}
+              onClick={(event) => {
+                event.stopPropagation();
+                setDialog({ action: row.original });
+              }}
+              className="truncate rounded text-xs outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
+            >
+              {steps.length === 0 ? (
+                <span className="text-muted-foreground">Sem etapas</span>
+              ) : (
+                <>
+                  <span className="font-semibold tabular-nums">
+                    {steps.filter((step) => step.done).length}/{steps.length}
+                  </span>
+                  {next ? (
+                    <span className={late ? "font-semibold text-destructive" : undefined}>
+                      {late ? " · atrasada " : " · próx. "}
+                      {formatDate(next.dueDate)}
+                    </span>
+                  ) : null}
+                </>
+              )}
+            </button>
+          );
         },
       },
       getDataGridActionsColumn<Action>({

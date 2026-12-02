@@ -1,5 +1,6 @@
 import type { PanoramaPermissions } from "@/lib/permissions";
-import type { Action, PanoramaData, Process } from "@/lib/panorama/types";
+import { stepsError } from "@/lib/panorama/steps";
+import type { Action, ActionStep, PanoramaData, Process } from "@/lib/panorama/types";
 
 /**
  * Regras puras de acesso ao documento do Panorama (sem I/O), usadas pela rota
@@ -121,6 +122,22 @@ function sameProcess(a: Process, b: Process) {
   );
 }
 
+function sameSteps(a: ActionStep[], b: ActionStep[]) {
+  return (
+    a.length === b.length &&
+    a.every((step, index) => {
+      const other = b[index];
+      return (
+        step.id === other.id &&
+        step.title === other.title &&
+        step.responsible === other.responsible &&
+        step.dueDate === other.dueDate &&
+        step.done === other.done
+      );
+    })
+  );
+}
+
 function sameAction(a: Action, b: Action) {
   return (
     a.processId === b.processId &&
@@ -133,8 +150,29 @@ function sameAction(a: Action, b: Action) {
     a.startDate === b.startDate &&
     a.dueDate === b.dueDate &&
     a.progress === b.progress &&
-    a.notes === b.notes
+    a.notes === b.notes &&
+    sameSteps(a.steps, b.steps)
   );
+}
+
+/** Documento recebido do cliente: `steps` pode faltar em versões antigas. */
+export type IncomingPanoramaData = Omit<PanoramaData, "actions"> & {
+  actions: (Omit<Action, "steps"> & { steps?: ActionStep[] })[];
+};
+
+/** Completa ações enviadas sem `steps` com as etapas salvas, para não apagá-las. */
+export function withSavedSteps(
+  before: PanoramaData,
+  incoming: IncomingPanoramaData,
+): PanoramaData {
+  const saved = byId(before.actions);
+  return {
+    ...incoming,
+    actions: incoming.actions.map((action) => ({
+      ...action,
+      steps: action.steps ?? saved.get(action.id)?.steps ?? [],
+    })),
+  };
 }
 
 /**
@@ -225,6 +263,8 @@ export function validateChanges(
     if (!previous) {
       if (!access.action.create) return "Seu perfil não pode criar ações.";
       if (!canEditProcess(action.processId)) return VIEW_ONLY;
+      const invalid = stepsError(action);
+      if (invalid) return invalid;
       continue;
     }
     if (sameAction(previous, action)) continue;
@@ -242,6 +282,20 @@ export function validateChanges(
     if (previous.dueDate !== action.dueDate && !access.action.updateDueDate) {
       return `Seu perfil não pode alterar o prazo da ação ${action.id}.`;
     }
+    // Excluir etapa exige a mesma permissão: senão bastaria excluir e recriar
+    // para trocar o prazo.
+    if (!access.action.updateDueDate) {
+      const nextSteps = byId(action.steps);
+      for (const step of previous.steps) {
+        const next = nextSteps.get(step.id);
+        if (!next) return `Seu perfil não pode excluir etapas da ação ${action.id}.`;
+        if (next.dueDate !== step.dueDate) {
+          return `Seu perfil não pode alterar o prazo das etapas da ação ${action.id}.`;
+        }
+      }
+    }
+    const invalid = followsProcess ? null : stepsError(action);
+    if (invalid) return invalid;
   }
   for (const action of before.actions) {
     if (afterActions.has(action.id)) continue;
