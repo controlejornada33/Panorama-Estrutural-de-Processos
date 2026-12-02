@@ -17,6 +17,7 @@
     "db:deploy": "prisma migrate deploy",
     "db:studio": "prisma studio",
     "db:seed": "prisma db seed",
+    "db:dump": "bun scripts/db-dump.mjs",
     "cache:clear": "node scripts/cache-clear.mjs",
     "services:up": "docker compose up -d --wait",
     "services:down": "docker compose down",

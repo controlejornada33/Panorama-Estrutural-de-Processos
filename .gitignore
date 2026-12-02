@@ -50,3 +50,6 @@ next-env.d.ts
 *.db-shm
 *.sqlite
 *.sqlite3
+
+# dumps do banco (scripts/db-dump.mjs)
+/backups/
