@@ -31,10 +31,16 @@ async function authorize(targetUserId: string) {
   }
   // Perfis atuais no banco (o cookie de sessão pode estar desatualizado).
   const [requester, target] = await Promise.all([
-    prisma.user.findUnique({ where: { id: session.user.id }, select: { role: true } }),
+    prisma.user.findUnique({
+      where: { id: session.user.id },
+      select: { role: true, banned: true },
+    }),
     prisma.user.findUnique({ where: { id: targetUserId }, select: { role: true } }),
   ]);
-  const role = toAppRole(requester?.role);
+  if (!requester || requester.banned) {
+    return Response.json({ error: "Acesso negado." }, { status: 403 });
+  }
+  const role = toAppRole(requester.role);
   if (role === "admin") return null;
   // Gravar no cadastro (create) ou na edição (update) exige alguma permissão de gestão.
   const canManage = await auth.api.userHasPermission({

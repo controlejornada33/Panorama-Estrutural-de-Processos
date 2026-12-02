@@ -60,9 +60,12 @@ export async function GET(request: Request) {
   // Perfil atual no banco (o cookie de sessão pode estar desatualizado).
   const requester = await prisma.user.findUnique({
     where: { id: session.user.id },
-    select: { role: true },
+    select: { role: true, banned: true },
   });
-  const requesterRole = toAppRole(requester?.role);
+  if (!requester || requester.banned) {
+    return Response.json({ error: "Acesso negado." }, { status: 403 });
+  }
+  const requesterRole = toAppRole(requester.role);
   const allowedRoles = requesterRole === "admin" ? undefined : MANAGEABLE_ROLES[requesterRole];
   const visible = allowedRoles ? { role: { in: allowedRoles } } : {};
 
@@ -79,6 +82,7 @@ export async function GET(request: Request) {
         name: true,
         email: true,
         role: true,
+        banned: true,
         areaScopes: { select: { areaId: true, access: true } },
         processScopes: { select: { processId: true, access: true } },
       },
@@ -95,6 +99,7 @@ export async function GET(request: Request) {
       name: user.name,
       email: user.email,
       role: user.role,
+      banned: Boolean(user.banned),
       scope: {
         areas: user.areaScopes.map((row) => ({ id: row.areaId, access: row.access })),
         processes: user.processScopes.map((row) => ({

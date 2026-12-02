@@ -3,6 +3,7 @@ import {
   ASSIGNABLE_ROLES,
   MANAGEABLE_ROLES,
   canSetPassword,
+  canToggleActive,
   editableRoles,
   canManageUsers,
   canRegisterUsers,
@@ -491,11 +492,23 @@ describe("registro de usuários", () => {
     expect(canSetPassword("admin", "admin", false)).toBe(true);
   });
 
-  test("manager lista, edita e redefine senha (alvo restrito no servidor), mas não bane nem exclui", () => {
+  test("admin e manager ativam/desativam contas, menos a própria", () => {
+    expect(canToggleActive("admin", "admin", false)).toBe(true);
+    expect(canToggleActive("admin", "admin", true)).toBe(false);
+    for (const role of ["gerente", "supervisor", "user"] as const) {
+      expect(canToggleActive("manager", role, false)).toBe(true);
+      expect(canToggleActive(role, "user", false)).toBe(false);
+    }
+    expect(canToggleActive("manager", "manager", false)).toBe(false);
+    expect(canToggleActive("manager", "manager", true)).toBe(false);
+    expect(canToggleActive("manager", "admin", false)).toBe(false);
+  });
+
+  test("manager lista, edita, desativa e redefine senha (alvo restrito no servidor), mas não exclui", () => {
     expect(roleCan("manager", { user: ["list"] })).toBe(true);
     expect(roleCan("manager", { user: ["update", "set-email"] })).toBe(true);
     expect(roleCan("manager", { user: ["set-password"] })).toBe(true);
-    expect(roleCan("manager", { user: ["ban"] })).toBe(false);
+    expect(roleCan("manager", { user: ["ban"] })).toBe(true);
     expect(roleCan("manager", { user: ["delete"] })).toBe(false);
     expect(roleCan("manager", { user: ["impersonate"] })).toBe(false);
     expect(roleCan("manager", { session: ["list"] })).toBe(false);

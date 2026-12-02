@@ -94,16 +94,16 @@ Definidos com o controle de acesso do plugin `admin()` do Better Auth
 | Perfil | Escopo | Pode |
 | --- | --- | --- |
 | `admin` | tudo | tudo, incluindo usuários e catálogos |
-| `manager` | tudo | áreas, processos e plano de ação (o antigo `user`) e, na aba **5. Usuários** (`/user/novo-usuario`), **vê e edita** as contas de managers e dos perfis abaixo (gerente, supervisor e user); **registra e redefine a senha** só dos perfis abaixo; troca a própria senha, mas não o próprio perfil |
+| `manager` | tudo | áreas, processos e plano de ação (o antigo `user`) e, na aba **5. Usuários** (`/user/novo-usuario`), **vê e edita** as contas de managers e dos perfis abaixo (gerente, supervisor e user); **registra, ativa/desativa e redefine a senha** só dos perfis abaixo; troca a própria senha, mas não o próprio perfil |
 | `gerente` | tudo | igual ao manager, mas **não altera o prazo** de ações já cadastradas (define ao criar) |
 | `supervisor` | áreas e processos liberados no cadastro | ver, criar e editar processos e ações; não gerencia áreas nem altera prazos |
 | `user` | áreas e processos liberados no cadastro | ver e editar processos e ações e **criar ações** (plano de ação) nos processos liberados para edição; não cria processos, não exclui, não move de área nem altera prazos de ações já cadastradas |
 
 O manager recebe `user:create`, `user:list`, `user:update`, `user:set-email`,
-`user:set-password` e `user:set-role` (exigido pelo Better Auth para escolher o
+`user:set-password`, `user:ban` (ativar/desativar) e `user:set-role` (exigido pelo Better Auth para escolher o
 perfil). Essas permissões valem para qualquer conta no Better Auth, então o hook
 `before` em `src/lib/auth.ts` e as rotas `/api/admin/users*` restringem a conta
-alvo a `MANAGEABLE_ROLES.manager` (ver e editar) e os perfis atribuídos e a troca
+alvo a `MANAGEABLE_ROLES.manager` (ver e editar) e os perfis atribuídos, a ativação/desativação e a troca
 de senha a `ASSIGNABLE_ROLES.manager` (a própria senha também é permitida); `/admin/list-users` e
 `/admin/set-role` ficam só para admin, e na edição ele só altera nome, e-mail e perfil.
 
@@ -128,6 +128,10 @@ Na lista de usuários, o botão **Alterar senha** abre um **dialog** com nova
 senha e confirmação. A validação usa `changePasswordSchema` (Zod) e a
 alteração é feita pelo plugin `admin()` do Better Auth. O registro de usuário
 usa `createUserSchema` (Zod).
+
+O botão **Desativar/Ativar** usa `POST /api/auth/admin/ban-user` e `unban-user`
+(campo `user.banned`): encerra as sessões e bloqueia o login, sem apagar dados.
+Admin: qualquer conta menos a própria; manager: só os perfis abaixo.
 
 Rotas de autenticação: `/api/auth/[...all]` (ex.: `GET /api/auth/ok`).
 Páginas: `/sign-in`, `/admin`, `/admin/novo-usuario`, `/user/dashboard`.

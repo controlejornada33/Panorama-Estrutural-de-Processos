@@ -35,13 +35,13 @@ export const admin = ac.newRole({
 
 /**
  * Todo o Panorama e gestão de contas: vê e edita managers e perfis abaixo
- * (`MANAGEABLE_ROLES.manager`); registra e redefine a senha só dos perfis abaixo
+ * (`MANAGEABLE_ROLES.manager`); registra, ativa/desativa e redefine a senha só dos perfis abaixo
  * (`ASSIGNABLE_ROLES.manager`), além da própria senha.
  * As permissões de `user` abaixo valem para qualquer conta no Better Auth; o
  * hook em `auth.ts` e as APIs `/api/admin/users*` restringem o alvo a esses perfis.
  */
 export const manager = ac.newRole({
-  user: ["create", "list", "set-role", "update", "set-email", "set-password"],
+  user: ["create", "list", "set-role", "update", "set-email", "set-password", "ban"],
   area: ["create", "update", "delete"],
   process: ["create", "update", "delete"],
   action: ["create", "update", "delete", "update-due-date"],
@@ -119,6 +119,13 @@ export function canSetPassword(viewer: AppRole, target: AppRole, isSelf: boolean
   return canManageUsers(viewer) && (isSelf || ASSIGNABLE_ROLES[viewer].includes(target));
 }
 
+/** Pode ativar/desativar a conta: as de perfis que `viewer` atribui, nunca a própria. */
+export function canToggleActive(viewer: AppRole, target: AppRole, isSelf: boolean) {
+  return (
+    !isSelf && roleCan(viewer, { user: ["ban"] }) && ASSIGNABLE_ROLES[viewer].includes(target)
+  );
+}
+
 /** Pode abrir a tela de registro de usuários. */
 export function canRegisterUsers(role: string | null | undefined) {
   return roleCan(role, { user: ["create"] });
@@ -153,7 +160,7 @@ export const ROLE_CAPABILITIES: Record<AppRole, { can: string[]; cannot: string[
   admin: {
     can: [
       "Todo o Panorama, em todas as áreas",
-      "Registra e edita usuários e redefine senhas",
+      "Registra, edita, ativa e desativa usuários e redefine senhas",
       "Gerencia status operacionais e ícones de suporte",
     ],
     cannot: [],
@@ -164,10 +171,11 @@ export const ROLE_CAPABILITIES: Record<AppRole, { can: string[]; cannot: string[
       "Altera o prazo de ações já cadastradas",
       "Vê e edita contas de managers e perfis abaixo",
       "Registra usuários e redefine senhas dos perfis abaixo e a própria",
+      "Ativa e desativa contas dos perfis abaixo",
     ],
     cannot: [
       "Ver ou editar contas admin",
-      "Registrar managers ou redefinir a senha de outros managers",
+      "Registrar ou desativar managers e redefinir a senha de outros managers",
       "Gerenciar catálogos",
     ],
   },

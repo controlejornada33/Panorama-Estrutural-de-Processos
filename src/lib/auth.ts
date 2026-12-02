@@ -13,6 +13,7 @@ import {
   ASSIGNABLE_ROLES,
   MANAGEABLE_ROLES,
   canSetPassword,
+  canToggleActive,
   editableRoles,
   DEFAULT_ROLE,
   roles,
@@ -116,6 +117,8 @@ const GUARDED_ADMIN_PATHS = new Set([
   "/admin/list-users",
   "/admin/update-user",
   "/admin/set-user-password",
+  "/admin/ban-user",
+  "/admin/unban-user",
 ]);
 
 /** Campos que quem não é admin pode alterar em `/admin/update-user`. */
@@ -139,22 +142,24 @@ export const auth = betterAuth({
   },
   hooks: {
     // Quem não é admin (ex.: manager) só edita contas de `MANAGEABLE_ROLES`, e só
-    // registra, atribui perfil e redefine senha dentro de `ASSIGNABLE_ROLES`
+    // registra, atribui perfil, ativa/desativa e redefine senha dentro de `ASSIGNABLE_ROLES`
     // (além da própria senha).
     // A lista de usuários vem de /api/admin/users (também `MANAGEABLE_ROLES`).
     before: createAuthMiddleware(async (ctx) => {
-      if (!GUARDED_ADMIN_PATHS.has(ctx.path)) return;
+      if (!ctx.path?.startsWith("/admin/")) return;
       const session = await getSessionFromCtx(ctx);
       if (!session) return; // o próprio endpoint responde 401
       // Perfil atual no banco (o cookie de sessão pode estar desatualizado).
       const current = await prisma.user.findUnique({
         where: { id: session.user.id },
-        select: { role: true },
+        select: { role: true, banned: true },
       });
-      const role = toAppRole(current?.role);
-      if (role === "admin") return;
-      const allowed: string[] = ASSIGNABLE_ROLES[role];
       const forbidden = (message: string) => new APIError("FORBIDDEN", { message });
+      // Conta desativada: o cookie de sessão em cache ainda valeria por até 5 min.
+      if (current?.banned) throw forbidden("Sua conta está desativada.");
+      const role = toAppRole(current?.role);
+      if (role === "admin" || !GUARDED_ADMIN_PATHS.has(ctx.path)) return;
+      const allowed: string[] = ASSIGNABLE_ROLES[role];
 
       if (ctx.path === "/admin/set-role" || ctx.path === "/admin/list-users") {
         throw forbidden("Somente administradores podem fazer isso.");
@@ -178,7 +183,7 @@ export const auth = betterAuth({
         return;
       }
 
-      // update-user / set-user-password: a conta alvo precisa ter um perfil gerenciável.
+      // Demais rotas (editar, senha, ativar/desativar): a conta alvo precisa ter um perfil gerenciável.
       const target =
         typeof body.userId === "string"
           ? await prisma.user.findUnique({ where: { id: body.userId }, select: { role: true } })
@@ -188,7 +193,9 @@ export const auth = betterAuth({
       const canManageTarget =
         ctx.path === "/admin/update-user"
           ? MANAGEABLE_ROLES[role].includes(targetRole)
-          : canSetPassword(role, targetRole, isSelf);
+          : ctx.path === "/admin/set-user-password"
+            ? canSetPassword(role, targetRole, isSelf)
+            : canToggleActive(role, targetRole, isSelf);
       if (!target || !canManageTarget) {
         throw forbidden("Seu perfil não pode gerenciar esta conta.");
       }
@@ -292,6 +299,8 @@ export const auth = betterAuth({
       roles,
       defaultRole: DEFAULT_ROLE,
       adminRoles: ["admin"],
+      // "Banido" no Better Auth = conta desativada na tela de usuários.
+      bannedUserMessage: "Sua conta está desativada. Fale com o administrador do sistema.",
     }),
     // App desktop (Tauri): sessão por `Authorization: Bearer` em vez de cookie
     // (o token chega ao cliente no header `set-auth-token`).

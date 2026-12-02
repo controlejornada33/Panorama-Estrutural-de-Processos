@@ -51,6 +51,7 @@ import {
   ROLE_SCOPE,
   canManageUsers,
   canSetPassword,
+  canToggleActive,
   editableRoles,
   toAppRole,
   type AppRole,
@@ -59,6 +60,7 @@ import type { PanoramaData } from "@/lib/panorama/types";
 import { useRealtime } from "@/hooks/use-realtime";
 import { ChangePasswordDialog } from "./change-password-dialog";
 import { EditUserDialog } from "./edit-user-dialog";
+import { ToggleUserActiveDialog } from "./toggle-user-active-dialog";
 import { CreateUserForm } from "./novo-usuario/create-user-form";
 import { ROLE_STYLE } from "./role-style";
 import { usePanoramaStructure, type UserScope } from "./user-role-fields";
@@ -69,6 +71,8 @@ type ManagedUser = {
   name: string;
   email: string;
   role?: string | null;
+  /** Conta desativada (não consegue entrar). */
+  banned: boolean;
   scope: UserScope;
 };
 
@@ -259,6 +263,11 @@ function UserRow({
                   (você)
                 </span>
               ) : null}
+              {user.banned ? (
+                <span className="rounded-full bg-destructive/10 px-2 py-0.5 text-[11px] font-medium text-destructive">
+                  Desativado
+                </span>
+              ) : null}
             </p>
             <p className="truncate text-xs text-muted-foreground">
               {user.email}
@@ -294,6 +303,9 @@ function UserRow({
                 isSelf={isSelf}
                 onSuccess={setSuccess}
               />
+            ) : null}
+            {canToggleActive(viewerRole, targetRole, isSelf) ? (
+              <ToggleUserActiveDialog user={user} onSuccess={setSuccess} />
             ) : null}
           </div>
         </TableCell>
@@ -496,10 +508,10 @@ export function UsersScreen({
             </h1>
             <p className="max-w-2xl text-sm text-muted-foreground">
               {isAdmin
-                ? "Liste as contas cadastradas, registre novos usuários e redefina a senha de acesso."
+                ? "Liste as contas cadastradas, registre novos usuários, ative ou desative contas e redefina a senha de acesso."
                 : `Veja e edite as contas do seu nível e dos perfis abaixo (${allowedRoles
                     .map((role) => ROLE_LABELS[role])
-                    .join(", ")}). Registro e senha valem só para os perfis abaixo, além da sua própria senha.`}
+                    .join(", ")}). Registro, ativação e senha valem só para os perfis abaixo, além da sua própria senha.`}
             </p>
           </div>
 
@@ -568,7 +580,7 @@ export function UsersScreen({
             </CardTitle>
             <CardDescription>
               {canManage
-                ? "Busque e filtre por perfil, área ou processo; edite dados, perfil, acessos ou senha."
+                ? "Busque e filtre por perfil, área ou processo; edite dados, perfil, acessos ou senha e ative ou desative contas."
                 : "Busque e filtre por perfil, área ou processo."}
             </CardDescription>
           </CardHeader>
