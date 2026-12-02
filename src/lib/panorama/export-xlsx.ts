@@ -1,4 +1,5 @@
 import { todayISO } from "./format";
+import { headcountTotals, type HeadcountRow, type WorkShift } from "./headcount";
 import { isStepLate } from "./steps";
 import type { Action } from "./types";
 
@@ -113,4 +114,74 @@ export async function exportActionsXlsx(
       },
     ],
   ).toFile(`panorama-plano-de-acao-${date}.xlsx`);
+}
+
+/** Exporta o quadro de pessoas: uma linha por processo e uma coluna por escala. */
+export async function exportHeadcountXlsx(
+  groups: { area: { name: string }; rows: HeadcountRow[] }[],
+  shifts: WorkShift[],
+  nameOf: (processId: string) => string,
+  situationLabel: (row: HeadcountRow) => string,
+) {
+  const { default: writeExcelFile } = await import("write-excel-file/browser");
+
+  const totals = headcountTotals(groups.flatMap((group) => group.rows));
+  // Só as escalas vinculadas a algum dos processos exportados.
+  const usedShifts = shifts.filter((shift) => shift.id in totals.byShift);
+  const totalCell = (value: string | number | undefined) => ({
+    value,
+    fontWeight: "bold" as const,
+    backgroundColor: "#E2E8F0",
+  });
+
+  const data = [
+    [
+      "Área",
+      "Processo",
+      ...usedShifts.map((shift) => shift.name),
+      "Atual",
+      "Objetivo",
+      "A contratar",
+      "Excedente",
+      "Situação",
+    ].map(headerCell),
+    ...groups.flatMap(({ area, rows }) =>
+      rows.map((row) => [
+        area.name,
+        nameOf(row.processId),
+        // Em branco = escala não vinculada (diferente de 0 pessoas).
+        ...usedShifts.map((shift) => row.byShift[shift.id] ?? null),
+        row.current,
+        row.target,
+        Math.max(0, -(row.difference ?? 0)),
+        Math.max(0, row.difference ?? 0),
+        situationLabel(row),
+      ]),
+    ),
+    [
+      "Total",
+      undefined,
+      ...usedShifts.map((shift) => totals.byShift[shift.id]),
+      totals.current,
+      totals.target,
+      totals.missing,
+      totals.surplus,
+      undefined,
+    ].map(totalCell),
+  ];
+
+  await writeExcelFile(data, {
+    sheet: "Pessoas",
+    columns: [
+      { width: 24 },
+      { width: 40 },
+      ...usedShifts.map((shift) => ({ width: Math.max(12, shift.name.length + 2) })),
+      { width: 10 },
+      { width: 12 },
+      { width: 13 },
+      { width: 12 },
+      { width: 16 },
+    ],
+    stickyRowsCount: 1,
+  }).toFile(`panorama-pessoas-${todayISO()}.xlsx`);
 }

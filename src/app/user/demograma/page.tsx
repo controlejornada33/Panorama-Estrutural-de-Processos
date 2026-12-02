@@ -5,6 +5,7 @@ import {
   CalendarRange,
   CircleCheck,
   CircleHelp,
+  FileSpreadsheet,
   Layers,
   Link2,
   Search,
@@ -33,6 +34,7 @@ import { PanoramaShell } from "@/components/panorama/panorama-shell";
 import { SelectFilter } from "@/components/panorama/select-filter";
 import { ShiftsDialog } from "@/components/panorama/shifts-dialog";
 import { readableTextColor } from "@/lib/panorama/colors";
+import { exportHeadcountXlsx } from "@/lib/panorama/export-xlsx";
 import { pluralize } from "@/lib/panorama/format";
 import {
   HEADCOUNT_SITUATIONS,
@@ -280,6 +282,7 @@ function PeopleInput({
 const STICKY = "sticky left-0 z-10 min-w-40 max-w-40 sm:min-w-64 sm:max-w-80";
 
 export default function PessoasPage() {
+  const { toast } = useToast();
   const { areas, processes, hydrated, permissions, canEditProcess } = usePanorama();
   const { data, loaded, failed, retry, saveChange, saveShift, removeShift } = useHeadcount();
   const [search, setSearch] = useState("");
@@ -288,6 +291,7 @@ export default function PessoasPage() {
   const [shiftSelection, setShiftSelection] = useState<string[]>([]);
   const [situationFilter, setSituationFilter] = useState<HeadcountSituation | "">("");
   const [shiftsOpen, setShiftsOpen] = useState(false);
+  const [exporting, setExporting] = useState(false);
 
   const { shifts } = data;
   const ready = hydrated && loaded;
@@ -364,6 +368,27 @@ export default function PessoasPage() {
 
   function toggleSituation(situation: HeadcountSituation) {
     setSituationFilter((current) => (current === situation ? "" : situation));
+  }
+
+  /** Exporta o que está na tabela, com os filtros aplicados. */
+  async function handleExport() {
+    setExporting(true);
+    try {
+      await exportHeadcountXlsx(
+        groups,
+        shifts,
+        nameOf,
+        (row) => SITUATION_META[row.situation].label,
+      );
+    } catch {
+      toast({
+        title: "Não foi possível exportar",
+        description: "Tente novamente em instantes.",
+        type: "error",
+      });
+    } finally {
+      setExporting(false);
+    }
   }
 
   const withTarget = rows.length - totals.bySituation["sem-objetivo"];
@@ -541,6 +566,20 @@ export default function PessoasPage() {
                   Limpar filtros
                 </Button>
               ) : null}
+              <Button
+                variant="outline"
+                onClick={handleExport}
+                disabled={exporting || filtered.length === 0}
+                title={
+                  hasFilters
+                    ? "Exportar os processos filtrados"
+                    : "Exportar todos os processos"
+                }
+                className="gap-1.5 sm:ml-auto"
+              >
+                <FileSpreadsheet className="size-4" />
+                Exportar Excel
+              </Button>
             </div>
 
             {shifts.length === 0 ? (
