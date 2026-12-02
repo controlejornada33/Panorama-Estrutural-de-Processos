@@ -5,10 +5,26 @@ import { Dialog as SheetPrimitive } from "@base-ui/react/dialog"
 import { XIcon } from "lucide-react"
 import { cn } from "cn"
 
+import { useMergedRefs } from "@base-ui/utils/useMergedRefs"
+import {
+  ModalActionsContext,
+  useModalActionsRef,
+  useModalPopupRef,
+} from "@/lib/bottom-nav"
+
 import { Button } from "@/components/ui/button"
 
-function Sheet({ ...props }: SheetPrimitive.Root.Props) {
-  return <SheetPrimitive.Root data-slot="sheet" {...props} />
+function Sheet({ actionsRef, ...props }: SheetPrimitive.Root.Props) {
+  const modalActionsRef = useModalActionsRef(actionsRef)
+  return (
+    <ModalActionsContext.Provider value={modalActionsRef}>
+      <SheetPrimitive.Root
+        data-slot="sheet"
+        actionsRef={modalActionsRef}
+        {...props}
+      />
+    </ModalActionsContext.Provider>
+  )
 }
 
 function SheetTrigger({ ...props }: SheetPrimitive.Trigger.Props) {
@@ -44,27 +60,30 @@ function SheetContent({
   children,
   side = "right",
   showCloseButton = true,
+  ref,
   ...props
 }: SheetPrimitive.Popup.Props & {
   side?: "top" | "right" | "bottom" | "left"
   showCloseButton?: boolean
 }) {
+  const popupRef = useMergedRefs(ref, useModalPopupRef())
   return (
     <SheetPortal>
       <SheetOverlay />
       <SheetPrimitive.Popup
+        ref={popupRef}
         data-slot="sheet-content"
         data-side={side}
         className={cn(
           "fixed z-50 flex flex-col gap-4 bg-popover bg-clip-padding text-sm text-popover-foreground shadow-xl outline-none duration-200 ease-in-out data-open:animate-in data-closed:animate-out",
           side === "right" &&
-            "inset-y-0 right-0 h-full w-full border-l data-open:slide-in-from-right data-closed:slide-out-to-right sm:max-w-md",
+            "top-0 right-0 bottom-(--bottom-nav-height) w-full border-l data-open:slide-in-from-right data-closed:slide-out-to-right sm:max-w-md",
           side === "left" &&
-            "inset-y-0 left-0 h-full w-full border-r data-open:slide-in-from-left data-closed:slide-out-to-left sm:max-w-md",
+            "top-0 left-0 bottom-(--bottom-nav-height) w-full border-r data-open:slide-in-from-left data-closed:slide-out-to-left sm:max-w-md",
           side === "top" &&
             "inset-x-0 top-0 h-auto border-b data-open:slide-in-from-top data-closed:slide-out-to-top",
           side === "bottom" &&
-            "inset-x-0 bottom-0 h-auto border-t data-open:slide-in-from-bottom data-closed:slide-out-to-bottom",
+            "inset-x-0 bottom-(--bottom-nav-height) h-auto border-t data-open:slide-in-from-bottom data-closed:slide-out-to-bottom",
           className
         )}
         {...props}
@@ -76,7 +95,7 @@ function SheetContent({
             render={
               <Button
                 variant="ghost"
-                className="absolute top-3 right-3"
+                className="absolute top-3 right-3 max-sm:top-2 max-sm:right-2 max-sm:size-10"
                 size="icon-sm"
               />
             }

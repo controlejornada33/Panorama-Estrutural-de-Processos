@@ -4,21 +4,38 @@ import * as React from "react";
 import { AlertDialog as AlertDialogPrimitive } from "@base-ui/react/alert-dialog";
 import { cn } from "cn";
 
+import { useMergedRefs } from "@base-ui/utils/useMergedRefs";
+import {
+  ModalActionsContext,
+  useModalActionsRef,
+  useModalPopupRef,
+} from "@/lib/bottom-nav";
+import {
+  modalCloseClassName,
+  modalFooterClassName,
+  modalPopupClassName,
+} from "@/components/ui/modal-styles";
+
 import { Button } from "@/components/ui/button";
 import { XIcon } from "lucide-react";
 
 function AlertDialog({
   open,
   onOpenChange,
+  actionsRef,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Root>) {
+  const modalActionsRef = useModalActionsRef(actionsRef);
   return (
-    <AlertDialogPrimitive.Root
-      data-slot="alert-dialog"
-      open={open}
-      onOpenChange={onOpenChange}
-      {...props}
-    />
+    <ModalActionsContext.Provider value={modalActionsRef}>
+      <AlertDialogPrimitive.Root
+        data-slot="alert-dialog"
+        open={open}
+        onOpenChange={onOpenChange}
+        actionsRef={modalActionsRef}
+        {...props}
+      />
+    </ModalActionsContext.Provider>
   );
 }
 
@@ -56,17 +73,21 @@ function AlertDialogContent({
   className,
   children,
   showCloseButton = true,
+  ref,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Popup> & {
   showCloseButton?: boolean;
 }) {
+  const popupRef = useMergedRefs(ref, useModalPopupRef());
   return (
     <AlertDialogPortal>
       <AlertDialogBackdrop />
       <AlertDialogPrimitive.Popup
+        ref={popupRef}
         data-slot="alert-dialog-content"
         className={cn(
-          "fixed top-1/2 left-1/2 z-50 grid w-full max-w-[calc(100%-2rem)] -translate-x-1/2 -translate-y-1/2 gap-4 rounded-xl bg-popover p-4 text-sm text-popover-foreground ring-1 ring-foreground/10 duration-100 outline-none sm:max-w-md data-open:animate-in data-open:fade-in-0 data-open:zoom-in-95 data-closed:animate-out data-closed:fade-out-0 data-closed:zoom-out-95",
+          modalPopupClassName,
+          "sm:max-w-md",
           className
         )}
         {...props}
@@ -78,7 +99,7 @@ function AlertDialogContent({
             render={
               <Button
                 variant="ghost"
-                className="absolute top-2 right-2"
+                className={modalCloseClassName}
                 size="icon-sm"
               />
             }
@@ -115,7 +136,7 @@ function AlertDialogFooter({
     <div
       data-slot="alert-dialog-footer"
       className={cn(
-        "-mx-4 -mb-4 flex flex-col-reverse gap-2 rounded-b-xl border-t bg-muted/50 p-4 sm:flex-row sm:justify-end",
+        modalFooterClassName,
         className
       )}
       {...props}

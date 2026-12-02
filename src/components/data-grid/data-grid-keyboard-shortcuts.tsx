@@ -407,7 +407,7 @@ function DataGridKeyboardShortcutsImpl({
     <Dialog open={open} onOpenChange={onOpenChange}>
       <DialogContent
         dir={dir}
-        className="max-w-2xl px-0"
+        className="px-0 sm:max-w-2xl"
         initialFocus={onInitialFocus}
         showCloseButton={false}
       >

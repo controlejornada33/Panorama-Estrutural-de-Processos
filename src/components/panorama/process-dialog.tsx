@@ -291,7 +291,7 @@ export function ProcessDialog({
     >
       {/* `[&>*]:min-w-0` impede que um texto longo (ex.: uma ação) alargue a
           coluna da grade e faça o formulário sair da tela no celular. */}
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-3xl [&>*]:min-w-0">
+      <DialogContent className="sm:max-w-3xl [&>*]:min-w-0">
         <form
           id="process-form"
           noValidate

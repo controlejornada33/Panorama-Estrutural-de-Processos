@@ -104,7 +104,7 @@ export function ShiftsDialog({
         onOpenChange(next);
       }}
     >
-      <DialogContent className="max-h-[calc(100dvh-2rem)] overflow-y-auto sm:max-w-lg [&>*]:min-w-0">
+      <DialogContent className="sm:max-w-lg [&>*]:min-w-0">
         <DialogHeader>
           <DialogTitle className="text-base font-bold">Escalas</DialogTitle>
           <DialogDescription>

@@ -16,6 +16,7 @@ import {
   UsersRound,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { closeOpenModals } from "@/lib/bottom-nav";
 import { ThemeToggle } from "@/components/theme-toggle";
 import { UserMenu, type HeaderUser } from "@/components/user-menu";
 import { canRegisterUsers, panoramaPermissions } from "@/lib/permissions";
@@ -168,6 +169,10 @@ export function AppHeader({
           key={href}
           href={href}
           aria-label={label}
+          // Com um modal aberto, fecha-o antes; se ele pedir confirmação, fica.
+          onNavigate={(event) => {
+            if (!closeOpenModals()) event.preventDefault();
+          }}
           aria-current={active ? "page" : undefined}
           className={cn(
             "group flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-md text-[10px] leading-none font-medium no-underline max-[359px]:text-[9px] max-[359px]:tracking-tight outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-inset sm:text-xs",
@@ -252,13 +257,14 @@ export function AppHeader({
         </div>
       </header>
 
-      {/* Telas menores: abas fixas no rodapé. O espaço reservado na página fica
+      {/* Telas menores: abas fixas no rodapé, sempre por cima de tudo (modais e
+          menus usam z-50 e param acima dela). O espaço reservado na página fica
           em `--bottom-nav-height` (globals.css), com os mesmos breakpoints. */}
       <nav
         aria-label="Navegação principal"
         data-bottom-nav={variant}
         className={cn(
-          "fixed inset-x-0 bottom-0 z-40 h-(--bottom-nav-height) border-t border-white/10 surface-navy-brand bg-navy pb-[env(safe-area-inset-bottom)] text-navy-foreground",
+          "fixed inset-x-0 bottom-0 z-60 h-(--bottom-nav-height) border-t border-white/10 surface-navy-brand bg-navy pb-[env(safe-area-inset-bottom)] text-navy-foreground",
           variant === "admin" ? "md:hidden" : "lg:hidden",
         )}
       >

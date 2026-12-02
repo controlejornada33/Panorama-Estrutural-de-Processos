@@ -7,6 +7,7 @@ import { getIcon } from "@/lib/panorama/icons";
 import { usePanorama } from "@/lib/panorama/store";
 import type { Process } from "@/lib/panorama/types";
 import { cn } from "@/lib/utils";
+import { useBottomNavCollisionPadding } from "@/lib/bottom-nav";
 
 export function QuickStatusPopover({
   process,
@@ -16,6 +17,7 @@ export function QuickStatusPopover({
   /** "badge": o próprio selo de status abre o menu (evita mostrar o status duas vezes). */
   trigger?: "icon" | "badge";
 }) {
+  const collisionPadding = useBottomNavCollisionPadding();
   const {
     statuses,
     dimensionsCatalog,
@@ -62,7 +64,12 @@ export function QuickStatusPopover({
       )}
 
       <Popover.Portal>
-        <Popover.Positioner sideOffset={6} align="end" className="z-50">
+        <Popover.Positioner
+          collisionPadding={collisionPadding}
+          sideOffset={6}
+          align="end"
+          className="z-50"
+        >
           <Popover.Popup className="w-72 rounded-xl bg-popover p-3 text-popover-foreground shadow-xl ring-1 ring-foreground/10 outline-none">
             <p className="text-sm font-semibold">
               Alterar Status: {process.name}

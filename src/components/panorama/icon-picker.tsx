@@ -4,6 +4,7 @@ import { useMemo, useState, type UIEvent } from "react";
 import { Popover } from "@base-ui/react/popover";
 import { ChevronDown, Search, X } from "lucide-react";
 import { cn } from "@/lib/utils";
+import { useBottomNavCollisionPadding } from "@/lib/bottom-nav";
 import {
   getIconLabel,
   IconByName,
@@ -67,6 +68,7 @@ export function IconPicker({
   onChange: (name: string) => void;
   invalid?: boolean;
 }) {
+  const collisionPadding = useBottomNavCollisionPadding();
   const [open, setOpen] = useState(false);
   const [query, setQuery] = useState("");
   const [category, setCategory] = useState<IconCategoryID>("todos");
@@ -147,7 +149,12 @@ export function IconPicker({
       </Popover.Trigger>
 
       <Popover.Portal>
-        <Popover.Positioner sideOffset={8} align="start" className="z-50">
+        <Popover.Positioner
+          collisionPadding={collisionPadding}
+          sideOffset={8}
+          align="start"
+          className="z-50"
+        >
           <Popover.Popup className="max-h-(--available-height) w-[min(23rem,calc(100vw-2rem))] overflow-y-auto rounded-xl bg-popover p-3 text-popover-foreground shadow-xl ring-1 ring-foreground/10 outline-none">
             <div className="relative">
               <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
