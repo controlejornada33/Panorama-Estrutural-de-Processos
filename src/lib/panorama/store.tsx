@@ -35,7 +35,7 @@ import { apiFetch } from "@/lib/api";
 
 const QUERY_KEY = ["panorama-data"] as const;
 const META_QUERY_KEY = ["panorama-meta"] as const;
-/** Dados do Demograma (`useHeadcount`). */
+/** Dados da aba Pessoas (`useHeadcount`). */
 export const HEADCOUNT_QUERY_KEY = ["panorama-headcount"] as const;
 
 /** Estado inicial vazio: não existe mais seed nem importação de localStorage. */

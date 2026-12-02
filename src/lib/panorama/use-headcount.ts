@@ -45,7 +45,7 @@ function sendChange(input: HeadcountChange): Promise<void> {
 
 const shiftPath = (id: string) => `/api/demograma/escalas/${encodeURIComponent(id)}`;
 
-/** Dados do Demograma. O tempo real é tratado no `PanoramaProvider`. */
+/** Dados da aba Pessoas. O tempo real é tratado no `PanoramaProvider`. */
 export function useHeadcount() {
   const queryClient = useQueryClient();
   const { toast } = useToast();
@@ -53,7 +53,7 @@ export function useHeadcount() {
     queryKey: HEADCOUNT_QUERY_KEY,
     queryFn: async () => {
       const response = await apiFetch("/api/demograma", { cache: "no-store" });
-      if (!response.ok) throw new Error("Não foi possível carregar o demograma.");
+      if (!response.ok) throw new Error("Não foi possível carregar o quadro de pessoas.");
       return (await response.json()) as HeadcountData;
     },
     staleTime: 0,

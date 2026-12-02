@@ -52,8 +52,8 @@ const APP_LINKS = [
   {
     key: "demograma",
     href: "/user/demograma",
-    label: "5. Demograma",
-    shortLabel: "Demograma",
+    label: "5. Pessoas",
+    shortLabel: "Pessoas",
     icon: UsersRound,
   },
   {

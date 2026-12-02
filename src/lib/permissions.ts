@@ -18,7 +18,7 @@ export const statement = {
   // "update-due-date": alterar o prazo limite de uma ação JÁ cadastrada.
   // Definir o prazo ao criar a ação só exige "create".
   action: ["create", "update", "delete", "update-due-date"],
-  // Demograma: "update" = pessoas por escala; "update-target" = objetivo do
+  // Pessoas: "update" = pessoas por escala; "update-target" = objetivo do
   // processo; "manage-shifts" = cadastro das escalas (global) e
   // vínculo delas com os processos.
   headcount: ["update", "update-target", "manage-shifts"],
@@ -178,7 +178,7 @@ export const ROLE_CAPABILITIES: Record<AppRole, { can: string[]; cannot: string[
     can: [
       "Todas as áreas: cria, edita e exclui áreas, processos e ações",
       "Altera o prazo de ações já cadastradas",
-      "Demograma: cadastra escalas, objetivos e pessoas",
+      "Pessoas: cadastra escalas, objetivos e pessoas",
       "Vê e edita contas de managers e perfis abaixo",
       "Registra usuários e redefine senhas dos perfis abaixo e a própria",
       "Ativa e desativa contas dos perfis abaixo",
@@ -193,7 +193,7 @@ export const ROLE_CAPABILITIES: Record<AppRole, { can: string[]; cannot: string[
     can: [
       "Todas as áreas: cria, edita e exclui áreas, processos e ações",
       "Define o prazo ao criar a ação",
-      "Demograma: cadastra escalas, objetivos e pessoas",
+      "Pessoas: cadastra escalas, objetivos e pessoas",
     ],
     cannot: ["Alterar o prazo de ações já cadastradas", "Gerenciar usuários"],
   },
@@ -202,13 +202,13 @@ export const ROLE_CAPABILITIES: Record<AppRole, { can: string[]; cannot: string[
       "Só as áreas e processos liberados abaixo",
       "Cria e edita processos e ações",
       "Define o prazo ao criar a ação",
-      "Demograma: informa as pessoas por escala",
+      "Pessoas: informa as pessoas por escala",
     ],
     cannot: [
       "Excluir",
       "Alterar o prazo de ações já cadastradas",
       "Gerenciar áreas",
-      "Alterar escalas e objetivos do Demograma",
+      "Alterar escalas e objetivos da aba Pessoas",
     ],
   },
   user: {
@@ -216,13 +216,13 @@ export const ROLE_CAPABILITIES: Record<AppRole, { can: string[]; cannot: string[
       "Só as áreas e processos liberados abaixo",
       "Edita processos e ações",
       "Cria ações (plano de ação) nos seus processos",
-      "Demograma: informa as pessoas por escala",
+      "Pessoas: informa as pessoas por escala",
     ],
     cannot: [
       "Criar processos ou excluir",
       "Mover processo de área",
       "Alterar o prazo de ações já cadastradas",
-      "Alterar escalas e objetivos do Demograma",
+      "Alterar escalas e objetivos da aba Pessoas",
     ],
   },
 };

@@ -122,7 +122,7 @@ calculados por elas (`src/lib/panorama/steps.ts`). Quem edita a ação cria, ren
 conclui e comenta etapas; mudar o prazo ou excluir uma etapa já salva exige
 `action:update-due-date` (admin e manager).
 
-**Demograma** (aba **5. Demograma**, `/user/demograma`): compara as pessoas de cada
+**Pessoas** (aba **5. Pessoas**, `/user/demograma`): compara as pessoas de cada
 processo, por escala, com o objetivo definido e mostra onde contratar e onde há
 excedente (`src/lib/panorama/headcount.ts`). Tabelas `work_shift`,
 `process_headcount_target` e `process_headcount`; API `GET/PUT /api/demograma` (um
@@ -190,7 +190,7 @@ O que vai para o Redis:
 | --- | --- | --- |
 | Documento do Panorama (`GET /api/panorama`) | `src/lib/panorama/server/data.ts` (`'use cache: remote'`, tag `panorama:document`) | `PUT /api/panorama` expira a tag na hora |
 | Catálogo de status/dimensões (`GET /api/panorama/meta`) | mesmo arquivo (tag `panorama:meta`) | `PUT /api/panorama/meta` expira a tag na hora |
-| Demograma (`GET /api/demograma`) | mesmo arquivo (tag `panorama:headcount`) | as escritas em `/api/demograma*` e `PUT /api/panorama` expiram a tag na hora |
+| Pessoas (`GET /api/demograma`) | mesmo arquivo (tag `panorama:headcount`) | as escritas em `/api/demograma*` e `PUT /api/panorama` expiram a tag na hora |
 | Rate limit do login e do admin | `src/lib/rate-limit-storage.ts` | contagem atômica `INCR` + `EXPIRE` |
 
 - **Handler do Next:** `cache-handlers/redis-cache-handler.js`, ligado em

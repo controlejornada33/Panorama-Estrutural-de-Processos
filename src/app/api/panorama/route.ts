@@ -173,7 +173,7 @@ export async function PUT(request: Request) {
           processId: { notIn: document.processes.map((process) => process.id) },
         },
       });
-      // Idem para os dados do Demograma de processos excluídos.
+      // Idem para os dados da aba Pessoas de processos excluídos.
       const removedProcesses = {
         where: {
           processId: { notIn: document.processes.map((process) => process.id) },

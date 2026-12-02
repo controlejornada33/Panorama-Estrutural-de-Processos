@@ -174,7 +174,7 @@ export function invalidatePanoramaMeta() {
   revalidateTag(META_TAG, { expire: 0 });
 }
 
-// --------------------------------------------------------------- demograma
+// --------------------------------------------------------------- pessoas
 
 export const HEADCOUNT_TAG = "panorama:headcount";
 
@@ -191,7 +191,7 @@ export async function readHeadcount(): Promise<HeadcountData> {
   return { shifts, targets, counts };
 }
 
-/** Demograma com cache compartilhado. */
+/** Pessoas com cache compartilhado. */
 export async function getHeadcount(): Promise<HeadcountData> {
   "use cache: remote";
   cacheTag(HEADCOUNT_TAG);

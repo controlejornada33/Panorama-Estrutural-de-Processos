@@ -278,11 +278,12 @@ function PeopleInput({
 
 const STICKY = "sticky left-0 z-10 min-w-40 max-w-40 sm:min-w-64 sm:max-w-80";
 
-export default function DemogramaPage() {
+export default function PessoasPage() {
   const { areas, processes, hydrated, permissions, canEditProcess } = usePanorama();
   const { data, loaded, failed, retry, saveChange, saveShift, removeShift } = useHeadcount();
   const [search, setSearch] = useState("");
   const [areaFilter, setAreaFilter] = useState<string[]>([]);
+  const [processFilter, setProcessFilter] = useState<string[]>([]);
   const [situationFilter, setSituationFilter] = useState<HeadcountSituation | "">("");
   const [shiftsOpen, setShiftsOpen] = useState(false);
 
@@ -306,9 +307,17 @@ export default function DemogramaPage() {
       process !== undefined &&
       (!term || process.name.toLocaleLowerCase("pt-BR").includes(term)) &&
       (areaFilter.length === 0 || areaFilter.includes(process.areaId)) &&
+      (processFilter.length === 0 || processFilter.includes(process.id)) &&
       (!situationFilter || row.situation === situationFilter)
     );
   });
+  const processOptions = processes
+    .filter((process) => areaFilter.length === 0 || areaFilter.includes(process.areaId))
+    .map((process) => ({
+      value: process.id,
+      label: process.name,
+      color: areas.find((area) => area.id === process.areaId)?.color,
+    }));
   const groups = areas
     .map((area) => ({
       area,
@@ -316,17 +325,30 @@ export default function DemogramaPage() {
     }))
     .filter((group) => group.rows.length > 0);
   const filteredTotals = headcountTotals(filtered);
-  const hasFilters = Boolean(term || areaFilter.length || situationFilter);
+  const hasFilters = Boolean(
+    term || areaFilter.length || processFilter.length || situationFilter,
+  );
 
   function clearFilters() {
     setSearch("");
     setAreaFilter([]);
+    setProcessFilter([]);
     setSituationFilter("");
+  }
+
+  function handleAreaChange(next: string[]) {
+    setAreaFilter(next);
+    // Tira os processos que não são das áreas escolhidas.
+    if (next.length > 0) {
+      setProcessFilter((current) =>
+        current.filter((id) => next.includes(processById.get(id)?.areaId ?? "")),
+      );
+    }
   }
 
   function showOnly(processId: string) {
     clearFilters();
-    setSearch(nameOf(processId));
+    setProcessFilter([processId]);
   }
 
   function toggleSituation(situation: HeadcountSituation) {
@@ -336,7 +358,7 @@ export default function DemogramaPage() {
   const withTarget = rows.length - totals.bySituation["sem-objetivo"];
 
   return (
-    <PanoramaShell title="Demograma" titleHidden>
+    <PanoramaShell title="Pessoas" titleHidden>
       <div className="flex flex-wrap items-center gap-3 rounded-xl bg-card px-4 py-3 ring-1 ring-foreground/10">
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-bold">Quadro de pessoas por processo</h2>
@@ -362,7 +384,7 @@ export default function DemogramaPage() {
           role="alert"
           className="flex flex-col items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-10 text-center text-sm"
         >
-          Não foi possível carregar o demograma.
+          Não foi possível carregar o quadro de pessoas.
           <Button variant="outline" onClick={retry}>
             Tentar novamente
           </Button>
@@ -370,7 +392,7 @@ export default function DemogramaPage() {
       ) : !ready ? (
         <div
           aria-busy="true"
-          aria-label="Carregando demograma"
+          aria-label="Carregando quadro de pessoas"
           className="h-80 animate-pulse rounded-xl bg-card ring-1 ring-foreground/10"
         />
       ) : processes.length === 0 ? (
@@ -442,7 +464,7 @@ export default function DemogramaPage() {
           <div className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-foreground/10">
             <div
               role="toolbar"
-              aria-label="Filtros do demograma"
+              aria-label="Filtros do quadro de pessoas"
               className="flex flex-wrap items-center gap-2 border-b p-3"
             >
               <div className="relative w-full min-w-56 sm:w-auto sm:max-w-sm sm:flex-1">
@@ -467,8 +489,18 @@ export default function DemogramaPage() {
                   count: processes.filter((process) => process.areaId === area.id).length,
                 }))}
                 value={areaFilter}
-                onValueChange={setAreaFilter}
+                onValueChange={handleAreaChange}
                 className="w-full sm:w-52 sm:shrink-0"
+              />
+              <FacetedFilter
+                label="Processos"
+                allLabel={`Todos os Processos (${processOptions.length})`}
+                searchPlaceholder="Buscar processo..."
+                emptyText="Nenhum processo encontrado."
+                options={processOptions}
+                value={processFilter}
+                onValueChange={setProcessFilter}
+                className="w-full sm:w-60 sm:shrink-0"
               />
               <SelectFilter
                 label="Situação"

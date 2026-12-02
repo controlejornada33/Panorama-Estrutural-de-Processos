@@ -73,7 +73,7 @@ export async function PUT(request: Request) {
       }
     }
   } catch (error) {
-    console.error("Erro ao salvar o demograma:", error);
+    console.error("Erro ao salvar o quadro de pessoas:", error);
     return Response.json(
       { error: "Não foi possível salvar. A escala pode ter sido excluída." },
       { status: 400 },

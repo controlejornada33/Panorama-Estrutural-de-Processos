@@ -3,7 +3,7 @@ import { editableScope, type PanoramaAccess } from "./access-rules";
 import type { PanoramaData } from "./types";
 
 /**
- * Demograma: compara as pessoas que cada processo tem (por escala) com o
+ * Pessoas: compara as pessoas que cada processo tem (por escala) com o
  * objetivo definido. Regras puras, usadas pela tela e pela rota
  * `/api/demograma`.
  */
