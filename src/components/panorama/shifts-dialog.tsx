@@ -108,7 +108,7 @@ export function ShiftsDialog({
         <DialogHeader>
           <DialogTitle className="text-base font-bold">Escalas</DialogTitle>
           <DialogDescription>
-            Cada escala vira uma coluna no Demograma, em todos os processos.
+            Depois de criar, vincule a escala aos processos que a usam, na tabela.
           </DialogDescription>
         </DialogHeader>
 

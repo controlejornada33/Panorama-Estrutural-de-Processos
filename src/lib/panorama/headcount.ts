@@ -14,6 +14,7 @@ export type WorkShift = { id: string; name: string; description: string };
 export type HeadcountData = {
   shifts: WorkShift[];
   targets: { processId: string; target: number }[];
+  /** A linha é o vínculo da escala com o processo, mesmo com 0 pessoas. */
   counts: { processId: string; shiftId: string; people: number }[];
 };
 
@@ -30,7 +31,8 @@ export const headcountChangeSchema = z.union([
   z.strictObject({
     processId: z.string().min(1),
     shiftId: z.string().min(1),
-    people: peopleSchema,
+    // Número vincula a escala ao processo; `null` desvincula.
+    people: peopleSchema.nullable(),
   }),
 ]);
 
@@ -79,11 +81,15 @@ export function scopeHeadcount(data: HeadcountData, visible: PanoramaData): Head
   };
 }
 
-/** Motivo da recusa da alteração, ou `null`. `visible` já vem recortado pelo escopo. */
+/**
+ * Motivo da recusa da alteração, ou `null`. `visible` já vem recortado pelo
+ * escopo; `linked` = a escala já está vinculada ao processo.
+ */
 export function headcountDenied(
   change: HeadcountChange,
   visible: PanoramaData,
   access: PanoramaAccess,
+  linked: boolean,
 ): string | null {
   if (!visible.processes.some((process) => process.id === change.processId)) {
     return "Processo não encontrado ou não liberado para você.";
@@ -94,6 +100,8 @@ export function headcountDenied(
     }
   } else if (!access.headcount.update) {
     return "Seu perfil não pode alterar o quadro de pessoas.";
+  } else if ((!linked || change.people === null) && !access.headcount.manageShifts) {
+    return "Seu perfil não pode vincular ou desvincular escalas do processo.";
   }
   const editable = editableScope(visible, access);
   return !editable || editable.processIds.has(change.processId)
@@ -120,7 +128,7 @@ export function headcountSituation(current: number, target: number | null): Head
 
 export type HeadcountRow = {
   processId: string;
-  /** Pessoas por escala (`shiftId`). */
+  /** Pessoas por escala vinculada (`shiftId`). */
   byShift: Record<string, number>;
   current: number;
   target: number | null;
@@ -196,6 +204,6 @@ export function applyHeadcountChange(data: HeadcountData, change: HeadcountChang
   const counts = data.counts.filter(
     (row) => row.processId !== processId || row.shiftId !== shiftId,
   );
-  if (people > 0) counts.push({ processId, shiftId, people });
+  if (people !== null) counts.push({ processId, shiftId, people });
   return { ...data, counts };
 }

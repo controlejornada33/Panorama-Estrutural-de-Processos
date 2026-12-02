@@ -108,8 +108,15 @@ describe("alterações", () => {
     expect(headcountRows(["p1", "p2"], next).map((row) => row.current)).toEqual([11, 5]);
     const cleared = applyHeadcountChange(data, { processId: "p1", target: null });
     expect(headcountRows(["p1", "p2"], cleared).map((row) => row.target)).toEqual([null, 3]);
-    const zero = applyHeadcountChange(data, { processId: "p2", shiftId: "s1", people: 0 });
-    expect(zero.counts).toHaveLength(data.counts.length - 1);
+  });
+
+  test("escala vinculada fica com 0 pessoas até ser desvinculada", () => {
+    const change = { processId: "p2", shiftId: "s2" };
+    const linked = applyHeadcountChange(data, { ...change, people: 0 });
+    expect(headcountRows(["p2"], linked)[0].byShift).toEqual({ s1: 5, s2: 0 });
+    const unlinked = applyHeadcountChange(linked, { ...change, people: null });
+    // Só aparece a escala do próprio processo, não todas as cadastradas.
+    expect(headcountRows(["p2"], unlinked)[0].byShift).toEqual({ s1: 5 });
   });
 
   test("valida o que chega na API", () => {
@@ -119,7 +126,7 @@ describe("alterações", () => {
     expect(valid({ processId: "p1", shiftId: "s1", people: 0 })).toBe(true);
     expect(valid({ processId: "p1", target: -1 })).toBe(false);
     expect(valid({ processId: "p1", shiftId: "s1", people: 1.5 })).toBe(false);
-    expect(valid({ processId: "p1", shiftId: "s1", people: null })).toBe(false);
+    expect(valid({ processId: "p1", shiftId: "s1", people: null })).toBe(true);
     // Os dois juntos contornariam a permissão de um deles.
     expect(valid({ processId: "p1", shiftId: "s1", people: 1, target: 5 })).toBe(false);
     expect(valid({ processId: "p1" })).toBe(false);
@@ -156,19 +163,29 @@ describe("acesso", () => {
 
   test("objetivo e escalas só para admin, manager e gerente", () => {
     for (const role of ["admin", "manager", "gerente"] as const) {
-      expect(headcountDenied(target, doc, access(role))).toBeNull();
+      expect(headcountDenied(target, doc, access(role), true)).toBeNull();
       expect(panoramaPermissions(role).headcount.manageShifts).toBe(true);
     }
     for (const role of ["supervisor", "user"] as const) {
-      expect(headcountDenied(people, doc, access(role))).toBeNull();
-      expect(headcountDenied(target, doc, access(role))).toContain("objetivo");
+      expect(headcountDenied(people, doc, access(role), true)).toBeNull();
+      expect(headcountDenied(target, doc, access(role), true)).toContain("objetivo");
       expect(panoramaPermissions(role).headcount.manageShifts).toBe(false);
     }
   });
 
+  test("só quem gerencia escalas vincula ou desvincula", () => {
+    const unlink = { ...people, people: null };
+    for (const role of ["supervisor", "user"] as const) {
+      expect(headcountDenied(people, doc, access(role), false)).toContain("vincular");
+      expect(headcountDenied(unlink, doc, access(role), true)).toContain("desvincular");
+    }
+    expect(headcountDenied(people, doc, access("gerente"), false)).toBeNull();
+    expect(headcountDenied(unlink, doc, access("gerente"), true)).toBeNull();
+  });
+
   test("recusa processo só para visualizar ou fora do escopo", () => {
-    expect(headcountDenied(people, doc, access("supervisor", ["a1"]))).toContain("visualizar");
-    expect(headcountDenied({ ...people, processId: "px" }, doc, access("admin"))).toContain(
+    expect(headcountDenied(people, doc, access("supervisor", ["a1"]), true)).toContain("visualizar");
+    expect(headcountDenied({ ...people, processId: "px" }, doc, access("admin"), true)).toContain(
       "não encontrado",
     );
   });

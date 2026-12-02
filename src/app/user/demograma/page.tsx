@@ -6,6 +6,7 @@ import {
   CircleCheck,
   CircleHelp,
   Layers,
+  Link2,
   Search,
   UserMinus,
   UserPlus,
@@ -13,7 +14,9 @@ import {
   type LucideIcon,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
+import { Checkbox } from "@/components/ui/checkbox";
 import { Input } from "@/components/ui/input";
+import { Popover, PopoverContent, PopoverTrigger } from "@/components/ui/popover";
 import { Status, StatusLabel } from "@/components/ui/status";
 import {
   Table,
@@ -39,6 +42,7 @@ import {
   parsePeople,
   type HeadcountRow,
   type HeadcountSituation,
+  type WorkShift,
 } from "@/lib/panorama/headcount";
 import { usePanorama } from "@/lib/panorama/store";
 import { useHeadcount } from "@/lib/panorama/use-headcount";
@@ -210,12 +214,14 @@ function PeopleInput({
   value,
   label,
   column,
+  className,
   onSave,
 }: {
   value: number | null;
   label: string;
   /** Identifica a coluna, para navegar entre as linhas. */
   column: string;
+  className?: string;
   onSave: (value: number | null) => void;
 }) {
   const { toast } = useToast();
@@ -265,7 +271,7 @@ function PeopleInput({
       onChange={(event) => setDraft(event.target.value)}
       onBlur={commit}
       onKeyDown={handleKeyDown}
-      className="mx-auto w-16 px-1 text-center tabular-nums"
+      className={cn("w-16 px-1 text-center tabular-nums", className)}
     />
   );
 }
@@ -335,7 +341,7 @@ export default function DemogramaPage() {
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-bold">Quadro de pessoas por processo</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">
-            Informe as pessoas em cada escala e compare com o objetivo do processo. Os
+            Vincule as escalas de cada processo, informe as pessoas e compare com o objetivo do processo. Os
             números são salvos ao sair do campo.
           </p>
         </div>
@@ -483,7 +489,7 @@ export default function DemogramaPage() {
             {shifts.length === 0 ? (
               <p className="flex flex-wrap items-center gap-2 border-b bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
                 <CalendarRange className="size-4 shrink-0" />
-                Nenhuma escala cadastrada: crie as escalas para informar as pessoas.
+                Nenhuma escala cadastrada: crie as escalas e vincule aos processos.
                 {permissions.headcount.manageShifts ? (
                   <button
                     type="button"
@@ -505,20 +511,7 @@ export default function DemogramaPage() {
                 <TableHeader>
                   <TableRow className="bg-navy text-navy-foreground hover:bg-navy">
                     <TableHead className={cn(STICKY, "bg-navy px-4")}>Processo</TableHead>
-                    {shifts.map((shift) => (
-                      <TableHead
-                        key={shift.id}
-                        title={shift.description || undefined}
-                        className="text-center"
-                      >
-                        <span className="mx-auto block max-w-32 truncate">{shift.name}</span>
-                        {shift.description ? (
-                          <span className="mx-auto block max-w-32 truncate text-[11px] font-normal opacity-70">
-                            {shift.description}
-                          </span>
-                        ) : null}
-                      </TableHead>
-                    ))}
+                    <TableHead>Pessoas por escala</TableHead>
                     <TableHead className="text-center">Atual</TableHead>
                     <TableHead className="text-center">Objetivo</TableHead>
                     <TableHead className="pr-4">Situação</TableHead>
@@ -537,11 +530,9 @@ export default function DemogramaPage() {
                           >
                             {area.name}
                           </TableHead>
-                          {shifts.map((shift) => (
-                            <TableCell key={shift.id} className="text-center tabular-nums">
-                              {areaTotals.byShift[shift.id] ?? 0}
-                            </TableCell>
-                          ))}
+                          <TableCell className="text-xs whitespace-normal">
+                            <ShiftTotals shifts={shifts} byShift={areaTotals.byShift} />
+                          </TableCell>
                           <TableCell className="text-center tabular-nums">
                             {areaTotals.current}
                           </TableCell>
@@ -564,32 +555,61 @@ export default function DemogramaPage() {
                               >
                                 {name}
                               </TableHead>
-                              {shifts.map((shift) => {
-                                const people = row.byShift[shift.id] ?? 0;
-                                return (
-                                  <TableCell
-                                    key={shift.id}
-                                    className="text-center tabular-nums"
-                                  >
-                                    {editable && permissions.headcount.update ? (
-                                      <PeopleInput
-                                        value={people || null}
-                                        label={`Pessoas em ${name}, escala ${shift.name}`}
-                                        column={shift.id}
-                                        onSave={(next) =>
+                              <TableCell className="min-w-72 whitespace-normal">
+                                <ul className="flex flex-wrap items-center gap-2">
+                                  {shifts
+                                    .filter((shift) => shift.id in row.byShift)
+                                    .map((shift) => (
+                                      <li
+                                        key={shift.id}
+                                        title={shift.description || undefined}
+                                        className="flex items-center gap-2 rounded-lg bg-muted/60 py-1 pr-1 pl-2.5 text-xs font-medium"
+                                      >
+                                        <span className="max-w-32 truncate">{shift.name}</span>
+                                        {editable && permissions.headcount.update ? (
+                                          <PeopleInput
+                                            value={row.byShift[shift.id]}
+                                            label={`Pessoas em ${name}, escala ${shift.name}`}
+                                            column={shift.id}
+                                            className="w-14 bg-card"
+                                            onSave={(next) =>
+                                              saveChange({
+                                                processId: row.processId,
+                                                shiftId: shift.id,
+                                                people: next ?? 0,
+                                              })
+                                            }
+                                          />
+                                        ) : (
+                                          <strong className="px-1.5 text-sm tabular-nums">
+                                            {row.byShift[shift.id]}
+                                          </strong>
+                                        )}
+                                      </li>
+                                    ))}
+                                  <li>
+                                    {editable && permissions.headcount.manageShifts ? (
+                                      <ShiftLinks
+                                        processName={name}
+                                        shifts={shifts}
+                                        byShift={row.byShift}
+                                        onToggle={(shiftId, linked) =>
                                           saveChange({
                                             processId: row.processId,
-                                            shiftId: shift.id,
-                                            people: next ?? 0,
+                                            shiftId,
+                                            people: linked ? 0 : null,
                                           })
                                         }
+                                        onManage={() => setShiftsOpen(true)}
                                       />
-                                    ) : (
-                                      people || "–"
-                                    )}
-                                  </TableCell>
-                                );
-                              })}
+                                    ) : Object.keys(row.byShift).length === 0 ? (
+                                      <span className="text-xs text-muted-foreground">
+                                        Nenhuma escala vinculada
+                                      </span>
+                                    ) : null}
+                                  </li>
+                                </ul>
+                              </TableCell>
                               <TableCell className="text-center font-bold tabular-nums">
                                 {row.current}
                               </TableCell>
@@ -599,6 +619,7 @@ export default function DemogramaPage() {
                                     value={row.target}
                                     label={`Objetivo de pessoas em ${name}`}
                                     column="target"
+                                    className="mx-auto"
                                     onSave={(target) =>
                                       saveChange({ processId: row.processId, target })
                                     }
@@ -622,11 +643,9 @@ export default function DemogramaPage() {
                     <TableHead scope="row" className={cn(STICKY, "bg-muted px-4 font-bold")}>
                       {hasFilters ? "Total filtrado" : "Total geral"}
                     </TableHead>
-                    {shifts.map((shift) => (
-                      <TableCell key={shift.id} className="text-center tabular-nums">
-                        {filteredTotals.byShift[shift.id] ?? 0}
-                      </TableCell>
-                    ))}
+                    <TableCell className="text-xs whitespace-normal">
+                      <ShiftTotals shifts={shifts} byShift={filteredTotals.byShift} />
+                    </TableCell>
                     <TableCell className="text-center tabular-nums">
                       {filteredTotals.current}
                     </TableCell>
@@ -653,6 +672,99 @@ export default function DemogramaPage() {
         onRemove={removeShift}
       />
     </PanoramaShell>
+  );
+}
+
+/** Escolhe quais escalas o processo usa; só elas aparecem na linha dele. */
+function ShiftLinks({
+  processName,
+  shifts,
+  byShift,
+  onToggle,
+  onManage,
+}: {
+  processName: string;
+  shifts: WorkShift[];
+  byShift: Record<string, number>;
+  onToggle: (shiftId: string, linked: boolean) => void;
+  onManage: () => void;
+}) {
+  const [open, setOpen] = useState(false);
+  return (
+    <Popover open={open} onOpenChange={setOpen}>
+      <PopoverTrigger
+        aria-label={`Vincular escalas a ${processName}`}
+        className="inline-flex h-8 items-center gap-1.5 rounded-md border border-dashed border-border px-2 text-xs font-semibold text-muted-foreground transition-colors hover:border-primary/40 hover:text-primary focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+      >
+        <Link2 className="size-3.5" />
+        {Object.keys(byShift).length === 0 ? "Vincular escalas" : "Escalas"}
+      </PopoverTrigger>
+      <PopoverContent align="start" className="w-72 gap-2 p-3">
+        <p className="text-sm font-bold">Escalas de {processName}</p>
+        {shifts.length === 0 ? (
+          <p className="text-xs text-muted-foreground">Nenhuma escala cadastrada ainda.</p>
+        ) : (
+          <ul className="flex max-h-64 flex-col overflow-y-auto">
+            {shifts.map((shift) => {
+              const people = byShift[shift.id] ?? 0;
+              return (
+                <li key={shift.id}>
+                  <label className="flex items-center gap-2 rounded-md px-1.5 py-1.5 text-sm hover:bg-muted/60">
+                    <Checkbox
+                      checked={shift.id in byShift}
+                      // Evita apagar sem querer as pessoas já lançadas.
+                      disabled={people > 0}
+                      onCheckedChange={(checked) => onToggle(shift.id, checked === true)}
+                    />
+                    <span className="min-w-0 flex-1 truncate">{shift.name}</span>
+                    <span className="max-w-28 truncate text-xs text-muted-foreground">
+                      {people > 0
+                        ? `${people} ${pluralize(people, "pessoa", "pessoas")}`
+                        : shift.description}
+                    </span>
+                  </label>
+                </li>
+              );
+            })}
+          </ul>
+        )}
+        <p className="text-xs text-muted-foreground">
+          Para desvincular uma escala com pessoas, zere o número antes.
+        </p>
+        <button
+          type="button"
+          onClick={() => {
+            setOpen(false);
+            onManage();
+          }}
+          className="self-start text-xs font-semibold text-primary hover:underline"
+        >
+          Cadastrar escalas
+        </button>
+      </PopoverContent>
+    </Popover>
+  );
+}
+
+/** "6x1 11 · 12x36 5": só as escalas vinculadas nas linhas somadas. */
+function ShiftTotals({
+  shifts,
+  byShift,
+}: {
+  shifts: WorkShift[];
+  byShift: Record<string, number>;
+}) {
+  return (
+    <span className="flex flex-wrap gap-x-3 gap-y-1 tabular-nums">
+      {shifts
+        .filter((shift) => shift.id in byShift)
+        .map((shift) => (
+          <span key={shift.id}>
+            <span className="font-normal text-muted-foreground">{shift.name}</span>{" "}
+            {byShift[shift.id]}
+          </span>
+        ))}
+    </span>
   );
 }
 

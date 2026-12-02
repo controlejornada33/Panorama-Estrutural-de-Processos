@@ -126,8 +126,9 @@ conclui e comenta etapas; mudar o prazo ou excluir uma etapa já salva exige
 processo, por escala, com o objetivo definido e mostra onde contratar e onde há
 excedente (`src/lib/panorama/headcount.ts`). Tabelas `work_shift`,
 `process_headcount_target` e `process_headcount`; API `GET/PUT /api/demograma` (um
-campo por vez) e `/api/demograma/escalas`. Admin, manager e gerente cadastram escalas
-e objetivos; supervisor e user só informam as pessoas dos processos que podem editar.
+campo por vez) e `/api/demograma/escalas`. Cada processo mostra só as escalas vinculadas a
+ele (linha em `process_headcount`, mesmo com 0 pessoas). Admin, manager e gerente
+cadastram e vinculam escalas e definem objetivos; supervisor e user só informam as pessoas dos processos que podem editar.
 
 A migração `user_roles_scope` converte os usuários `user` existentes em `manager`.
 

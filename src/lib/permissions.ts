@@ -19,7 +19,8 @@ export const statement = {
   // Definir o prazo ao criar a ação só exige "create".
   action: ["create", "update", "delete", "update-due-date"],
   // Demograma: "update" = pessoas por escala; "update-target" = objetivo do
-  // processo; "manage-shifts" = cadastro das escalas (global).
+  // processo; "manage-shifts" = cadastro das escalas (global) e
+  // vínculo delas com os processos.
   headcount: ["update", "update-target", "manage-shifts"],
   // Catálogo global (status operacionais e ícones de suporte).
   catalog: ["update"],

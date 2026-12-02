@@ -25,7 +25,7 @@ export async function GET() {
   return Response.json(scopeHeadcount(data, scopeDocument(document, access)));
 }
 
-/** Salva um campo da grade: o objetivo do processo ou as pessoas numa escala. */
+/** Salva um campo da grade: o objetivo do processo ou as pessoas (e o vínculo) de uma escala. */
 export async function PUT(request: Request) {
   const access = await getPanoramaAccess();
   if (!access) return unauthorized();
@@ -40,7 +40,12 @@ export async function PUT(request: Request) {
   const change = parsed.data;
 
   const visible = scopeDocument(await readPanoramaDocument(), access);
-  const denied = headcountDenied(change, visible, access);
+  const linked =
+    "shiftId" in change &&
+    (await prisma.processHeadcount.count({
+      where: { processId: change.processId, shiftId: change.shiftId },
+    })) > 0;
+  const denied = headcountDenied(change, visible, access, linked);
   if (denied) return Response.json({ error: denied }, { status: 403 });
 
   const { processId } = change;
@@ -57,7 +62,7 @@ export async function PUT(request: Request) {
       }
     } else {
       const { shiftId, people } = change;
-      if (people === 0) {
+      if (people === null) {
         await prisma.processHeadcount.deleteMany({ where: { processId, shiftId } });
       } else {
         await prisma.processHeadcount.upsert({
