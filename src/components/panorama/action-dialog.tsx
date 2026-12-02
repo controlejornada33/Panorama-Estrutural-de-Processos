@@ -196,6 +196,7 @@ export function ActionDialog({
 
   function handleStepsChange(nextSteps: ActionStep[]) {
     setSteps(nextSteps);
+    setStepErrors({});
     // Com etapas, o % e a conclusão da ação vêm delas.
     const next = applySteps({ steps: nextSteps, progress, status });
     setProgress(next.progress);

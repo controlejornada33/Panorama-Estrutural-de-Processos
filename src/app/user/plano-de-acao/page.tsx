@@ -627,7 +627,7 @@ export default function PlanoDeAcaoPage() {
             ? `${action.steps.filter((step) => step.done).length}/${action.steps.length}`
             : "",
         header: "Etapas",
-        size: 180,
+        size: 220,
         minSize: 120,
         enableCellEditing: false,
         meta: { label: "Etapas" },
