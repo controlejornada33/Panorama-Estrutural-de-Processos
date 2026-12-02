@@ -9,6 +9,8 @@ const fullAccess: Prisma.UserWhereInput = { role: { in: FULL_ROLES } };
 export type UsersQuery = {
   q: string;
   role?: string;
+  /** Situação da conta; ausente = ativas e inativas. */
+  status?: "active" | "inactive";
   /** Restringe a lista a estes perfis (quem não é admin só vê os que gerencia). */
   allowedRoles?: string[];
   areas: string[];
@@ -22,6 +24,7 @@ export type UsersQuery = {
 export async function buildUsersWhere({
   q,
   role,
+  status,
   allowedRoles,
   areas,
   processes,
@@ -37,6 +40,9 @@ export async function buildUsersWhere({
     });
   }
   if (role) and.push({ role });
+  // `banned` é opcional: nulo também conta como conta ativa.
+  if (status === "active") and.push({ OR: [{ banned: false }, { banned: null }] });
+  if (status === "inactive") and.push({ banned: true });
   if (areas.length) {
     and.push({ OR: [fullAccess, { areaScopes: { some: { areaId: { in: areas } } } }] });
   }

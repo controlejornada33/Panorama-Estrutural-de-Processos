@@ -10,6 +10,7 @@ import { buildUsersWhere } from "@/lib/admin-users-query";
  * Busca e filtros rodam aqui, sobre todos os usuários:
  *  - q: nome ou e-mail;
  *  - role: perfil;
+ *  - status: contas ativas (active) ou inativas (inactive); ausente = todas;
  *  - areas / processes: quem acessa a área/processo. Perfis de escopo total
  *    acessam tudo; supervisor/user, o que foi liberado no cadastro (área sem
  *    processo selecionado = todos os processos da área).
@@ -24,6 +25,7 @@ const querySchema = z.object({
   limit: z.coerce.number().int().min(1).max(PAGE_SIZE_MAX).default(25),
   q: z.string().trim().max(200).default(""),
   role: z.enum(APP_ROLES as [string, ...string[]]).optional(),
+  status: z.enum(["active", "inactive"]).optional(),
   areas: z.array(z.string().min(1).max(200)).max(200).default([]),
   processes: z.array(z.string().min(1).max(200)).max(500).default([]),
 });
@@ -46,6 +48,7 @@ export async function GET(request: Request) {
     limit: params.get("limit") ?? undefined,
     q: params.get("q") ?? undefined,
     role: params.get("role") || undefined,
+    status: params.get("status") || undefined,
     areas: params.getAll("area"),
     processes: params.getAll("process"),
   });
@@ -55,7 +58,7 @@ export async function GET(request: Request) {
       { status: 400 },
     );
   }
-  const { offset, limit, q, role, areas, processes } = parsed.data;
+  const { offset, limit, q, role, status, areas, processes } = parsed.data;
 
   // Perfil atual no banco (o cookie de sessão pode estar desatualizado).
   const requester = await prisma.user.findUnique({
@@ -69,7 +72,7 @@ export async function GET(request: Request) {
   const allowedRoles = requesterRole === "admin" ? undefined : MANAGEABLE_ROLES[requesterRole];
   const visible = allowedRoles ? { role: { in: allowedRoles } } : {};
 
-  const where = await buildUsersWhere({ q, role, allowedRoles, areas, processes });
+  const where = await buildUsersWhere({ q, role, status, allowedRoles, areas, processes });
 
   const [users, total, totalAll, adminCount] = await Promise.all([
     prisma.user.findMany({

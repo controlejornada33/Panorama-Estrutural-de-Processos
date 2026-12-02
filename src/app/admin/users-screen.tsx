@@ -10,8 +10,10 @@ import {
   Eye,
   RefreshCw,
   Search,
+  UserCheck,
   UserPlus,
   Users,
+  UserX,
   X,
 } from "lucide-react";
 import { cn } from "cn";
@@ -89,17 +91,28 @@ type UsersPage = {
 type UsersFilters = {
   q: string;
   role: string;
+  /** "active", "inactive" ou "" (todos). */
+  status: string;
   areas: string[];
   processes: string[];
 };
 
 const PAGE_SIZE = 25;
 
+/** Por padrão a lista mostra só as contas ativas. */
+const DEFAULT_STATUS = "active";
+
+const STATUS_OPTIONS = [
+  { value: "active", label: "Ativos", color: "var(--success)", icon: UserCheck },
+  { value: "inactive", label: "Inativos", color: "var(--destructive)", icon: UserX },
+];
+
 /** Uma página da lista; busca e filtros são aplicados no servidor. */
 async function fetchUsersPage(filters: UsersFilters, offset: number): Promise<UsersPage> {
   const params = new URLSearchParams({ offset: String(offset), limit: String(PAGE_SIZE) });
   if (filters.q) params.set("q", filters.q);
   if (filters.role) params.set("role", filters.role);
+  if (filters.status) params.set("status", filters.status);
   for (const area of filters.areas) params.append("area", area);
   for (const process of filters.processes) params.append("process", process);
   const response = await apiFetch(`/api/admin/users?${params}`, { cache: "no-store" });
@@ -368,12 +381,14 @@ export function UsersScreen({
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const updateDebouncedSearch = useDebouncedCallback(setDebouncedSearch, 300);
   const [roleFilter, setRoleFilter] = useState("");
+  const [statusFilter, setStatusFilter] = useState(DEFAULT_STATUS);
   const [areaFilter, setAreaFilter] = useState<string[]>([]);
   const [processFilter, setProcessFilter] = useState<string[]>([]);
 
   const filters: UsersFilters = {
     q: debouncedSearch.trim(),
     role: roleFilter,
+    status: statusFilter,
     areas: areaFilter,
     processes: processFilter,
   };
@@ -483,6 +498,7 @@ export function UsersScreen({
   const filtersActive =
     search.trim() !== "" ||
     roleFilter !== "" ||
+    statusFilter !== DEFAULT_STATUS ||
     areaFilter.length > 0 ||
     processFilter.length > 0;
 
@@ -490,6 +506,7 @@ export function UsersScreen({
     setSearch("");
     setDebouncedSearch("");
     setRoleFilter("");
+    setStatusFilter(DEFAULT_STATUS);
     setAreaFilter([]);
     setProcessFilter([]);
   }
@@ -580,8 +597,8 @@ export function UsersScreen({
             </CardTitle>
             <CardDescription>
               {canManage
-                ? "Busque e filtre por perfil, área ou processo; edite dados, perfil, acessos ou senha e ative ou desative contas."
-                : "Busque e filtre por perfil, área ou processo."}
+                ? "Busque e filtre por situação, perfil, área ou processo; edite dados, perfil, acessos ou senha e ative ou desative contas."
+                : "Busque e filtre por situação, perfil, área ou processo."}
             </CardDescription>
           </CardHeader>
           <div
@@ -600,6 +617,14 @@ export function UsersScreen({
               />
             </div>
             <div className="flex flex-wrap items-center gap-2">
+              <SelectFilter
+                label="Situação"
+                allLabel="Todos"
+                options={STATUS_OPTIONS}
+                value={statusFilter}
+                onValueChange={setStatusFilter}
+                className="w-full sm:w-36 sm:shrink-0"
+              />
               <SelectFilter
                 label="Perfil"
                 allLabel="Todos os perfis"
