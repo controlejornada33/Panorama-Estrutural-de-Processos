@@ -21,7 +21,9 @@ export default async function AdminPage() {
         variant="admin"
         current="admin"
       />
-      <UsersScreen adminId={session.user.id} />
+      <main className="flex-1 bg-background px-4 py-8 sm:px-6">
+        <UsersScreen currentUserId={session.user.id} currentRole={session.user.role} />
+      </main>
     </div>
   );
 }

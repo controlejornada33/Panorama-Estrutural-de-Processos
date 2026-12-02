@@ -13,7 +13,7 @@ import { buildUsersWhere } from "@/lib/admin-users-query";
  *  - areas / processes: quem acessa a área/processo. Perfis de escopo total
  *    acessam tudo; supervisor/user, o que foi liberado no cadastro (área sem
  *    processo selecionado = todos os processos da área).
- * Somente quem tem `user:list` (admin).
+ * Somente quem tem `user:list` (admin e manager, só leitura para o manager).
  */
 
 const PAGE_SIZE_MAX = 100;

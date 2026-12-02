@@ -53,12 +53,15 @@ import {
 } from "@/components/ui/table";
 import { useDebouncedCallback } from "@/hooks/use-debounced-callback";
 import { Input } from "@/components/ui/input";
+import { Skeleton } from "@/components/ui/skeleton";
 import { FacetedFilter } from "@/components/panorama/faceted-filter";
 import { SelectFilter } from "@/components/panorama/select-filter";
 import {
   APP_ROLES,
+  ASSIGNABLE_ROLES,
   ROLE_LABELS,
   ROLE_SCOPE,
+  canManageUsers,
   toAppRole,
   type AppRole,
 } from "@/lib/permissions";
@@ -267,10 +270,12 @@ function UserRow({
   user,
   isSelf,
   access,
+  canManage,
 }: {
   user: ManagedUser;
   isSelf: boolean;
   access: UserAccess;
+  canManage: boolean;
 }) {
   const [success, setSuccess] = useState<string | null>(null);
 
@@ -313,21 +318,71 @@ function UserRow({
       <TableCell className="whitespace-normal">
         <AccessSummary access={access} />
       </TableCell>
-      <TableCell className="text-right">
-        <div className="flex flex-wrap items-center justify-end gap-2">
-          <EditUserDialog user={user} onSuccess={setSuccess} />
-          <ChangePasswordDialog
-            user={user}
-            isSelf={isSelf}
-            onSuccess={setSuccess}
-          />
-        </div>
-      </TableCell>
+      {canManage ? (
+        <TableCell className="text-right">
+          <div className="flex flex-wrap items-center justify-end gap-2">
+            <EditUserDialog user={user} onSuccess={setSuccess} />
+            <ChangePasswordDialog
+              user={user}
+              isSelf={isSelf}
+              onSuccess={setSuccess}
+            />
+          </div>
+        </TableCell>
+      ) : null}
     </TableRow>
   );
 }
 
-export function UsersScreen({ adminId }: { adminId: string }) {
+/**
+ * Lista de usuários + registro. O admin edita contas e redefine senhas; quem só
+ * registra (ex.: manager) vê todas as contas e cria apenas com os perfis de
+ * `ASSIGNABLE_ROLES` (sem admin). O servidor revalida as duas regras.
+ */
+/** Linhas de carregamento no mesmo formato de `UserRow`. */
+function UserRowsSkeleton({ rows, canManage }: { rows: number; canManage: boolean }) {
+  return Array.from({ length: rows }, (_, index) => (
+    <TableRow key={index} aria-hidden="true" className="hover:bg-transparent">
+      <TableCell>
+        <div className="flex items-center gap-3">
+          <Skeleton className="size-9 shrink-0 rounded-full" />
+          <div className="flex flex-col gap-1.5">
+            <Skeleton className="h-3.5 w-36" />
+            <Skeleton className="h-3 w-48" />
+          </div>
+        </div>
+      </TableCell>
+      <TableCell>
+        <Skeleton className="h-5 w-20 rounded-full" />
+      </TableCell>
+      <TableCell>
+        <div className="flex gap-1">
+          <Skeleton className="h-5 w-28" />
+          {index % 2 === 0 ? <Skeleton className="h-5 w-20" /> : null}
+        </div>
+      </TableCell>
+      {canManage ? (
+        <TableCell>
+          <div className="flex justify-end gap-2">
+            <Skeleton className="h-7 w-20" />
+            <Skeleton className="h-7 w-28" />
+          </div>
+        </TableCell>
+      ) : null}
+    </TableRow>
+  ));
+}
+
+export function UsersScreen({
+  currentUserId,
+  currentRole,
+}: {
+  currentUserId: string;
+  currentRole?: string | null;
+}) {
+  const viewerRole = toAppRole(currentRole);
+  const canManage = canManageUsers(viewerRole);
+  const allowedRoles = ASSIGNABLE_ROLES[viewerRole];
   const [search, setSearch] = useState("");
   const [debouncedSearch, setDebouncedSearch] = useState("");
   const updateDebouncedSearch = useDebouncedCallback(setDebouncedSearch, 300);
@@ -458,28 +513,36 @@ export function UsersScreen({ adminId }: { adminId: string }) {
   }
 
   return (
-    <main className="flex-1 bg-background">
-      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6 px-4 py-8 sm:px-6">
+      <div className="mx-auto flex w-full max-w-6xl flex-col gap-6">
         <div className="flex flex-wrap items-end justify-between gap-4">
           <div className="flex flex-col gap-1">
-            <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
-              Administração
-            </p>
+            {canManage ? (
+              <p className="text-[11px] font-semibold uppercase tracking-[0.14em] text-muted-foreground">
+                Administração
+              </p>
+            ) : null}
             <h1 className="text-2xl font-semibold tracking-tight">
               Usuários
             </h1>
             <p className="max-w-2xl text-sm text-muted-foreground">
-              Liste as contas cadastradas, registre novos usuários e redefina a
-              senha de acesso.
+              {canManage
+                ? "Liste as contas cadastradas, registre novos usuários e redefina a senha de acesso."
+                : "Veja as contas cadastradas e registre novos usuários (exceto administradores)."}
             </p>
           </div>
 
           <div className="flex flex-wrap items-center gap-2">
             <span className="inline-flex items-center gap-1.5 rounded-full bg-background px-3 py-1 text-xs font-medium text-muted-foreground ring-1 ring-foreground/10">
               <Users className="size-3.5" />
-              {totalAll} {totalAll === 1 ? "conta" : "contas"}
-              <span aria-hidden="true">·</span>
-              {adminCount} {adminCount === 1 ? "admin" : "admins"}
+              {isPending ? (
+                <Skeleton className="h-3 w-24" />
+              ) : (
+                <>
+                  {totalAll} {totalAll === 1 ? "conta" : "contas"}
+                  <span aria-hidden="true">·</span>
+                  {adminCount} {adminCount === 1 ? "admin" : "admins"}
+                </>
+              )}
             </span>
             <Button
               type="button"
@@ -509,6 +572,7 @@ export function UsersScreen({ adminId }: { adminId: string }) {
                 </SheetHeader>
                 <div className="flex-1 overflow-y-auto p-4">
                   <CreateUserForm
+                    allowedRoles={allowedRoles}
                     onSuccess={() => setIsCreateOpen(false)}
                     onCancel={() => setIsCreateOpen(false)}
                   />
@@ -527,7 +591,9 @@ export function UsersScreen({ adminId }: { adminId: string }) {
               Usuários cadastrados
             </CardTitle>
             <CardDescription>
-              Busque e filtre por perfil, área ou processo; edite dados, perfil, acessos ou senha.
+              {canManage
+                ? "Busque e filtre por perfil, área ou processo; edite dados, perfil, acessos ou senha."
+                : "Busque e filtre por perfil, área ou processo."}
             </CardDescription>
           </CardHeader>
           <div
@@ -595,9 +661,23 @@ export function UsersScreen({ adminId }: { adminId: string }) {
           </div>
           <CardContent className="p-0">
             {isPending ? (
-              <p className="px-4 py-8 text-sm text-muted-foreground">
-                Carregando usuários...
-              </p>
+              <div role="status" aria-label="Carregando usuários">
+                <Table>
+                  <TableHeader>
+                    <TableRow>
+                      <TableHead>Usuário</TableHead>
+                      <TableHead>Perfil</TableHead>
+                      <TableHead>Áreas e processos</TableHead>
+                      {canManage ? (
+                        <TableHead className="text-right">Ações</TableHead>
+                      ) : null}
+                    </TableRow>
+                  </TableHeader>
+                  <TableBody>
+                    <UserRowsSkeleton rows={6} canManage={canManage} />
+                  </TableBody>
+                </Table>
+              </div>
             ) : isError ? (
               <div className="flex flex-col items-start gap-3 px-4 py-8">
                 <p className="text-sm text-destructive">
@@ -639,7 +719,9 @@ export function UsersScreen({ adminId }: { adminId: string }) {
                       <TableHead>Usuário</TableHead>
                       <TableHead>Perfil</TableHead>
                       <TableHead>Áreas e processos</TableHead>
-                      <TableHead className="text-right">Ações</TableHead>
+                      {canManage ? (
+                        <TableHead className="text-right">Ações</TableHead>
+                      ) : null}
                     </TableRow>
                   </TableHeader>
                   <TableBody>
@@ -647,10 +729,14 @@ export function UsersScreen({ adminId }: { adminId: string }) {
                       <UserRow
                         key={user.id}
                         user={user}
-                        isSelf={user.id === adminId}
+                        isSelf={user.id === currentUserId}
                         access={accessByUser.get(user.id) ?? { kind: "all" }}
+                        canManage={canManage}
                       />
                     ))}
+                    {isFetchingNextPage ? (
+                      <UserRowsSkeleton rows={3} canManage={canManage} />
+                    ) : null}
                   </TableBody>
                 </Table>
                 {/* Rodapé: carrega mais ao rolar (sentinela) ou pelo botão. */}
@@ -678,6 +764,5 @@ export function UsersScreen({ adminId }: { adminId: string }) {
           </CardContent>
         </Card>
       </div>
-    </main>
   );
 }

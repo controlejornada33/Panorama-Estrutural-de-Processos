@@ -1,6 +1,7 @@
 import { describe, expect, test } from "bun:test";
 import {
   ASSIGNABLE_ROLES,
+  canManageUsers,
   canRegisterUsers,
   panoramaPermissions,
   roleCan,
@@ -369,11 +370,13 @@ describe("registro de usuários", () => {
     expect(ASSIGNABLE_ROLES.admin).toContain("admin");
   });
 
-  test("manager não lista, edita, bane nem redefine senha de usuários", () => {
-    expect(roleCan("manager", { user: ["list"] })).toBe(false);
+  test("manager lista usuários, mas não edita, bane nem redefine senha", () => {
+    expect(roleCan("manager", { user: ["list"] })).toBe(true);
     expect(roleCan("manager", { user: ["update"] })).toBe(false);
     expect(roleCan("manager", { user: ["ban"] })).toBe(false);
     expect(roleCan("manager", { user: ["set-password"] })).toBe(false);
     expect(roleCan("manager", { user: ["delete"] })).toBe(false);
+    expect(canManageUsers("manager")).toBe(false);
+    expect(canManageUsers("admin")).toBe(true);
   });
 });
