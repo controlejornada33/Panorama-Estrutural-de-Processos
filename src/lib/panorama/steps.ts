@@ -61,6 +61,18 @@ export function nextStep(steps: ActionStep[]): ActionStep | undefined {
     .sort((a, b) => a.dueDate.localeCompare(b.dueDate))[0];
 }
 
+/** Etapas vencidas das ações em aberto, da mais antiga para a mais recente. */
+export function lateSteps(actions: Action[], today: string) {
+  return actions
+    .filter((action) => action.status !== "concluida")
+    .flatMap((action) =>
+      action.steps
+        .filter((step) => isStepLate(step, today))
+        .map((step) => ({ action, step })),
+    )
+    .sort((a, b) => a.step.dueDate.localeCompare(b.step.dueDate));
+}
+
 /**
  * Etapas das ações em aberto: totais e, por ação, a etapa da vez. Ordenado pelo
  * prazo dessa etapa, então as atrasadas vêm primeiro.

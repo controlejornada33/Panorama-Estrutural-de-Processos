@@ -18,6 +18,7 @@ import { PanoramaShell } from "@/components/panorama/panorama-shell";
 import { Donut } from "@/components/panorama/donut";
 import { ActionDialog } from "@/components/panorama/action-dialog";
 import { ActionStepsOverview } from "@/components/panorama/action-steps-overview";
+import { LateStepsAlert } from "@/components/panorama/late-steps-alert";
 import { StatusIcon } from "@/components/panorama/status";
 import { catalogIds, statusInfo } from "@/lib/panorama/lookup";
 import { computeInsights, type InsightTone } from "@/lib/panorama/insights";
@@ -251,8 +252,9 @@ export default function DashboardPage() {
 
   const hasUpdate = updatedAt && !updatedAt.startsWith("1970");
 
-  // Regras em lib/panorama/insights.tsx (ordenadas por gravidade). O alerta
-  // vermelho no topo já lista os processos sem ação, então não repete aqui.
+  // Regras em lib/panorama/insights.tsx (ordenadas por gravidade). Os alertas
+  // vermelhos no topo já listam os processos sem ação e as etapas vencidas,
+  // então não repete aqui.
   const insights = computeInsights({
     areas,
     processes,
@@ -260,7 +262,7 @@ export default function DashboardPage() {
     statuses,
     dimensionsCatalog,
     today,
-  }).filter((insight) => insight.key !== "uncovered");
+  }).filter((insight) => insight.key !== "uncovered" && insight.key !== "late-steps");
 
   const INSIGHT_TONE: Record<InsightTone, string> = {
     good: "bg-emerald-500",
@@ -327,6 +329,12 @@ export default function DashboardPage() {
           </div>
         </section>
       ) : null}
+
+      <LateStepsAlert
+        actions={actions}
+        today={today}
+        onOpenAction={(action) => setActionDialog({ action })}
+      />
 
       {/* 2 por linha no celular, 4 no desktop; cada cartão abre o Panorama filtrado. */}
       <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
