@@ -652,7 +652,7 @@ export default function PessoasPage() {
                     return (
                       <section key={area.id} aria-label={area.name}>
                         <header
-                          className="flex items-center gap-3 border-b bg-muted px-4 py-2.5"
+                          className="flex items-center gap-3 border-b bg-muted px-4 py-2.5 max-[359px]:flex-col max-[359px]:items-start max-[359px]:gap-1"
                           style={{ boxShadow: `inset 4px 0 0 ${area.color}` }}
                         >
                           <h3 className="min-w-0 flex-1 text-sm font-bold break-words uppercase">
@@ -738,7 +738,7 @@ export default function PessoasPage() {
                                 </div>
 
                                 {/* Azul = atual, roxo = objetivo: distinguíveis num relance. */}
-                                <div className="grid grid-cols-2 gap-2 text-sm font-semibold">
+                                <div className="grid grid-cols-2 gap-2 text-sm font-semibold max-[359px]:grid-cols-1">
                                   <span
                                     className={cn(
                                       "flex min-h-12 items-center justify-between gap-2 rounded-lg border border-blue-600/30 bg-blue-600/10 px-3",

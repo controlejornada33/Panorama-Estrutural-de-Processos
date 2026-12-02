@@ -216,7 +216,8 @@ export function AppHeader({
             </span>
             <span
               className={cn(
-                "flex min-w-0 flex-col leading-none",
+                // Abaixo de 360px só cabe o ícone ao lado do menu da conta.
+                "flex min-w-0 flex-col leading-none max-[359px]:hidden",
                 // Dá lugar às abas quando elas mal cabem no cabeçalho.
                 variant === "app" && "lg:hidden xl:flex",
               )}
