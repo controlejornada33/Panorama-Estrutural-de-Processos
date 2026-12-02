@@ -37,9 +37,13 @@ export async function GET(request: Request) {
 
       // Só depois de assinar: ao reconectar, o cliente busca os dados no `ready` e
       // nenhuma alteração se perde entre a busca e a assinatura.
-      controller.enqueue(
-        encoder.encode(`event: ready\ndata: {"ok":true}\n\n`),
-      );
+      try {
+        controller.enqueue(encoder.encode(`event: ready\ndata: {"ok":true}\n\n`));
+      } catch {
+        // Cliente saiu durante a assinatura: `cancel` já rodou, limpa aqui.
+        unsubscribe();
+        return;
+      }
 
       heartbeat = setInterval(() => {
         try {

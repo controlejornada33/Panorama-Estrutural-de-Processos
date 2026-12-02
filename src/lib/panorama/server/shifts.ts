@@ -24,8 +24,12 @@ export function shiftsChanged(type: RealtimeChange, entityId: string) {
 
 /** Conflito entre gravações simultâneas (serialização ou chave repetida). */
 function isWriteConflict(error: unknown) {
-  const code = (error as { code?: unknown } | null)?.code;
-  return code === "P2034" || code === "P2002";
+  const { code, cause } = (error ?? {}) as {
+    code?: unknown;
+    cause?: { kind?: unknown };
+  };
+  // No commit, o conflito chega direto do driver, sem o código do Prisma.
+  return code === "P2034" || code === "P2002" || cause?.kind === "TransactionWriteConflict";
 }
 
 const MAX_ATTEMPTS = 3;

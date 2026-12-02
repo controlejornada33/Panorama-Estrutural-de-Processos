@@ -74,7 +74,6 @@ function subscribeWithFetch(dispatch: (data: string) => void, onOpen: () => void
         signal: controller.signal,
       });
       if (!response.ok || !response.body) throw new Error(String(response.status));
-      onOpen();
 
       const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
       let buffer = "";
@@ -86,6 +85,7 @@ function subscribeWithFetch(dispatch: (data: string) => void, onOpen: () => void
         while (boundary !== -1) {
           const block = buffer.slice(0, boundary);
           buffer = buffer.slice(boundary + 2);
+          if (block.startsWith("event: ready")) onOpen();
           const data = block
             .split("\n")
             .filter((line) => line.startsWith("data:"))
