@@ -59,6 +59,7 @@ import { EditUserDialog } from "./edit-user-dialog";
 import { CreateUserForm } from "./novo-usuario/create-user-form";
 import { ROLE_STYLE } from "./role-style";
 import { usePanoramaStructure, type UserScope } from "./user-role-fields";
+import { apiFetch } from "@/lib/api";
 
 type ManagedUser = {
   id: string;
@@ -94,7 +95,7 @@ async function fetchUsersPage(filters: UsersFilters, offset: number): Promise<Us
   if (filters.role) params.set("role", filters.role);
   for (const area of filters.areas) params.append("area", area);
   for (const process of filters.processes) params.append("process", process);
-  const response = await fetch(`/api/admin/users?${params}`, { cache: "no-store" });
+  const response = await apiFetch(`/api/admin/users?${params}`, { cache: "no-store" });
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { error?: string } | null;
     throw new Error(body?.error ?? `Erro ${response.status}.`);

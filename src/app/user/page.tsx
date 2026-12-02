@@ -1,5 +1,5 @@
-import { redirect } from "next/navigation";
+import { ClientRedirect } from "@/components/session-gate";
 
 export default function UserIndexPage() {
-  redirect("/user/panorama");
+  return <ClientRedirect to="/user/panorama" />;
 }

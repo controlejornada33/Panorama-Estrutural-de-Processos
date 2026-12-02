@@ -40,6 +40,7 @@ import type {
   PanoramaMeta,
   SupportDimension,
 } from "@/lib/panorama/types";
+import { apiFetch } from "@/lib/api";
 
 type Kind = "status" | "dimension";
 type Entry = OperationalStatus | SupportDimension;
@@ -47,7 +48,7 @@ type Entry = OperationalStatus | SupportDimension;
 const META_KEY = ["panorama-meta"] as const;
 
 async function fetchMeta(): Promise<PanoramaMeta> {
-  const response = await fetch("/api/panorama/meta", { cache: "no-store" });
+  const response = await apiFetch("/api/panorama/meta", { cache: "no-store" });
   if (!response.ok) throw new Error("Não foi possível carregar o catálogo.");
   return (await response.json()) as PanoramaMeta;
 }
@@ -319,7 +320,7 @@ export function CatalogManager({ kind }: { kind: Kind }) {
     queryClient.setQueryData<PanoramaMeta>(META_KEY, catalog);
 
     try {
-      const response = await fetch("/api/panorama/meta", {
+      const response = await apiFetch("/api/panorama/meta", {
         method: "PUT",
         headers: { "Content-Type": "application/json" },
         body: JSON.stringify({

@@ -11,6 +11,7 @@ import {
   DropdownMenuTrigger,
 } from "@/components/ui/dropdown-menu";
 import { authClient } from "@/lib/auth-client";
+import { clearAuthToken } from "@/lib/api";
 import { ROLE_LABELS, toAppRole } from "@/lib/permissions";
 
 export type HeaderUser = {
@@ -45,6 +46,7 @@ export function UserMenu({
         setIsSigningOut(false);
         return;
       }
+      clearAuthToken();
       // Navegação completa (não client-side): com `cacheComponents`, o Next
       // guarda as telas visitadas em <Activity> com o estado intacto. Sem
       // recarregar, ao entrar de novo o menu voltaria com "Saindo..." e o cache

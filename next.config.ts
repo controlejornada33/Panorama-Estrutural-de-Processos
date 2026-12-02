@@ -1,26 +1,64 @@
 import type { NextConfig } from "next";
 
 /**
+ * Build desktop (Tauri): o CLI do Tauri exporta `TAURI_ENV_PLATFORM` para o
+ * `beforeDevCommand`/`beforeBuildCommand`. Nesse modo o Next gera um site
+ * estático (`out/`) que é embutido no app; a API continua na deploy web
+ * (`NEXT_PUBLIC_API_URL`). Sem a variável, o build web segue igual.
+ */
+const isTauri = Boolean(process.env.TAURI_ENV_PLATFORM);
+const isTauriExport = isTauri && process.env.NODE_ENV === "production";
+
+/** Deploy de produção que serve de API para o app desktop. */
+const DESKTOP_API_URL = "https://panorama-estrutural-de-processos.vercel.app";
+
+/**
  * Com REDIS_URL, o cache de `'use cache: remote'` (dados do Panorama) fica no
  * Redis e é compartilhado entre todas as instâncias. Sem ela, o Next usa o
  * cache em memória padrão — nada mais muda, então dev local funciona sem Redis.
  */
-const redisCacheHandlers = process.env.REDIS_URL
-  ? { remote: require.resolve("./cache-handlers/redis-cache-handler.js") }
-  : undefined;
+const redisCacheHandlers =
+  process.env.REDIS_URL && !isTauriExport
+    ? { remote: require.resolve("./cache-handlers/redis-cache-handler.js") }
+    : undefined;
 
-const nextConfig: NextConfig = {
-  /* config options here */
+const turbopack: NextConfig["turbopack"] = {
+  rules: {
+    "*.css": {
+      loaders: ["@tailwindcss/turbopack"],
+      as: "*.css",
+    },
+  },
+};
+
+const webConfig: NextConfig = {
   cacheComponents: true,
   ...(redisCacheHandlers ? { cacheHandlers: redisCacheHandlers } : {}),
   partialPrefetching: true,
-  turbopack: {
-    rules: {
-      "*.css": {
-        loaders: ["@tailwindcss/turbopack"],
-        as: "*.css",
-      },
-    },
+  turbopack,
+};
+
+/**
+ * Export estático para o Tauri. Páginas e layouts são `.tsx`; route handlers
+ * (`app/api/**\/route.ts`) e o `proxy.ts` são `.ts` — com `pageExtensions:
+ * ["tsx"]` eles ficam fora do build, pois não existem num site estático.
+ */
+const tauriConfig: NextConfig = {
+  output: "export",
+  pageExtensions: ["tsx"],
+  trailingSlash: true,
+  images: { unoptimized: true },
+  turbopack,
+};
+
+const nextConfig: NextConfig = {
+  ...(isTauriExport ? tauriConfig : webConfig),
+  env: {
+    NEXT_PUBLIC_TAURI: isTauri ? "1" : "",
+    // API usada pelo app desktop empacotado (em `tauri dev` fica vazio: a API é
+    // o próprio dev server). Sobrescreva com NEXT_PUBLIC_API_URL no build.
+    NEXT_PUBLIC_API_URL:
+      process.env.NEXT_PUBLIC_API_URL ?? (isTauriExport ? DESKTOP_API_URL : ""),
   },
 };
 

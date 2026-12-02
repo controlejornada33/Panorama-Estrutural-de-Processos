@@ -1,0 +1,3 @@
+# Gerados por `tauri dev` / `tauri build`
+/target/
+/gen/schemas

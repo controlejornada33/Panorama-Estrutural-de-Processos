@@ -1,10 +1,12 @@
 import { betterAuth } from "better-auth";
 import { prismaAdapter } from "better-auth/adapters/prisma";
 import { admin } from "better-auth/plugins/admin";
+import { bearer } from "better-auth/plugins/bearer";
 import { nextCookies } from "better-auth/next-js";
 import { prisma } from "@/lib/prisma";
 import { rateLimitStorage } from "@/lib/rate-limit-storage";
 import { emitRealtimeEvent } from "@/lib/realtime";
+import { DESKTOP_ORIGINS } from "@/lib/desktop-origins";
 import { APIError, createAuthMiddleware, getSessionFromCtx } from "better-auth/api";
 import {
   ac,
@@ -262,6 +264,8 @@ export const auth = betterAuth({
         ...vercelOrigins,
         ...localOrigins,
         ...devOrigins,
+        // App desktop (Tauri): a página vem do protocolo interno do WebView.
+        ...DESKTOP_ORIGINS,
         ...(process.env.BETTER_AUTH_TRUSTED_ORIGINS?.split(",").filter(Boolean) ??
           []),
       ]),
@@ -278,6 +282,9 @@ export const auth = betterAuth({
       defaultRole: DEFAULT_ROLE,
       adminRoles: ["admin"],
     }),
+    // App desktop (Tauri): sessão por `Authorization: Bearer` em vez de cookie
+    // (o token chega ao cliente no header `set-auth-token`).
+    bearer(),
     nextCookies(),
   ],
 });

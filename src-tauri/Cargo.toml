@@ -1,0 +1,23 @@
+[package]
+name = "panorama-desktop"
+version = "0.1.0"
+description = "Panorama Estrutural de Processos (desktop)"
+edition = "2021"
+
+[lib]
+# Sufixo `_lib` evita conflito de nome com o binário no Windows.
+name = "panorama_desktop_lib"
+crate-type = ["staticlib", "cdylib", "rlib"]
+
+[[bin]]
+name = "Panorama"
+path = "src/main.rs"
+
+[build-dependencies]
+tauri-build = { version = "2", features = [] }
+
+[dependencies]
+tauri = { version = "2", features = ["tray-icon"] }
+tauri-plugin-opener = "2"
+serde = { version = "1", features = ["derive"] }
+serde_json = "1"

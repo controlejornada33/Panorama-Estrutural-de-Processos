@@ -29,6 +29,7 @@ import type {
   SupportDimension,
 } from "./types";
 import { dimensionInfo, statusInfo } from "./lookup";
+import { apiFetch } from "@/lib/api";
 
 const QUERY_KEY = ["panorama-data"] as const;
 const META_QUERY_KEY = ["panorama-meta"] as const;
@@ -53,7 +54,7 @@ type ServerState = {
 };
 
 async function fetchPanorama(): Promise<ServerState> {
-  const response = await fetch("/api/panorama", { cache: "no-store" });
+  const response = await apiFetch("/api/panorama", { cache: "no-store" });
   if (!response.ok) {
     throw new Error("Não foi possível carregar os dados do servidor.");
   }
@@ -61,7 +62,7 @@ async function fetchPanorama(): Promise<ServerState> {
 }
 
 async function fetchPanoramaMeta(): Promise<PanoramaMeta> {
-  const response = await fetch("/api/panorama/meta", { cache: "no-store" });
+  const response = await apiFetch("/api/panorama/meta", { cache: "no-store" });
   if (!response.ok) {
     throw new Error("Não foi possível carregar o catálogo do servidor.");
   }
@@ -227,7 +228,7 @@ export function PanoramaProvider({
     (next: PanoramaData) => {
       persistQueue.current = persistQueue.current
         .then(async () => {
-          const response = await fetch("/api/panorama", {
+          const response = await apiFetch("/api/panorama", {
             method: "PUT",
             headers: { "Content-Type": "application/json" },
             body: JSON.stringify(next),
@@ -521,7 +522,7 @@ export function PanoramaProvider({
   const saveCatalog = useCallback(
     async (catalog: PanoramaMeta) => {
       try {
-        const response = await fetch("/api/panorama/meta", {
+        const response = await apiFetch("/api/panorama/meta", {
           method: "PUT",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify(catalog),
