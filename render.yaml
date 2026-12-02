@@ -7,13 +7,12 @@ services:
     runtime: node
     # A região não pode ser trocada depois. Prefira a mais próxima do banco.
     region: virginia
-    plan: 0.5c-512mb
-    # Uma instância: cache, rate limit e tempo real funcionam em memória.
-    # Para usar mais de uma, configure REDIS_URL antes.
-    numInstances: 1
+    # Gratuito: dorme após 15 min sem tráfego (acorda em ~1 min) e só roda uma
+    # instância, então cache, rate limit e tempo real ficam em memória.
+    plan: free
     branch: main
-    buildCommand: bun install --frozen-lockfile && bun run build
-    preDeployCommand: bunx prisma migrate deploy
+    # `preDeployCommand` não existe no plano gratuito: as migrations rodam no build.
+    buildCommand: bun install --frozen-lockfile && bunx prisma migrate deploy && bun run build
     # Direto no Next (sem `bun run`) para receber o SIGTERM nos deploys.
     startCommand: node_modules/.bin/next start
     healthCheckPath: /sign-in
