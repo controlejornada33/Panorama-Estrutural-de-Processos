@@ -19,10 +19,10 @@ function fakeFetch(statuses: (number | null)[]) {
 
 const save = () => apiSave("/x", { method: "PUT" }, [0, 0, 0]);
 
-test("gravação repete rede e servidor indisponível", async () => {
-  const calls = fakeFetch([null, 503, 200]);
+test("gravação repete falha de rede e erro do servidor", async () => {
+  const calls = fakeFetch([null, 503, 500, 200]);
   expect((await save()).status).toBe(200);
-  expect(calls.count).toBe(3);
+  expect(calls.count).toBe(4);
 });
 
 test("gravação desiste após 3 novas tentativas", async () => {
@@ -30,11 +30,11 @@ test("gravação desiste após 3 novas tentativas", async () => {
   expect((await save()).status).toBe(503);
   expect(calls.count).toBe(4);
   fakeFetch([null, null, null, null]);
-  expect(save()).rejects.toThrow("rede");
+  await expect(save()).rejects.toThrow("rede");
 });
 
-test("gravação não repete recusas nem erro 500", async () => {
-  for (const status of [400, 403, 409, 500]) {
+test("gravação não repete recusas", async () => {
+  for (const status of [400, 403, 409]) {
     const calls = fakeFetch([status]);
     expect((await save()).status).toBe(status);
     expect(calls.count).toBe(1);

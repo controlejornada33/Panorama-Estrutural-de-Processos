@@ -68,7 +68,7 @@ const SAVE_RETRY_DELAYS_MS = [2_000, 5_000, 15_000];
 
 /**
  * `apiFetch` para gravações que podem ser repetidas sem efeito extra. Tenta de novo
- * só em falha de rede ou servidor indisponível; as demais respostas voltam na hora.
+ * só em falha de rede ou erro do servidor (5xx); as recusas (4xx) voltam na hora.
  * Não use em criação sem ID próprio (ex.: usuário).
  */
 export async function apiSave(
@@ -80,7 +80,7 @@ export async function apiSave(
     const last = attempt >= delays.length;
     try {
       const response = await apiFetch(path, init);
-      if (last || !isUnavailable(response.status)) return response;
+      if (last || response.status < 500) return response;
     } catch (error) {
       if (last) throw error;
     }

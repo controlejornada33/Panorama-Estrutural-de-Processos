@@ -9,6 +9,7 @@ import {
   Layers,
   Link2,
   Search,
+  SlidersHorizontal,
   UserMinus,
   UserPlus,
   X,
@@ -177,12 +178,12 @@ function SituationAlert({
         <div className="min-w-0 flex-1">
           <h2 className={cn("text-sm font-bold", textColor)}>{title}</h2>
           <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>
-          <ul className="mt-2.5 flex flex-wrap gap-1.5">
+          <ul className="mt-2.5 flex flex-wrap gap-1.5 max-md:flex-nowrap max-md:overflow-x-auto max-md:pb-1 max-md:*:max-w-none max-md:*:shrink-0">
             {sorted.slice(0, ALERT_LIMIT).map((row) => (
               <li key={row.processId} className="max-w-full">
                 <button
                   type="button"
-                  title="Ver na tabela"
+                  title="Ver o processo"
                   onClick={() => onSelect(row.processId)}
                   className={cn(
                     "flex max-w-full items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1 text-xs font-semibold transition-colors",
@@ -254,7 +255,7 @@ function PeopleInput({
     event.preventDefault();
     const inputs = [
       ...(event.currentTarget
-        .closest("table")
+        .closest("table, [data-headcount-cards]")
         ?.querySelectorAll<HTMLInputElement>("input[data-column]") ?? []),
     ].filter((input) => input.dataset.column === column);
     const next = inputs[inputs.indexOf(event.currentTarget) + step];
@@ -279,7 +280,7 @@ function PeopleInput({
   );
 }
 
-const STICKY = "sticky left-0 z-10 min-w-28 max-w-28 sm:min-w-64 sm:max-w-80";
+const STICKY = "sticky left-0 z-10 min-w-40 max-w-40 sm:min-w-64 sm:max-w-80";
 
 export default function PessoasPage() {
   const { toast } = useToast();
@@ -290,6 +291,8 @@ export default function PessoasPage() {
   const [processFilter, setProcessFilter] = useState<string[]>([]);
   const [shiftSelection, setShiftSelection] = useState<string[]>([]);
   const [situationFilter, setSituationFilter] = useState<HeadcountSituation | "">("");
+  // Só no celular: os filtros começam recolhidos.
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [shiftsOpen, setShiftsOpen] = useState(false);
   const [exporting, setExporting] = useState(false);
 
@@ -342,6 +345,14 @@ export default function PessoasPage() {
       shiftFilter.length ||
       situationFilter,
   );
+
+  /** Filtros do painel recolhível do celular (a busca fica sempre à vista). */
+  const panelFilterCount = [
+    areaFilter.length,
+    processFilter.length,
+    shiftFilter.length,
+    situationFilter,
+  ].filter(Boolean).length;
 
   function clearFilters() {
     setSearch("");
@@ -398,7 +409,7 @@ export default function PessoasPage() {
       <div className="flex flex-wrap items-center gap-3 rounded-xl bg-card px-4 py-3 ring-1 ring-foreground/10">
         <div className="min-w-0 flex-1">
           <h2 className="text-sm font-bold">Quadro de pessoas por processo</h2>
-          <p className="mt-0.5 text-xs text-muted-foreground">
+          <p className="mt-0.5 text-xs text-muted-foreground max-md:hidden">
             Vincule as escalas de cada processo, informe as pessoas e compare com o objetivo do processo. Os
             números são salvos ao sair do campo.
           </p>
@@ -482,7 +493,7 @@ export default function PessoasPage() {
             <SituationAlert
               tone="contratar"
               title={`${toHire.length} ${pluralize(toHire.length, "processo precisa", "processos precisam")} de contratação`}
-              hint="Pessoas a contratar para chegar ao objetivo. Clique para ver na tabela."
+              hint="Pessoas a contratar para chegar ao objetivo. Toque ou clique para ver o processo."
               rows={toHire}
               nameOf={nameOf}
               onSelect={showOnly}
@@ -490,7 +501,7 @@ export default function PessoasPage() {
             <SituationAlert
               tone="excedente"
               title={`${toReduce.length} ${pluralize(toReduce.length, "processo", "processos")} com pessoas a mais`}
-              hint="Pessoas acima do objetivo. Clique para ver na tabela."
+              hint="Pessoas acima do objetivo. Toque ou clique para ver o processo."
               rows={toReduce}
               nameOf={nameOf}
               onSelect={showOnly}
@@ -513,53 +524,80 @@ export default function PessoasPage() {
                   aria-label="Buscar processos"
                 />
               </div>
-              <FacetedFilter
-                label="Áreas"
-                allLabel={`Todas as Áreas (${areas.length})`}
-                searchPlaceholder="Buscar área..."
-                emptyText="Nenhuma área encontrada."
-                options={areas.map((area) => ({
-                  value: area.id,
-                  label: area.name,
-                  color: area.color,
-                  count: processes.filter((process) => process.areaId === area.id).length,
-                }))}
-                value={areaFilter}
-                onValueChange={handleAreaChange}
-                className="w-full sm:w-52 sm:shrink-0"
-              />
-              <FacetedFilter
-                label="Processos"
-                allLabel={`Todos os Processos (${processOptions.length})`}
-                searchPlaceholder="Buscar processo..."
-                emptyText="Nenhum processo encontrado."
-                options={processOptions}
-                value={processFilter}
-                onValueChange={setProcessFilter}
-                className="w-full sm:w-60 sm:shrink-0"
-              />
-              <FacetedFilter
-                label="Escalas"
-                allLabel={`Todas as Escalas (${shifts.length})`}
-                searchPlaceholder="Buscar escala..."
-                emptyText="Nenhuma escala encontrada."
-                options={shifts.map((shift) => ({
-                  value: shift.id,
-                  label: shift.name,
-                  count: rows.filter((row) => shift.id in row.byShift).length,
-                }))}
-                value={shiftFilter}
-                onValueChange={setShiftSelection}
-                className="w-full sm:w-52 sm:shrink-0"
-              />
-              <SelectFilter
-                label="Situação"
-                allLabel="Todas as situações"
-                options={SITUATION_OPTIONS}
-                value={situationFilter}
-                onValueChange={(next) => setSituationFilter(next as HeadcountSituation | "")}
-                className="w-full sm:w-52 sm:shrink-0"
-              />
+              <div className="flex w-full gap-2 md:hidden">
+                <Button
+                  variant="outline"
+                  aria-expanded={filtersOpen}
+                  aria-controls="headcount-filters"
+                  onClick={() => setFiltersOpen((open) => !open)}
+                  className="flex-1 gap-1.5"
+                >
+                  <SlidersHorizontal className="size-4" />
+                  Filtros{panelFilterCount > 0 ? ` (${panelFilterCount})` : ""}
+                </Button>
+                <Button
+                  variant="outline"
+                  onClick={handleExport}
+                  disabled={exporting || filtered.length === 0}
+                  className="flex-1 gap-1.5"
+                >
+                  <FileSpreadsheet className="size-4" />
+                  Exportar
+                </Button>
+              </div>
+              {/* `contents`: no desktop os filtros seguem na mesma linha. */}
+              <div
+                id="headcount-filters"
+                className={cn("contents", !filtersOpen && "max-md:hidden")}
+              >
+                <FacetedFilter
+                  label="Áreas"
+                  allLabel={`Todas as Áreas (${areas.length})`}
+                  searchPlaceholder="Buscar área..."
+                  emptyText="Nenhuma área encontrada."
+                  options={areas.map((area) => ({
+                    value: area.id,
+                    label: area.name,
+                    color: area.color,
+                    count: processes.filter((process) => process.areaId === area.id).length,
+                  }))}
+                  value={areaFilter}
+                  onValueChange={handleAreaChange}
+                  className="w-full sm:w-52 sm:shrink-0"
+                />
+                <FacetedFilter
+                  label="Processos"
+                  allLabel={`Todos os Processos (${processOptions.length})`}
+                  searchPlaceholder="Buscar processo..."
+                  emptyText="Nenhum processo encontrado."
+                  options={processOptions}
+                  value={processFilter}
+                  onValueChange={setProcessFilter}
+                  className="w-full sm:w-60 sm:shrink-0"
+                />
+                <FacetedFilter
+                  label="Escalas"
+                  allLabel={`Todas as Escalas (${shifts.length})`}
+                  searchPlaceholder="Buscar escala..."
+                  emptyText="Nenhuma escala encontrada."
+                  options={shifts.map((shift) => ({
+                    value: shift.id,
+                    label: shift.name,
+                    count: rows.filter((row) => shift.id in row.byShift).length,
+                  }))}
+                  value={shiftFilter}
+                  onValueChange={setShiftSelection}
+                  className="w-full sm:w-52 sm:shrink-0"
+                />
+                <SelectFilter
+                  label="Situação"
+                  allLabel="Todas as situações"
+                  options={SITUATION_OPTIONS}
+                  value={situationFilter}
+                  onValueChange={(next) => setSituationFilter(next as HeadcountSituation | "")}
+                  className="w-full sm:w-52 sm:shrink-0"
+                />
+              </div>
               {hasFilters ? (
                 <Button variant="ghost" onClick={clearFilters} className="gap-1.5">
                   <X className="size-4" />
@@ -575,7 +613,7 @@ export default function PessoasPage() {
                     ? "Exportar os processos filtrados"
                     : "Exportar todos os processos"
                 }
-                className="gap-1.5 sm:ml-auto"
+                className="gap-1.5 max-md:hidden sm:ml-auto"
               >
                 <FileSpreadsheet className="size-4" />
                 Exportar Excel
@@ -603,71 +641,56 @@ export default function PessoasPage() {
                 Nenhum processo encontrado com estes filtros.
               </p>
             ) : (
-              <Table>
-                <TableHeader>
-                  <TableRow className="bg-navy text-navy-foreground hover:bg-navy">
-                    <TableHead className={cn(STICKY, "bg-navy px-4")}>Processo</TableHead>
-                    <TableHead>Pessoas por escala</TableHead>
-                    <TableHead className="text-center">Atual</TableHead>
-                    <TableHead className="text-center">Objetivo</TableHead>
-                    <TableHead className="pr-4">Situação</TableHead>
-                  </TableRow>
-                </TableHeader>
-                <TableBody>
+              <>
+                <div data-headcount-cards="" className="md:hidden">
                   {groups.map(({ area, rows: areaRows }) => {
                     const areaTotals = headcountTotals(areaRows);
                     return (
-                      <Fragment key={area.id}>
-                        <TableRow className="bg-muted font-semibold hover:bg-muted">
-                          <TableHead
-                            scope="rowgroup"
-                            className={cn(STICKY, "truncate bg-muted px-4 font-bold uppercase")}
-                            style={{ boxShadow: `inset 4px 0 0 ${area.color}` }}
-                          >
+                      <section key={area.id} aria-label={area.name}>
+                        <header
+                          className="flex items-center gap-3 border-b bg-muted px-4 py-2.5"
+                          style={{ boxShadow: `inset 4px 0 0 ${area.color}` }}
+                        >
+                          <h3 className="min-w-0 flex-1 text-sm font-bold break-words uppercase">
                             {area.name}
-                          </TableHead>
-                          <TableCell className="text-xs whitespace-normal">
-                            <ShiftTotals shifts={shifts} byShift={areaTotals.byShift} />
-                          </TableCell>
-                          <TableCell className="text-center tabular-nums">
-                            {areaTotals.current}
-                          </TableCell>
-                          <TableCell className="text-center tabular-nums">
-                            {areaTotals.target}
-                          </TableCell>
-                          <TableCell className="pr-4 text-xs">
+                          </h3>
+                          <div className="shrink-0 text-right text-xs font-semibold">
+                            <p className="tabular-nums">
+                              {areaTotals.current} de {areaTotals.target}
+                            </p>
                             <TotalsSummary totals={areaTotals} />
-                          </TableCell>
-                        </TableRow>
-                        {areaRows.map((row) => {
-                          const name = nameOf(row.processId);
-                          const editable = canEditProcess(row.processId);
-                          return (
-                            <TableRow key={row.processId}>
-                              <TableHead
-                                scope="row"
-                                title={name}
-                                className={cn(STICKY, "bg-card px-4 max-sm:px-2 max-sm:text-xs max-sm:break-words max-sm:whitespace-normal sm:truncate")}
-                              >
-                                {name}
-                              </TableHead>
-                              <TableCell className="min-w-72 whitespace-normal">
-                                <ul className="flex flex-wrap items-center gap-2">
-                                  {shifts
-                                    .filter((shift) => shift.id in row.byShift)
-                                    .map((shift) => (
+                          </div>
+                        </header>
+                        <ul className="divide-y border-b">
+                          {areaRows.map((row) => {
+                            const name = nameOf(row.processId);
+                            const editable = canEditProcess(row.processId);
+                            const linked = shifts.filter((shift) => shift.id in row.byShift);
+                            return (
+                              <li key={row.processId} className="flex flex-col gap-2.5 px-4 py-3">
+                                <div className="flex items-start justify-between gap-2">
+                                  <h4 className="min-w-0 text-sm leading-snug font-semibold break-words">
+                                    {name}
+                                  </h4>
+                                  <span className="shrink-0">
+                                    <SituationBadge row={row} />
+                                  </span>
+                                </div>
+
+                                {linked.length > 0 ? (
+                                  <ul className="flex flex-col gap-1.5">
+                                    {linked.map((shift) => (
                                       <li
                                         key={shift.id}
-                                        title={shift.description || undefined}
-                                        className="flex items-center gap-2 rounded-lg bg-muted/60 py-1 pr-1 pl-2.5 text-xs font-medium"
+                                        className="flex items-center justify-between gap-3 rounded-lg bg-muted/60 py-1 pr-1 pl-3 text-sm"
                                       >
-                                        <span className="max-w-32 truncate">{shift.name}</span>
+                                        <span className="min-w-0 break-words">{shift.name}</span>
                                         {editable && permissions.headcount.update ? (
                                           <PeopleInput
                                             value={row.byShift[shift.id]}
                                             label={`Pessoas em ${name}, escala ${shift.name}`}
                                             column={shift.id}
-                                            className="w-14 bg-card"
+                                            className="h-10 w-20 shrink-0 bg-card"
                                             onSave={(next) =>
                                               saveChange({
                                                 processId: row.processId,
@@ -677,83 +700,231 @@ export default function PessoasPage() {
                                             }
                                           />
                                         ) : (
-                                          <strong className="px-1.5 text-sm tabular-nums">
+                                          <strong className="px-3 py-1.5 tabular-nums">
                                             {row.byShift[shift.id]}
                                           </strong>
                                         )}
                                       </li>
                                     ))}
-                                  <li>
-                                    {editable && permissions.headcount.manageShifts ? (
-                                      <ShiftLinks
-                                        processName={name}
-                                        shifts={shifts}
-                                        byShift={row.byShift}
-                                        onToggle={(shiftId, linked) =>
-                                          saveChange({
-                                            processId: row.processId,
-                                            shiftId,
-                                            people: linked ? 0 : null,
-                                          })
-                                        }
-                                        onManage={() => setShiftsOpen(true)}
-                                      />
-                                    ) : Object.keys(row.byShift).length === 0 ? (
-                                      <span className="text-xs text-muted-foreground">
-                                        Nenhuma escala vinculada
-                                      </span>
-                                    ) : null}
-                                  </li>
-                                </ul>
-                              </TableCell>
-                              <TableCell className="text-center font-bold tabular-nums">
-                                {row.current}
-                              </TableCell>
-                              <TableCell className="text-center tabular-nums">
-                                {editable && permissions.headcount.updateTarget ? (
-                                  <PeopleInput
-                                    value={row.target}
-                                    label={`Objetivo de pessoas em ${name}`}
-                                    column="target"
-                                    className="mx-auto"
-                                    onSave={(target) =>
-                                      saveChange({ processId: row.processId, target })
-                                    }
-                                  />
-                                ) : (
-                                  (row.target ?? "–")
+                                  </ul>
+                                ) : editable && permissions.headcount.manageShifts ? null : (
+                                  <p className="text-xs text-muted-foreground">
+                                    Nenhuma escala vinculada
+                                  </p>
                                 )}
-                              </TableCell>
-                              <TableCell className="pr-4">
-                                <SituationBadge row={row} />
-                              </TableCell>
-                            </TableRow>
-                          );
-                        })}
-                      </Fragment>
+
+                                <div className="flex flex-wrap items-center gap-x-4 gap-y-2 text-sm">
+                                  {editable && permissions.headcount.manageShifts ? (
+                                    <ShiftLinks
+                                      processName={name}
+                                      shifts={shifts}
+                                      byShift={row.byShift}
+                                      onToggle={(shiftId, isLinked) =>
+                                        saveChange({
+                                          processId: row.processId,
+                                          shiftId,
+                                          people: isLinked ? 0 : null,
+                                        })
+                                      }
+                                      onManage={() => setShiftsOpen(true)}
+                                    />
+                                  ) : null}
+                                  <span className="ml-auto text-muted-foreground">
+                                    Atual{" "}
+                                    <strong className="text-foreground tabular-nums">
+                                      {row.current}
+                                    </strong>
+                                  </span>
+                                  <span className="flex items-center gap-2 pr-1 text-muted-foreground">
+                                    Objetivo
+                                    {editable && permissions.headcount.updateTarget ? (
+                                      <PeopleInput
+                                        value={row.target}
+                                        label={`Objetivo de pessoas em ${name}`}
+                                        column="target"
+                                        className="h-10 text-foreground"
+                                        onSave={(target) =>
+                                          saveChange({ processId: row.processId, target })
+                                        }
+                                      />
+                                    ) : (
+                                      <strong className="text-foreground tabular-nums">
+                                        {row.target ?? "–"}
+                                      </strong>
+                                    )}
+                                  </span>
+                                </div>
+                              </li>
+                            );
+                          })}
+                        </ul>
+                      </section>
                     );
                   })}
-                </TableBody>
-                <TableFooter className="bg-muted">
-                  <TableRow className="font-bold">
-                    <TableHead scope="row" className={cn(STICKY, "bg-muted px-4 font-bold")}>
-                      {hasFilters ? "Total filtrado" : "Total geral"}
-                    </TableHead>
-                    <TableCell className="text-xs whitespace-normal">
-                      <ShiftTotals shifts={shifts} byShift={filteredTotals.byShift} />
-                    </TableCell>
-                    <TableCell className="text-center tabular-nums">
-                      {filteredTotals.current}
-                    </TableCell>
-                    <TableCell className="text-center tabular-nums">
-                      {filteredTotals.target}
-                    </TableCell>
-                    <TableCell className="pr-4 text-xs">
+                  <footer className="flex items-center justify-between gap-3 bg-muted px-4 py-3 text-sm font-bold">
+                    <span>{hasFilters ? "Total filtrado" : "Total geral"}</span>
+                    <div className="text-right text-xs">
+                      <p className="tabular-nums">
+                        {filteredTotals.current} de {filteredTotals.target}
+                      </p>
                       <TotalsSummary totals={filteredTotals} />
-                    </TableCell>
-                  </TableRow>
-                </TableFooter>
-              </Table>
+                    </div>
+                  </footer>
+                </div>
+                <div className="max-md:hidden">
+                  <Table>
+                    <TableHeader>
+                      <TableRow className="bg-navy text-navy-foreground hover:bg-navy">
+                        <TableHead className={cn(STICKY, "bg-navy px-4")}>Processo</TableHead>
+                        <TableHead>Pessoas por escala</TableHead>
+                        <TableHead className="text-center">Atual</TableHead>
+                        <TableHead className="text-center">Objetivo</TableHead>
+                        <TableHead className="pr-4">Situação</TableHead>
+                      </TableRow>
+                    </TableHeader>
+                    <TableBody>
+                      {groups.map(({ area, rows: areaRows }) => {
+                        const areaTotals = headcountTotals(areaRows);
+                        return (
+                          <Fragment key={area.id}>
+                            <TableRow className="bg-muted font-semibold hover:bg-muted">
+                              <TableHead
+                                scope="rowgroup"
+                                className={cn(STICKY, "truncate bg-muted px-4 font-bold uppercase")}
+                                style={{ boxShadow: `inset 4px 0 0 ${area.color}` }}
+                              >
+                                {area.name}
+                              </TableHead>
+                              <TableCell className="text-xs whitespace-normal">
+                                <ShiftTotals shifts={shifts} byShift={areaTotals.byShift} />
+                              </TableCell>
+                              <TableCell className="text-center tabular-nums">
+                                {areaTotals.current}
+                              </TableCell>
+                              <TableCell className="text-center tabular-nums">
+                                {areaTotals.target}
+                              </TableCell>
+                              <TableCell className="pr-4 text-xs">
+                                <TotalsSummary totals={areaTotals} />
+                              </TableCell>
+                            </TableRow>
+                            {areaRows.map((row) => {
+                              const name = nameOf(row.processId);
+                              const editable = canEditProcess(row.processId);
+                              return (
+                                <TableRow key={row.processId}>
+                                  <TableHead
+                                    scope="row"
+                                    title={name}
+                                    className={cn(STICKY, "truncate bg-card px-4")}
+                                  >
+                                    {name}
+                                  </TableHead>
+                                  <TableCell className="min-w-72 whitespace-normal">
+                                    <ul className="flex flex-wrap items-center gap-2">
+                                      {shifts
+                                        .filter((shift) => shift.id in row.byShift)
+                                        .map((shift) => (
+                                          <li
+                                            key={shift.id}
+                                            title={shift.description || undefined}
+                                            className="flex items-center gap-2 rounded-lg bg-muted/60 py-1 pr-1 pl-2.5 text-xs font-medium"
+                                          >
+                                            <span className="max-w-32 truncate">{shift.name}</span>
+                                            {editable && permissions.headcount.update ? (
+                                              <PeopleInput
+                                                value={row.byShift[shift.id]}
+                                                label={`Pessoas em ${name}, escala ${shift.name}`}
+                                                column={shift.id}
+                                                className="w-14 bg-card"
+                                                onSave={(next) =>
+                                                  saveChange({
+                                                    processId: row.processId,
+                                                    shiftId: shift.id,
+                                                    people: next ?? 0,
+                                                  })
+                                                }
+                                              />
+                                            ) : (
+                                              <strong className="px-1.5 text-sm tabular-nums">
+                                                {row.byShift[shift.id]}
+                                              </strong>
+                                            )}
+                                          </li>
+                                        ))}
+                                      <li>
+                                        {editable && permissions.headcount.manageShifts ? (
+                                          <ShiftLinks
+                                            processName={name}
+                                            shifts={shifts}
+                                            byShift={row.byShift}
+                                            onToggle={(shiftId, linked) =>
+                                              saveChange({
+                                                processId: row.processId,
+                                                shiftId,
+                                                people: linked ? 0 : null,
+                                              })
+                                            }
+                                            onManage={() => setShiftsOpen(true)}
+                                          />
+                                        ) : Object.keys(row.byShift).length === 0 ? (
+                                          <span className="text-xs text-muted-foreground">
+                                            Nenhuma escala vinculada
+                                          </span>
+                                        ) : null}
+                                      </li>
+                                    </ul>
+                                  </TableCell>
+                                  <TableCell className="text-center font-bold tabular-nums">
+                                    {row.current}
+                                  </TableCell>
+                                  <TableCell className="text-center tabular-nums">
+                                    {editable && permissions.headcount.updateTarget ? (
+                                      <PeopleInput
+                                        value={row.target}
+                                        label={`Objetivo de pessoas em ${name}`}
+                                        column="target"
+                                        className="mx-auto"
+                                        onSave={(target) =>
+                                          saveChange({ processId: row.processId, target })
+                                        }
+                                      />
+                                    ) : (
+                                      (row.target ?? "–")
+                                    )}
+                                  </TableCell>
+                                  <TableCell className="pr-4">
+                                    <SituationBadge row={row} />
+                                  </TableCell>
+                                </TableRow>
+                              );
+                            })}
+                          </Fragment>
+                        );
+                      })}
+                    </TableBody>
+                    <TableFooter className="bg-muted">
+                      <TableRow className="font-bold">
+                        <TableHead scope="row" className={cn(STICKY, "bg-muted px-4 font-bold")}>
+                          {hasFilters ? "Total filtrado" : "Total geral"}
+                        </TableHead>
+                        <TableCell className="text-xs whitespace-normal">
+                          <ShiftTotals shifts={shifts} byShift={filteredTotals.byShift} />
+                        </TableCell>
+                        <TableCell className="text-center tabular-nums">
+                          {filteredTotals.current}
+                        </TableCell>
+                        <TableCell className="text-center tabular-nums">
+                          {filteredTotals.target}
+                        </TableCell>
+                        <TableCell className="pr-4 text-xs">
+                          <TotalsSummary totals={filteredTotals} />
+                        </TableCell>
+                      </TableRow>
+                    </TableFooter>
+                  </Table>
+                </div>
+              </>
             )}
           </div>
         </>
