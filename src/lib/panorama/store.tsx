@@ -165,8 +165,9 @@ export function PanoramaProvider({
     staleTime: 0,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
-    // Rede de segurança: mesmo se SSE cair, sincroniza processos/áreas/ações.
-    refetchInterval: 2_000,
+    // Rede de segurança se o SSE cair (só com a tela visível). Intervalo longo de
+    // propósito: cada consulta custa tráfego e tempo de servidor.
+    refetchInterval: 30_000,
   });
   const { data: metaState } = useQuery({
     queryKey: META_QUERY_KEY,
@@ -174,7 +175,7 @@ export function PanoramaProvider({
     staleTime: 0,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
-    refetchInterval: 5_000,
+    refetchInterval: 60_000,
   });
 
   // Tempo real: quando outra pessoa salva Panorama/catálogo, invalida e busca novo estado.

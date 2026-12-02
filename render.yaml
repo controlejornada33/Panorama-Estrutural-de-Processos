@@ -1,0 +1,33 @@
+# Blueprint do Render (https://render.com/docs/blueprint-spec).
+# Banco: Prisma Postgres, externo ao Render. Nenhum segredo fica neste arquivo:
+# as variáveis com `sync: false` são pedidas no painel ao criar o Blueprint.
+services:
+  - type: web
+    name: panorama
+    runtime: node
+    # A região não pode ser trocada depois. Prefira a mais próxima do banco.
+    region: virginia
+    plan: 0.5c-512mb
+    # Uma instância: cache, rate limit e tempo real funcionam em memória.
+    # Para usar mais de uma, configure REDIS_URL antes.
+    numInstances: 1
+    branch: main
+    buildCommand: bun install --frozen-lockfile && bun run build
+    preDeployCommand: bunx prisma migrate deploy
+    # Direto no Next (sem `bun run`) para receber o SIGTERM nos deploys.
+    startCommand: node_modules/.bin/next start
+    healthCheckPath: /sign-in
+    envVars:
+      - key: BUN_VERSION
+        value: 1.4.5
+      - key: NODE_VERSION
+        value: 24.22.1
+      # URL direta do Prisma Postgres (postgres://...), não a prisma+postgres://
+      - key: DATABASE_URL
+        sync: false
+      # O mesmo valor usado na Vercel, para não deslogar os usuários do desktop.
+      - key: BETTER_AUTH_SECRET
+        sync: false
+      # URL pública deste serviço, com https e sem barra no final.
+      - key: BETTER_AUTH_URL
+        sync: false
