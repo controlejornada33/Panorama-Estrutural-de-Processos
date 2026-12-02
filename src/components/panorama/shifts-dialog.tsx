@@ -22,6 +22,7 @@ import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import { useToast } from "@/components/ui/toast";
 import { pluralize } from "@/lib/panorama/format";
+import { uid } from "@/lib/panorama/store";
 import { isShiftNameTaken, type WorkShift, type WorkShiftInput } from "@/lib/panorama/headcount";
 
 function errorMessage(error: unknown) {
@@ -41,7 +42,7 @@ export function ShiftsDialog({
   onOpenChange: (open: boolean) => void;
   shifts: WorkShift[];
   peopleByShift: Record<string, number>;
-  onSave: (input: WorkShiftInput, id?: string) => Promise<void>;
+  onSave: (input: WorkShiftInput & { id?: string }, id?: string) => Promise<void>;
   onRemove: (id: string) => Promise<void>;
 }) {
   const { toast } = useToast();
@@ -51,9 +52,12 @@ export function ShiftsDialog({
   const [description, setDescription] = useState("");
   const [error, setError] = useState<string | null>(null);
   const [saving, setSaving] = useState(false);
+  // ID da escala em criação: tentar de novo após uma falha não cria outra.
+  const [draftId, setDraftId] = useState(() => uid("shift"));
 
   function startForm(shift: WorkShift | null) {
     setEditing(shift);
+    setDraftId(uid("shift"));
     setName(shift?.name ?? "");
     setDescription(shift?.description ?? "");
     setError(null);
@@ -61,6 +65,7 @@ export function ShiftsDialog({
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
+    if (saving) return;
     const input = { name: name.trim(), description: description.trim() };
     if (!input.name) return setError("Informe o nome da escala.");
     if (isShiftNameTaken(shifts, input.name, editing?.id)) {
@@ -68,7 +73,7 @@ export function ShiftsDialog({
     }
     setSaving(true);
     try {
-      await onSave(input, editing?.id);
+      await onSave(editing ? input : { ...input, id: draftId }, editing?.id);
       toast({
         title: `Escala "${input.name}" ${editing ? "atualizada" : "criada"}.`,
         type: "success",

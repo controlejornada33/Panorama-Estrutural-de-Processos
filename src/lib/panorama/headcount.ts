@@ -45,7 +45,15 @@ export const workShiftInputSchema = z.object({
 
 export type WorkShiftInput = z.infer<typeof workShiftInputSchema>;
 
-function normalizeName(value: string) {
+/**
+ * Criação: o `id` gerado pela tela identifica o envio, então repeti-lo não cria
+ * outra escala. Ausente em clientes antigos (app desktop).
+ */
+export const workShiftCreateSchema = workShiftInputSchema.extend({
+  id: z.string().min(1).max(100).optional(),
+});
+
+export function normalizeName(value: string) {
   return value
     .trim()
     .toLocaleLowerCase("pt-BR")

@@ -11,11 +11,17 @@ const RECONNECT_DELAY_MS = 1000;
  * - Web: `EventSource`, que reconecta sozinho e envia o cookie de sessão.
  * - Desktop (Tauri): `EventSource` não envia headers, então o stream é lido
  *   via `fetch` com o token bearer, com reconexão manual.
+ * `onReconnect` roda quando a conexão volta após cair (eventos podem ter se perdido).
  */
-export function useRealtime(onEvent: (event: RealtimeEvent) => void) {
+export function useRealtime(
+  onEvent: (event: RealtimeEvent) => void,
+  onReconnect?: () => void,
+) {
   const handlerRef = useRef(onEvent);
+  const reconnectRef = useRef(onReconnect);
   useEffect(() => {
     handlerRef.current = onEvent;
+    reconnectRef.current = onReconnect;
   });
 
   useEffect(() => {
@@ -31,15 +37,24 @@ export function useRealtime(onEvent: (event: RealtimeEvent) => void) {
       }
     };
 
-    if (USE_BEARER_AUTH) return subscribeWithFetch(dispatch);
+    let connectedBefore = false;
+    const handleOpen = () => {
+      if (connectedBefore) reconnectRef.current?.();
+      connectedBefore = true;
+    };
+
+    if (USE_BEARER_AUTH) return subscribeWithFetch(dispatch, handleOpen);
 
     if (typeof EventSource === "undefined") return;
     const source = new EventSource(apiUrl("/api/realtime"));
+    // `ready` chega depois de abrir a conexão, a cada (re)conexão.
+    source.addEventListener("ready", handleOpen);
     const handleMessage = (message: MessageEvent) => dispatch(String(message.data));
     const eventNames = ["message", "panorama", "panorama-meta", "headcount", "users"];
     for (const name of eventNames) source.addEventListener(name, handleMessage);
 
     return () => {
+      source.removeEventListener("ready", handleOpen);
       for (const name of eventNames) source.removeEventListener(name, handleMessage);
       source.close();
     };
@@ -47,7 +62,7 @@ export function useRealtime(onEvent: (event: RealtimeEvent) => void) {
 }
 
 /** Lê o stream SSE com `fetch` (envia o token); reconecta enquanto montado. */
-function subscribeWithFetch(dispatch: (data: string) => void) {
+function subscribeWithFetch(dispatch: (data: string) => void, onOpen: () => void) {
   const controller = new AbortController();
   let timer: ReturnType<typeof setTimeout> | null = null;
 
@@ -59,6 +74,7 @@ function subscribeWithFetch(dispatch: (data: string) => void) {
         signal: controller.signal,
       });
       if (!response.ok || !response.body) throw new Error(String(response.status));
+      onOpen();
 
       const reader = response.body.pipeThrough(new TextDecoderStream()).getReader();
       let buffer = "";

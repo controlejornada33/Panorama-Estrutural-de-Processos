@@ -15,6 +15,7 @@ import {
   invalidatePanoramaDocument,
   readPanoramaDocument,
 } from "@/lib/panorama/server/data";
+import { duplicateDenied } from "@/lib/panorama/duplicates";
 import { applySteps } from "@/lib/panorama/steps";
 import { emitRealtimeEvent } from "@/lib/realtime";
 
@@ -77,6 +78,9 @@ export async function PUT(request: Request) {
       : mergeScopedDocument(current, before, incoming);
   // Com etapas, o % e a conclusão da ação são calculados por elas.
   const document = { ...merged, actions: merged.actions.map(applySteps) };
+  // Cadastro repetido (duplo envio, outra aba): recusa sem gravar nada.
+  const duplicate = duplicateDenied(current, document);
+  if (duplicate) return Response.json({ error: duplicate }, { status: 409 });
   const now = new Date();
 
   // Supervisor limitado a processos específicos numa área: o processo que ele

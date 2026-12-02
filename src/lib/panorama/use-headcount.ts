@@ -9,7 +9,7 @@ import {
   type HeadcountData,
   type WorkShiftInput,
 } from "./headcount";
-import { HEADCOUNT_QUERY_KEY } from "./store";
+import { FALLBACK_REFETCH_MS, HEADCOUNT_QUERY_KEY } from "./store";
 
 const EMPTY: HeadcountData = { shifts: [], targets: [], counts: [] };
 
@@ -57,8 +57,7 @@ export function useHeadcount() {
       return (await response.json()) as HeadcountData;
     },
     staleTime: 0,
-    // Rede de segurança se o SSE cair.
-    refetchInterval: 60_000,
+    refetchInterval: FALLBACK_REFETCH_MS,
   });
 
   const refresh = () => queryClient.invalidateQueries({ queryKey: HEADCOUNT_QUERY_KEY });
@@ -87,8 +86,8 @@ export function useHeadcount() {
     failed: query.isError && query.data === undefined,
     retry: () => void query.refetch(),
     saveChange: change.mutate,
-    /** Cria (sem `id`) ou edita uma escala; lança erro com o motivo. */
-    saveShift: async (input: WorkShiftInput, id?: string) => {
+    /** Cria (sem `id`; `input.id` identifica o envio) ou edita; lança erro com o motivo. */
+    saveShift: async (input: WorkShiftInput & { id?: string }, id?: string) => {
       await send(id ? shiftPath(id) : "/api/demograma/escalas", id ? "PUT" : "POST", input);
       await refresh();
     },

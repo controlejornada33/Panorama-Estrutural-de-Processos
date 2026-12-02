@@ -115,6 +115,8 @@ export function AreaDialog({
   }
 
   function handleSave() {
+    // Janela fechando: ignora o segundo clique.
+    if (!open) return;
     const trimmed = name.trim();
     if (!trimmed) {
       setError("Informe o nome da área.");

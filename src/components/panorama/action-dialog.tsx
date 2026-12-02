@@ -238,7 +238,8 @@ export function ActionDialog({
   }
 
   function handleSave() {
-    if (!canSave) return;
+    // `open` falso = janela fechando: ignora o segundo clique.
+    if (!open || !canSave) return;
     const nextErrors: Record<string, string> = {};
     if (!areaId) nextErrors.areaId = "Selecione a área operacional.";
     if (!processId) nextErrors.processId = "Selecione o processo relacionado.";

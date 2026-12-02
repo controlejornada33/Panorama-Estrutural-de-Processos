@@ -53,6 +53,7 @@ export function CreateUserForm({
 
   async function handleCreate(event: React.FormEvent<HTMLFormElement>) {
     event.preventDefault();
+    if (isLoading) return;
     setError(null);
     setErrors({});
 

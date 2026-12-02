@@ -46,6 +46,12 @@ const EMPTY_DATA: PanoramaData = {
   updatedAt: new Date(0).toISOString(),
 };
 
+/**
+ * Rede de segurança se o tempo real (SSE) cair; só com a tela visível. Longo de
+ * propósito: cada consulta custa tráfego e tempo de servidor.
+ */
+export const FALLBACK_REFETCH_MS = 5 * 60_000;
+
 /** O que dá para editar dentro do recorte do usuário (null = tudo). */
 type EditableScope = { areaIds: string[] | null; processIds: string[] | null };
 
@@ -186,9 +192,7 @@ export function PanoramaProvider({
     staleTime: 0,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
-    // Rede de segurança se o SSE cair (só com a tela visível). Intervalo longo de
-    // propósito: cada consulta custa tráfego e tempo de servidor.
-    refetchInterval: 30_000,
+    refetchInterval: FALLBACK_REFETCH_MS,
   });
   const { data: metaState } = useQuery({
     queryKey: META_QUERY_KEY,
@@ -196,7 +200,7 @@ export function PanoramaProvider({
     staleTime: 0,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
-    refetchInterval: 60_000,
+    refetchInterval: FALLBACK_REFETCH_MS,
   });
 
   // Tempo real: quando outra pessoa salva Panorama/catálogo, invalida e busca novo estado.
@@ -209,6 +213,11 @@ export function PanoramaProvider({
     }
     if (event.topic === "headcount") {
       void queryClient.invalidateQueries({ queryKey: HEADCOUNT_QUERY_KEY });
+    }
+  }, () => {
+    // Reconectou: busca o que mudou enquanto o tempo real esteve fora.
+    for (const queryKey of [QUERY_KEY, META_QUERY_KEY, HEADCOUNT_QUERY_KEY]) {
+      void queryClient.invalidateQueries({ queryKey });
     }
   });
 

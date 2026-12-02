@@ -232,7 +232,8 @@ export function ProcessDialog({
   }
 
   function handleSave() {
-    if (!canSave) return;
+    // `open` falso = janela fechando: ignora o segundo clique.
+    if (!open || !canSave) return;
     const nextErrors: Record<string, string> = {};
     const name = values.name.trim();
     if (!name) nextErrors.name = "Informe o nome do processo.";
