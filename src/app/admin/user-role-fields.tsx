@@ -15,7 +15,7 @@ import {
 } from "@/lib/permissions";
 import type { PanoramaData } from "@/lib/panorama/types";
 import { ROLE_STYLE } from "./role-style";
-import { apiFetch } from "@/lib/api";
+import { ApiError, apiFetch, apiSave } from "@/lib/api";
 
 /** "edit": pode editar (conforme o perfil); "view": só visualizar. */
 export type AccessLevel = "edit" | "view";
@@ -38,7 +38,7 @@ export function usePanoramaStructure(enabled: boolean) {
     staleTime: 30_000,
     queryFn: async () => {
       const response = await apiFetch("/api/panorama", { cache: "no-store" });
-      if (!response.ok) throw new Error("Não foi possível carregar as áreas e processos.");
+      if (!response.ok) throw new ApiError("Não foi possível carregar as áreas e processos.", response.status);
       const body = (await response.json()) as { data: PanoramaData };
       return body.data;
     },
@@ -49,12 +49,12 @@ export async function fetchUserScope(userId: string): Promise<UserScope> {
   const response = await apiFetch(`/api/admin/users/${encodeURIComponent(userId)}/scope`, {
     cache: "no-store",
   });
-  if (!response.ok) throw new Error("Não foi possível carregar as áreas e processos liberados.");
+  if (!response.ok) throw new ApiError("Não foi possível carregar as áreas e processos liberados.", response.status);
   return (await response.json()) as UserScope;
 }
 
 export async function saveUserScope(userId: string, scope: UserScope) {
-  const response = await apiFetch(`/api/admin/users/${encodeURIComponent(userId)}/scope`, {
+  const response = await apiSave(`/api/admin/users/${encodeURIComponent(userId)}/scope`, {
     method: "PUT",
     headers: { "Content-Type": "application/json" },
     body: JSON.stringify(scope),

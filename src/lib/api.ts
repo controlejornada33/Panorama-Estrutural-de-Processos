@@ -48,3 +48,52 @@ export function apiFetch(path: string, init: RequestInit = {}): Promise<Response
   headers.set("Authorization", `Bearer ${token}`);
   return fetch(apiUrl(path), { ...init, headers });
 }
+
+/** Resposta de erro da API, com o status para decidir se vale tentar de novo. */
+export class ApiError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+  ) {
+    super(message);
+  }
+}
+
+/** Servidor fora do ar ou acordando. */
+function isUnavailable(status: number) {
+  return status === 502 || status === 503 || status === 504;
+}
+
+const SAVE_RETRY_DELAYS_MS = [2_000, 5_000, 15_000];
+
+/**
+ * `apiFetch` para gravações que podem ser repetidas sem efeito extra. Tenta de novo
+ * só em falha de rede ou servidor indisponível; as demais respostas voltam na hora.
+ * Não use em criação sem ID próprio (ex.: usuário).
+ */
+export async function apiSave(
+  path: string,
+  init: RequestInit,
+  delays: readonly number[] = SAVE_RETRY_DELAYS_MS,
+): Promise<Response> {
+  for (let attempt = 0; ; attempt += 1) {
+    const last = attempt >= delays.length;
+    try {
+      const response = await apiFetch(path, init);
+      if (last || !isUnavailable(response.status)) return response;
+    } catch (error) {
+      if (last) throw error;
+    }
+    await new Promise((resolve) => setTimeout(resolve, delays[attempt]));
+  }
+}
+
+/**
+ * Leituras (React Query): 4xx não se resolve repetindo. Rede ou servidor
+ * indisponível: 6 tentativas (~1 min, o tempo de o Render acordar). Outros: 3.
+ */
+export function shouldRetryRead(failureCount: number, error: unknown): boolean {
+  const status = error instanceof ApiError ? error.status : null;
+  if (status !== null && status < 500) return status === 429 && failureCount < 3;
+  return failureCount < (status === null || isUnavailable(status) ? 6 : 3);
+}

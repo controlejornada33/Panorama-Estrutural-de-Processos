@@ -10,6 +10,7 @@ export {
   editableScopeJson,
   mergeScopedDocument,
   restrictedAreaIds,
+  sameDocument,
   scopeDocument,
   validateChanges,
   withSavedSteps,

@@ -2,7 +2,7 @@
 
 import { useMutation, useQuery, useQueryClient } from "@tanstack/react-query";
 import { useToast } from "@/components/ui/toast";
-import { apiFetch } from "@/lib/api";
+import { ApiError, apiFetch, apiSave } from "@/lib/api";
 import {
   applyHeadcountChange,
   type HeadcountChange,
@@ -14,7 +14,7 @@ import { FALLBACK_REFETCH_MS, HEADCOUNT_QUERY_KEY } from "./store";
 const EMPTY: HeadcountData = { shifts: [], targets: [], counts: [] };
 
 async function send(path: string, method: string, body?: unknown) {
-  const response = await apiFetch(path, {
+  const response = await apiSave(path, {
     method,
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
@@ -53,7 +53,7 @@ export function useHeadcount() {
     queryKey: HEADCOUNT_QUERY_KEY,
     queryFn: async () => {
       const response = await apiFetch("/api/demograma", { cache: "no-store" });
-      if (!response.ok) throw new Error("Não foi possível carregar o quadro de pessoas.");
+      if (!response.ok) throw new ApiError("Não foi possível carregar o quadro de pessoas.", response.status);
       return (await response.json()) as HeadcountData;
     },
     staleTime: 0,

@@ -40,7 +40,7 @@ import type {
   PanoramaMeta,
   SupportDimension,
 } from "@/lib/panorama/types";
-import { apiFetch } from "@/lib/api";
+import { ApiError, apiFetch } from "@/lib/api";
 
 type Kind = "status" | "dimension";
 type Entry = OperationalStatus | SupportDimension;
@@ -49,7 +49,7 @@ const META_KEY = ["panorama-meta"] as const;
 
 async function fetchMeta(): Promise<PanoramaMeta> {
   const response = await apiFetch("/api/panorama/meta", { cache: "no-store" });
-  if (!response.ok) throw new Error("Não foi possível carregar o catálogo.");
+  if (!response.ok) throw new ApiError("Não foi possível carregar o catálogo.", response.status);
   return (await response.json()) as PanoramaMeta;
 }
 

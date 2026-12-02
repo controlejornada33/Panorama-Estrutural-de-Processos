@@ -5,7 +5,6 @@ import {
   useCallback,
   useContext,
   useMemo,
-  useRef,
   type ReactNode,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -31,7 +30,7 @@ import type {
 import { dimensionInfo, statusInfo } from "./lookup";
 import { formatDate } from "./format";
 import { applySteps } from "./steps";
-import { apiFetch } from "@/lib/api";
+import { ApiError, apiFetch, apiSave } from "@/lib/api";
 
 const QUERY_KEY = ["panorama-data"] as const;
 const META_QUERY_KEY = ["panorama-meta"] as const;
@@ -63,10 +62,45 @@ type ServerState = {
   role?: string;
 };
 
+/**
+ * Gravações do documento, uma por vez e na ordem em que foram feitas. Fica fora do
+ * componente para valer também se a tela for trocada durante o envio.
+ */
+const saves = {
+  queue: Promise.resolve() as Promise<void>,
+  pending: 0,
+  /** Total de alterações já feitas nesta página. */
+  count: 0,
+  /** Versão → versão que a nossa própria gravação criou a partir dela. */
+  successors: new Map<string, string>(),
+};
+
+/** Versão atual equivalente à que a alteração usou, após as nossas gravações na fila. */
+function latestOwnVersion(version: string | undefined) {
+  let latest = version;
+  while (latest !== undefined && saves.successors.has(latest)) {
+    latest = saves.successors.get(latest);
+  }
+  return latest;
+}
+
+/**
+ * Busca o documento sem atropelar o que ainda está sendo salvo: espera a fila e, se
+ * houve alteração durante a busca, busca de novo.
+ */
+async function fetchSettledPanorama(): Promise<ServerState> {
+  for (;;) {
+    while (saves.pending > 0) await saves.queue;
+    const count = saves.count;
+    const state = await fetchPanorama();
+    if (count === saves.count) return state;
+  }
+}
+
 async function fetchPanorama(): Promise<ServerState> {
   const response = await apiFetch("/api/panorama", { cache: "no-store" });
   if (!response.ok) {
-    throw new Error("Não foi possível carregar os dados do servidor.");
+    throw new ApiError("Não foi possível carregar os dados do servidor.", response.status);
   }
   return (await response.json()) as ServerState;
 }
@@ -74,7 +108,7 @@ async function fetchPanorama(): Promise<ServerState> {
 async function fetchPanoramaMeta(): Promise<PanoramaMeta> {
   const response = await apiFetch("/api/panorama/meta", { cache: "no-store" });
   if (!response.ok) {
-    throw new Error("Não foi possível carregar o catálogo do servidor.");
+    throw new ApiError("Não foi possível carregar o catálogo do servidor.", response.status);
   }
   return (await response.json()) as PanoramaMeta;
 }
@@ -188,7 +222,7 @@ export function PanoramaProvider({
   const { toast } = useToast();
   const { data: serverState, isSuccess } = useQuery({
     queryKey: QUERY_KEY,
-    queryFn: fetchPanorama,
+    queryFn: fetchSettledPanorama,
     staleTime: 0,
     refetchOnWindowFocus: true,
     refetchOnReconnect: true,
@@ -253,34 +287,46 @@ export function PanoramaProvider({
     ? metaState.dimensions
     : DEFAULT_CATALOG.dimensions;
 
-  /**
-   * Fila de persistência: garante que várias alterações rápidas cheguem ao servidor
-   * na mesma ordem em que foram feitas (última escrita sempre vence).
-   */
-  const persistQueue = useRef<Promise<void>>(Promise.resolve());
+  /** Envia o documento, informando a versão (`base`) em que a alteração se baseou. */
   const persist = useCallback(
-    (next: PanoramaData) => {
-      persistQueue.current = persistQueue.current
-        .then(async () => {
-          const response = await apiFetch("/api/panorama", {
-            method: "PUT",
-            headers: { "Content-Type": "application/json" },
-            body: JSON.stringify(next),
-          });
-          if (!response.ok) {
-            const body = (await response.json().catch(() => null)) as {
-              error?: string;
-            } | null;
-            throw new Error(body?.error ?? "Não foi possível salvar os dados.");
+    (next: PanoramaData, base: string | undefined) => {
+      saves.count += 1;
+      saves.pending += 1;
+
+      const save = async () => {
+        const baseUpdatedAt = latestOwnVersion(base);
+        const response = await apiSave("/api/panorama", {
+          method: "PUT",
+          headers: { "Content-Type": "application/json" },
+          body: JSON.stringify({ ...next, baseUpdatedAt }),
+        });
+        if (!response.ok) {
+          const body = (await response.json().catch(() => null)) as {
+            error?: string;
+            state?: ServerState;
+          } | null;
+          // Versão antiga: mostra o estado atual, que vem na própria recusa.
+          if (body?.state && saves.pending === 1) {
+            queryClient.setQueryData<ServerState>(QUERY_KEY, body.state);
           }
-          const saved = (await response.json()) as ServerState;
-          queryClient.setQueryData<ServerState>(QUERY_KEY, (current) => ({
-            data: saved.data ?? next,
-            updatedAt: saved.updatedAt,
-            editable: saved.editable ?? current?.editable,
-            role: saved.role ?? current?.role,
-          }));
-        })
+          throw new Error(body?.error ?? "Não foi possível salvar os dados.");
+        }
+        const { savedVersion, ...saved } = (await response.json()) as ServerState & {
+          savedVersion: string;
+        };
+        if (baseUpdatedAt && baseUpdatedAt !== savedVersion) {
+          saves.successors.set(baseUpdatedAt, savedVersion);
+        }
+        queryClient.setQueryData<ServerState>(QUERY_KEY, (current) =>
+          // Há alterações mais novas na fila: mantém o que está na tela.
+          saves.pending > 1 && current
+            ? { ...saved, data: current.data, updatedAt: savedVersion }
+            : saved,
+        );
+      };
+
+      saves.queue = saves.queue
+        .then(save)
         .catch((error: unknown) => {
           // Volta ao estado do servidor se alguma escrita falhar.
           void queryClient.invalidateQueries({ queryKey: QUERY_KEY });
@@ -290,6 +336,10 @@ export function PanoramaProvider({
               error instanceof Error ? error.message : "Tente novamente.",
             type: "error",
           });
+        })
+        .finally(() => {
+          saves.pending -= 1;
+          if (saves.pending === 0) saves.successors.clear();
         });
     },
     [queryClient, toast],
@@ -297,16 +347,17 @@ export function PanoramaProvider({
 
   const mutate = useCallback(
     (updater: (previous: PanoramaData) => PanoramaData) => {
-      const next = { ...updater(data), updatedAt: nowIso() };
-      queryClient.setQueryData<ServerState>(QUERY_KEY, (current) => ({
+      // Dados e versão saem juntos do cache (o render pode estar um passo atrás).
+      const current = queryClient.getQueryData<ServerState>(QUERY_KEY);
+      const next = { ...updater(current?.data ?? EMPTY_DATA), updatedAt: nowIso() };
+      queryClient.setQueryData<ServerState>(QUERY_KEY, {
+        ...current,
         data: next,
         updatedAt: current?.updatedAt ?? null,
-        editable: current?.editable,
-        role: current?.role,
-      }));
-      persist(next);
+      });
+      persist(next, current?.updatedAt ?? undefined);
     },
-    [data, queryClient, persist],
+    [queryClient, persist],
   );
 
   const addArea = useCallback(
@@ -495,7 +546,9 @@ export function PanoramaProvider({
   const addAction = useCallback(
     (input: ActionInput) => {
       const action: Action = {
-        id: nextActionId(data.actions),
+        id: nextActionId(
+          queryClient.getQueryData<ServerState>(QUERY_KEY)?.data?.actions ?? [],
+        ),
         ...cleanActionInput(input),
         createdAt: nowIso(),
       };
@@ -505,7 +558,7 @@ export function PanoramaProvider({
       }));
       return action;
     },
-    [data.actions, mutate],
+    [mutate, queryClient],
   );
 
   const updateAction = useCallback(

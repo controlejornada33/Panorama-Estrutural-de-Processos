@@ -66,6 +66,8 @@ export const panoramaDataSchema = z.object({
   processes: z.array(processSchema),
   actions: z.array(actionSchema),
   updatedAt: z.string().min(1),
+  /** Versão do servidor em que a alteração se baseou. Ausente em clientes antigos. */
+  baseUpdatedAt: z.string().min(1).optional(),
 });
 
 const operationalStatusSchema = z.object({

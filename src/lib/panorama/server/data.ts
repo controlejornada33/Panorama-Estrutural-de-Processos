@@ -41,7 +41,10 @@ const PANORAMA_CACHE_LIFE = {
 
 /** Lê o documento direto do banco (sem cache). */
 export async function readPanoramaDocument(): Promise<PanoramaData> {
-  const [areas, processes, actions, meta] = await Promise.all([
+  // A versão vem antes dos dados: se alguém salvar no meio, o par fica com versão
+  // antiga e a próxima gravação é recusada, em vez de apagar o que foi salvo.
+  const meta = await prisma.documentMeta.findUnique({ where: { id: "global" } });
+  const [areas, processes, actions] = await Promise.all([
     prisma.area.findMany({ orderBy: [{ order: "asc" }, { id: "asc" }] }),
     prisma.process.findMany({
       orderBy: [{ area: { order: "asc" } }, { id: "asc" }],
@@ -51,7 +54,6 @@ export async function readPanoramaDocument(): Promise<PanoramaData> {
       orderBy: { id: "asc" },
       include: { steps: { orderBy: [{ order: "asc" }, { id: "asc" }] } },
     }),
-    prisma.documentMeta.findUnique({ where: { id: "global" } }),
   ]);
 
   return {

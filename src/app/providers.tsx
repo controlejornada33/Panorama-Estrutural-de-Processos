@@ -4,13 +4,18 @@ import type { ReactNode } from "react";
 import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
 import { ReactQueryDevtools } from "@tanstack/react-query-devtools";
 import { ThemeProvider } from "next-themes";
+import { shouldRetryRead } from "@/lib/api";
 
 let browserQueryClient: QueryClient | undefined;
 
+function createQueryClient() {
+  return new QueryClient({ defaultOptions: { queries: { retry: shouldRetryRead } } });
+}
+
 function getQueryClient() {
   // Isolate server renders; keep a single client-side cache across renders.
-  if (typeof window === "undefined") return new QueryClient();
-  browserQueryClient ??= new QueryClient();
+  if (typeof window === "undefined") return createQueryClient();
+  browserQueryClient ??= createQueryClient();
   return browserQueryClient;
 }
 

@@ -156,6 +156,30 @@ function sameAction(a: Action, b: Action) {
   );
 }
 
+function sameItems<T extends { id: string }>(a: T[], b: T[], same: (a: T, b: T) => boolean) {
+  const others = byId(b);
+  return (
+    a.length === b.length &&
+    a.every((item) => {
+      const other = others.get(item.id);
+      return other !== undefined && same(item, other);
+    })
+  );
+}
+
+/** Mesmo conteúdo, ignorando datas de atualização: o envio já estava salvo. */
+export function sameDocument(a: PanoramaData, b: PanoramaData) {
+  return (
+    a.areas.length === b.areas.length &&
+    a.areas.every((area, index) => {
+      const other = b.areas[index];
+      return area.id === other.id && area.name === other.name && area.color === other.color;
+    }) &&
+    sameItems(a.processes, b.processes, sameProcess) &&
+    sameItems(a.actions, b.actions, sameAction)
+  );
+}
+
 /** Documento recebido do cliente: `steps` e as `notes` delas podem faltar em versões antigas. */
 export type IncomingPanoramaData = Omit<PanoramaData, "actions"> & {
   actions: (Omit<Action, "steps"> & {

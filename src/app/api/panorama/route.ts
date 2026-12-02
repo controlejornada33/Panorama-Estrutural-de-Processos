@@ -5,8 +5,10 @@ import {
   getPanoramaAccess,
   mergeScopedDocument,
   restrictedAreaIds,
+  sameDocument,
   scopeDocument,
   validateChanges,
+  type PanoramaAccess,
   withSavedSteps,
 } from "@/lib/panorama/server/access";
 import {
@@ -17,7 +19,36 @@ import {
 } from "@/lib/panorama/server/data";
 import { duplicateDenied } from "@/lib/panorama/duplicates";
 import { applySteps } from "@/lib/panorama/steps";
+import type { PanoramaData } from "@/lib/panorama/types";
 import { emitRealtimeEvent } from "@/lib/realtime";
+
+/** Estado que a tela guarda: o recorte do usuário e a versão dele. */
+function stateJson(document: PanoramaData, access: PanoramaAccess) {
+  return {
+    data: scopeDocument(document, access),
+    // O que dá para editar dentro do recorte (null = tudo); o PUT revalida.
+    editable: editableScopeJson(document, access),
+    // Perfil atual no banco: a tela usa este, não o do cookie de sessão.
+    role: access.role,
+    updatedAt: document.updatedAt,
+  };
+}
+
+/** Outra gravação chegou antes: nada é salvo e a tela recebe o estado atual. */
+async function staleResponse(access: PanoramaAccess) {
+  invalidatePanoramaDocument();
+  return Response.json(
+    {
+      error:
+        "Outra pessoa alterou os dados antes de você. A tela foi atualizada; refaça a alteração.",
+      code: "stale",
+      state: stateJson(await readPanoramaDocument(), access),
+    },
+    { status: 409 },
+  );
+}
+
+class StaleDocumentError extends Error {}
 
 function unauthorized() {
   return Response.json({ error: "Não autenticado." }, { status: 401 });
@@ -34,15 +65,7 @@ export async function GET() {
   // Leitura com cache compartilhado (Redis quando configurado), recortada pelo
   // escopo do perfil (áreas e processos liberados no cadastro do usuário).
   const document = await getPanoramaDocument();
-  const data = scopeDocument(document, access);
-  return Response.json({
-    data,
-    // O que dá para editar dentro do recorte (null = tudo); o PUT revalida.
-    editable: editableScopeJson(document, access),
-    // Perfil atual no banco: a tela usa este, não o do cookie de sessão.
-    role: access.role,
-    updatedAt: data.updatedAt,
-  });
+  return Response.json(stateJson(document, access));
 }
 
 export async function PUT(request: Request) {
@@ -68,7 +91,17 @@ export async function PUT(request: Request) {
   // enxergava e recusa qualquer alteração que o perfil não permite.
   const current = await readPanoramaDocument();
   const before = scopeDocument(current, access);
-  const incoming = withSavedSteps(before, parsed.data);
+  const { baseUpdatedAt, ...sent } = parsed.data;
+  const incoming = withSavedSteps(before, sent);
+  if (baseUpdatedAt && baseUpdatedAt !== current.updatedAt) {
+    // Reenvio de algo que já foi salvo (a resposta se perdeu): confirma sem regravar.
+    const resent = { ...incoming, actions: incoming.actions.map(applySteps) };
+    if (!sameDocument(before, resent)) return staleResponse(access);
+    return Response.json({
+      ...stateJson(current, access),
+      savedVersion: current.updatedAt,
+    });
+  }
   const denied = validateChanges(before, incoming, access);
   if (denied) return forbidden(denied);
 
@@ -81,7 +114,9 @@ export async function PUT(request: Request) {
   // Cadastro repetido (duplo envio, outra aba): recusa sem gravar nada.
   const duplicate = duplicateDenied(current, document);
   if (duplicate) return Response.json({ error: duplicate }, { status: 409 });
-  const now = new Date();
+  // Sempre maior que a versão anterior, mesmo no mesmo milissegundo.
+  const currentVersion = new Date(current.updatedAt);
+  const now = new Date(Math.max(Date.now(), currentVersion.getTime() + 1));
 
   // Supervisor limitado a processos específicos numa área: o processo que ele
   // cria ali passa a ficar liberado para ele (senão sumiria da tela).
@@ -97,7 +132,19 @@ export async function PUT(request: Request) {
 
   try {
     await prisma.$transaction(async (tx) => {
-      // Substituição completa do documento (última escrita vence).
+      // Troca a versão só se ela ainda for a que foi lida acima. A linha fica
+      // travada até o fim: gravações simultâneas esperam e são recusadas.
+      await tx.documentMeta.createMany({
+        data: [{ id: "global", updatedAt: currentVersion }],
+        skipDuplicates: true,
+      });
+      const { count } = await tx.documentMeta.updateMany({
+        where: { id: "global", updatedAt: currentVersion },
+        data: { updatedAt: now },
+      });
+      if (count === 0) throw new StaleDocumentError();
+
+      // Substituição completa do documento.
       await tx.action.deleteMany();
       await tx.processDimension.deleteMany();
       await tx.process.deleteMany();
@@ -194,14 +241,9 @@ export async function PUT(request: Request) {
           skipDuplicates: true,
         });
       }
-
-      await tx.documentMeta.upsert({
-        where: { id: "global" },
-        create: { id: "global", updatedAt: now },
-        update: { updatedAt: now },
-      });
     });
   } catch (error) {
+    if (error instanceof StaleDocumentError) return staleResponse(access);
     console.error("Erro ao persistir panorama:", error);
     return Response.json(
       { error: "Não foi possível salvar. Verifique IDs e vínculos." },
@@ -220,9 +262,8 @@ export async function PUT(request: Request) {
     processIds: new Set([...access.processIds, ...autoAssigned]),
   };
   return Response.json({
-    data: scopeDocument(savedDocument, savedAccess),
-    editable: editableScopeJson(savedDocument, savedAccess),
-    role: access.role,
-    updatedAt: now.toISOString(),
+    ...stateJson(savedDocument, savedAccess),
+    // Versão desta gravação; `updatedAt` pode já ser de outra, feita em seguida.
+    savedVersion: now.toISOString(),
   });
 }

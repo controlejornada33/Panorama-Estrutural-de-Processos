@@ -66,7 +66,7 @@ import { ToggleUserActiveDialog } from "./toggle-user-active-dialog";
 import { CreateUserForm } from "./novo-usuario/create-user-form";
 import { ROLE_STYLE } from "./role-style";
 import { usePanoramaStructure, type UserScope } from "./user-role-fields";
-import { apiFetch } from "@/lib/api";
+import { ApiError, apiFetch } from "@/lib/api";
 
 type ManagedUser = {
   id: string;
@@ -118,7 +118,7 @@ async function fetchUsersPage(filters: UsersFilters, offset: number): Promise<Us
   const response = await apiFetch(`/api/admin/users?${params}`, { cache: "no-store" });
   if (!response.ok) {
     const body = (await response.json().catch(() => null)) as { error?: string } | null;
-    throw new Error(body?.error ?? `Erro ${response.status}.`);
+    throw new ApiError(body?.error ?? `Erro ${response.status}.`, response.status);
   }
   return (await response.json()) as UsersPage;
 }
