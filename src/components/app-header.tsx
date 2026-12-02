@@ -13,6 +13,7 @@ import {
   Shapes,
   UserPlus,
   Users,
+  UsersRound,
 } from "lucide-react";
 import { cn } from "@/lib/utils";
 import { ThemeToggle } from "@/components/theme-toggle";
@@ -24,47 +25,73 @@ const APP_LINKS = [
     key: "panorama",
     href: "/user/panorama",
     label: "1. Panorama",
+    shortLabel: "Panorama",
     icon: Network,
   },
   {
     key: "dashboard",
     href: "/user/dashboard",
     label: "2. Dashboard",
+    shortLabel: "Dashboard",
     icon: LayoutDashboard,
   },
   {
     key: "plano",
     href: "/user/plano-de-acao",
     label: "3. Plano de Ação",
+    shortLabel: "Plano",
     icon: ListChecks,
   },
   {
     key: "areas",
     href: "/user/areas",
     label: "4. Áreas",
+    shortLabel: "Áreas",
     icon: Shapes,
+  },
+  {
+    key: "demograma",
+    href: "/user/demograma",
+    label: "5. Demograma",
+    shortLabel: "Demograma",
+    icon: UsersRound,
   },
   {
     key: "usuarios",
     href: "/user/novo-usuario",
-    label: "5. Usuários",
+    label: "6. Usuários",
+    shortLabel: "Usuários",
     icon: UserPlus,
   },
 ];
 
 const ADMIN_LINKS = [
-  { key: "home", href: "/user/dashboard", label: "Início", icon: Home },
-  { key: "admin", href: "/admin", label: "Usuários", icon: Users },
+  {
+    key: "home",
+    href: "/user/dashboard",
+    label: "Início",
+    shortLabel: "Início",
+    icon: Home,
+  },
+  {
+    key: "admin",
+    href: "/admin",
+    label: "Usuários",
+    shortLabel: "Usuários",
+    icon: Users,
+  },
   {
     key: "status",
     href: "/admin/status-operacional",
     label: "Status operacional",
+    shortLabel: "Status",
     icon: Activity,
   },
   {
     key: "dimensions",
     href: "/admin/dimensoes",
     label: "Ícones de suporte",
+    shortLabel: "Ícones",
     icon: Shapes,
   },
 ];
@@ -99,7 +126,7 @@ export function AppHeader({
     return href === "/" ? pathname === "/" : pathname.startsWith(href);
   }
 
-  function renderNav(compact = false) {
+  function renderNav() {
     return links.map(({ key, href, label, icon: Icon }) => {
       const active = isActive(key, href);
 
@@ -110,86 +137,118 @@ export function AppHeader({
           aria-current={active ? "page" : undefined}
           className={cn(
             "inline-flex h-8 items-center gap-2 rounded-md px-3 text-sm font-medium whitespace-nowrap no-underline outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/40",
-            compact && "flex-1 justify-center px-2 text-xs sm:px-3 sm:text-sm",
             active
               ? "bg-white/15 text-navy-foreground"
               : "text-navy-foreground/70 hover:bg-white/10 hover:text-navy-foreground",
           )}
         >
-          <Icon className={cn("size-4", compact && "hidden sm:block")} />
+          <Icon className="size-4" />
           {label}
         </Link>
       );
     });
   }
 
-  return (
-    <header className="sticky top-0 z-40 border-b border-white/10 surface-navy-brand bg-navy text-navy-foreground">
-      <div
-        className={cn(
-          "mx-auto flex h-14 w-full items-center gap-4 px-4 sm:px-6",
-          containerClassName,
-        )}
-      >
+  function renderBottomNav() {
+    return links.map(({ key, href, label, shortLabel, icon: Icon }) => {
+      const active = isActive(key, href);
+
+      return (
         <Link
-          href={variant === "admin" ? "/user/dashboard" : "/"}
-          className="flex min-w-0 shrink-0 items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+          key={href}
+          href={href}
+          aria-label={label}
+          aria-current={active ? "page" : undefined}
+          className={cn(
+            "group flex min-w-0 flex-1 flex-col items-center justify-center gap-1 rounded-md text-[10px] leading-none font-medium no-underline outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/40 focus-visible:ring-inset sm:text-xs",
+            active
+              ? "text-navy-foreground"
+              : "text-navy-foreground/70 hover:text-navy-foreground",
+          )}
         >
-          <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/10 ring-1 ring-white/20">
-            <Layers className="size-4" />
+          <span
+            className={cn(
+              "flex h-7 w-full max-w-12 items-center justify-center rounded-full transition-colors",
+              active ? "bg-white/15" : "group-hover:bg-white/10",
+            )}
+          >
+            <Icon className="size-5" />
           </span>
-          <span className="flex min-w-0 flex-col leading-none">
-            <span className="truncate text-sm font-semibold tracking-tight">
-              Panorama Estrutural
-            </span>
-            <span className="mt-1 hidden truncate text-[11px] leading-none text-navy-foreground/70 sm:block">
-              Processos · Status · Plano de ação
-            </span>
+          <span className="max-w-full truncate leading-tight">
+            {shortLabel}
           </span>
         </Link>
+      );
+    });
+  }
 
-        <nav
-          aria-label="Navegação principal"
+  return (
+    <>
+      <header className="sticky top-0 z-40 border-b border-white/10 surface-navy-brand bg-navy text-navy-foreground">
+        <div
           className={cn(
-            "hidden items-center gap-1",
-            variant === "admin" ? "md:flex" : "lg:flex",
-          )}
-        >
-          {renderNav()}
-        </nav>
-
-        <div className="ml-auto flex items-center gap-1">
-          <ThemeToggle variant="navy" />
-          {user ? (
-            <UserMenu user={user} variant="navy" />
-          ) : (
-            <Link
-              href="/sign-in"
-              className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-navy-foreground/80 no-underline outline-none transition-colors hover:bg-white/10 hover:text-navy-foreground focus-visible:ring-2 focus-visible:ring-white/40"
-            >
-              <LogIn className="size-4" />
-              Entrar
-            </Link>
-          )}
-        </div>
-      </div>
-
-      <div
-        className={cn(
-          "border-t border-white/10",
-          variant === "admin" ? "md:hidden" : "lg:hidden",
-        )}
-      >
-        <nav
-          aria-label="Navegação principal"
-          className={cn(
-            "mx-auto flex w-full flex-wrap items-center gap-1 px-4 py-2",
+            "mx-auto flex h-14 w-full items-center gap-4 px-4 sm:px-6",
             containerClassName,
           )}
         >
-          {renderNav(true)}
-        </nav>
-      </div>
-    </header>
+          <Link
+            href={variant === "admin" ? "/user/dashboard" : "/"}
+            className="flex min-w-0 shrink-0 items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-white/40"
+          >
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/10 ring-1 ring-white/20">
+              <Layers className="size-4" />
+            </span>
+            <span className="flex min-w-0 flex-col leading-none">
+              <span className="truncate text-sm font-semibold tracking-tight">
+                Panorama Estrutural
+              </span>
+              <span className="mt-1 hidden truncate text-[11px] leading-none text-navy-foreground/70 sm:block">
+                Processos · Status · Plano de ação
+              </span>
+            </span>
+          </Link>
+
+          <nav
+            aria-label="Navegação principal"
+            className={cn(
+              "hidden items-center gap-1",
+              variant === "admin" ? "md:flex" : "lg:flex",
+            )}
+          >
+            {renderNav()}
+          </nav>
+
+          <div className="ml-auto flex items-center gap-1">
+            <ThemeToggle variant="navy" />
+            {user ? (
+              <UserMenu user={user} variant="navy" />
+            ) : (
+              <Link
+                href="/sign-in"
+                className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-navy-foreground/80 no-underline outline-none transition-colors hover:bg-white/10 hover:text-navy-foreground focus-visible:ring-2 focus-visible:ring-white/40"
+              >
+                <LogIn className="size-4" />
+                Entrar
+              </Link>
+            )}
+          </div>
+        </div>
+      </header>
+
+      {/* Telas menores: abas fixas no rodapé. O espaço reservado na página fica
+          em `--bottom-nav-height` (globals.css), com os mesmos breakpoints. */}
+      <nav
+        aria-label="Navegação principal"
+        data-bottom-nav={variant}
+        className={cn(
+          "fixed inset-x-0 bottom-0 z-40 h-(--bottom-nav-height) border-t border-white/10 surface-navy-brand bg-navy pb-[env(safe-area-inset-bottom)] text-navy-foreground",
+          variant === "admin" ? "md:hidden" : "lg:hidden",
+        )}
+      >
+        <div className="mx-auto flex h-full max-w-2xl items-stretch px-1">
+          {renderBottomNav()}
+        </div>
+      </nav>
+    </>
   );
 }

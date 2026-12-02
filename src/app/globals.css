@@ -248,6 +248,30 @@
   --navy-foreground: oklch(0.9738 0.0086 247.91);
 }
 
+/*
+  Barra de abas do rodapé (AppHeader): altura reservada enquanto ela está
+  visível. Os breakpoints acompanham `lg:hidden` (app) e `md:hidden` (admin).
+*/
+:root {
+  --bottom-nav-height: 0px;
+}
+@media (width < 64rem) {
+  :root:has([data-bottom-nav="app"]) {
+    --bottom-nav-height: calc(3.5rem + env(safe-area-inset-bottom));
+  }
+}
+@media (width < 48rem) {
+  :root:has([data-bottom-nav="admin"]) {
+    --bottom-nav-height: calc(3.5rem + env(safe-area-inset-bottom));
+  }
+}
+:root {
+  scroll-padding-bottom: var(--bottom-nav-height);
+}
+:has(> [data-bottom-nav]) {
+  padding-bottom: var(--bottom-nav-height);
+}
+
 @layer base {
   * {
     @apply border-border outline-ring/50;
@@ -260,6 +284,8 @@
   body {
     @apply bg-background text-foreground;
     text-rendering: optimizeLegibility;
+    /* Celular deitado: conteúdo fora do recorte da tela (viewport-fit=cover). */
+    padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
   }
   h1,
   h2,

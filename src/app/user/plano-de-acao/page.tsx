@@ -837,7 +837,7 @@ export default function PlanoDeAcaoPage() {
       <div
         role="toolbar"
         aria-label="Ações para as linhas selecionadas"
-        className="fixed inset-x-0 bottom-6 z-50 mx-auto flex w-fit max-w-[calc(100vw-2rem)] items-center gap-1 rounded-xl surface-navy bg-navy p-1.5 text-navy-foreground shadow-2xl ring-1 ring-white/10 animate-in fade-in-0 slide-in-from-bottom-4 duration-200"
+        className="fixed inset-x-0 bottom-[calc(1.5rem+var(--bottom-nav-height))] z-50 mx-auto flex w-fit max-w-[calc(100vw-2rem)] items-center gap-1 rounded-xl surface-navy bg-navy p-1.5 text-navy-foreground shadow-2xl ring-1 ring-white/10 animate-in fade-in-0 slide-in-from-bottom-4 duration-200"
       >
         <div className="flex items-center gap-2 py-1 pr-1 pl-3">
           <span className="flex h-6 min-w-6 items-center justify-center rounded-md bg-white/15 px-1.5 text-xs font-bold tabular-nums">

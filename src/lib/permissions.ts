@@ -18,6 +18,9 @@ export const statement = {
   // "update-due-date": alterar o prazo limite de uma ação JÁ cadastrada.
   // Definir o prazo ao criar a ação só exige "create".
   action: ["create", "update", "delete", "update-due-date"],
+  // Demograma: "update" = pessoas por escala; "update-target" = objetivo do
+  // processo; "manage-shifts" = cadastro das escalas (global).
+  headcount: ["update", "update-target", "manage-shifts"],
   // Catálogo global (status operacionais e ícones de suporte).
   catalog: ["update"],
 } as const;
@@ -30,6 +33,7 @@ export const admin = ac.newRole({
   area: ["create", "update", "delete"],
   process: ["create", "update", "delete"],
   action: ["create", "update", "delete", "update-due-date"],
+  headcount: ["update", "update-target", "manage-shifts"],
   catalog: ["update"],
 });
 
@@ -45,6 +49,7 @@ export const manager = ac.newRole({
   area: ["create", "update", "delete"],
   process: ["create", "update", "delete"],
   action: ["create", "update", "delete", "update-due-date"],
+  headcount: ["update", "update-target", "manage-shifts"],
 });
 
 /** Igual ao manager, mas não altera o prazo de ações já cadastradas. */
@@ -52,12 +57,14 @@ export const gerente = ac.newRole({
   area: ["create", "update", "delete"],
   process: ["create", "update", "delete"],
   action: ["create", "update", "delete"],
+  headcount: ["update", "update-target", "manage-shifts"],
 });
 
 /** Vê, cria e edita processos (e suas ações) somente nas áreas/processos liberados no cadastro. */
 export const supervisor = ac.newRole({
   process: ["create", "update"],
   action: ["create", "update"],
+  headcount: ["update"],
 });
 
 /**
@@ -68,6 +75,7 @@ export const supervisor = ac.newRole({
 export const user = ac.newRole({
   process: ["update"],
   action: ["create", "update"],
+  headcount: ["update"],
 });
 
 export const roles = { admin, manager, gerente, supervisor, user };
@@ -169,6 +177,7 @@ export const ROLE_CAPABILITIES: Record<AppRole, { can: string[]; cannot: string[
     can: [
       "Todas as áreas: cria, edita e exclui áreas, processos e ações",
       "Altera o prazo de ações já cadastradas",
+      "Demograma: cadastra escalas, objetivos e pessoas",
       "Vê e edita contas de managers e perfis abaixo",
       "Registra usuários e redefine senhas dos perfis abaixo e a própria",
       "Ativa e desativa contas dos perfis abaixo",
@@ -183,6 +192,7 @@ export const ROLE_CAPABILITIES: Record<AppRole, { can: string[]; cannot: string[
     can: [
       "Todas as áreas: cria, edita e exclui áreas, processos e ações",
       "Define o prazo ao criar a ação",
+      "Demograma: cadastra escalas, objetivos e pessoas",
     ],
     cannot: ["Alterar o prazo de ações já cadastradas", "Gerenciar usuários"],
   },
@@ -191,19 +201,27 @@ export const ROLE_CAPABILITIES: Record<AppRole, { can: string[]; cannot: string[
       "Só as áreas e processos liberados abaixo",
       "Cria e edita processos e ações",
       "Define o prazo ao criar a ação",
+      "Demograma: informa as pessoas por escala",
     ],
-    cannot: ["Excluir", "Alterar o prazo de ações já cadastradas", "Gerenciar áreas"],
+    cannot: [
+      "Excluir",
+      "Alterar o prazo de ações já cadastradas",
+      "Gerenciar áreas",
+      "Alterar escalas e objetivos do Demograma",
+    ],
   },
   user: {
     can: [
       "Só as áreas e processos liberados abaixo",
       "Edita processos e ações",
       "Cria ações (plano de ação) nos seus processos",
+      "Demograma: informa as pessoas por escala",
     ],
     cannot: [
       "Criar processos ou excluir",
       "Mover processo de área",
       "Alterar o prazo de ações já cadastradas",
+      "Alterar escalas e objetivos do Demograma",
     ],
   },
 };
@@ -250,6 +268,7 @@ export type PanoramaPermissions = {
   area: { create: boolean; update: boolean; delete: boolean };
   process: { create: boolean; update: boolean; delete: boolean; changeArea: boolean };
   action: { create: boolean; update: boolean; delete: boolean; updateDueDate: boolean };
+  headcount: { update: boolean; updateTarget: boolean; manageShifts: boolean };
   catalog: { update: boolean };
 };
 
@@ -278,6 +297,11 @@ export function panoramaPermissions(roleValue: string | null | undefined): Panor
       update: can({ action: ["update"] }),
       delete: can({ action: ["delete"] }),
       updateDueDate: can({ action: ["update-due-date"] }),
+    },
+    headcount: {
+      update: can({ headcount: ["update"] }),
+      updateTarget: can({ headcount: ["update-target"] }),
+      manageShifts: can({ headcount: ["manage-shifts"] }),
     },
     catalog: { update: can({ catalog: ["update"] }) },
   };

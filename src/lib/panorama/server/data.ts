@@ -2,6 +2,7 @@ import "server-only";
 
 import { cacheLife, cacheTag, revalidateTag } from "next/cache";
 import { prisma } from "@/lib/prisma";
+import type { HeadcountData } from "@/lib/panorama/headcount";
 import type {
   ActionPriority,
   ActionStatus,
@@ -171,4 +172,33 @@ export async function getPanoramaMeta(): Promise<PanoramaMetaPayload> {
 
 export function invalidatePanoramaMeta() {
   revalidateTag(META_TAG, { expire: 0 });
+}
+
+// --------------------------------------------------------------- demograma
+
+export const HEADCOUNT_TAG = "panorama:headcount";
+
+/** Escalas, objetivos e pessoas por escala, direto do banco. */
+export async function readHeadcount(): Promise<HeadcountData> {
+  const [shifts, targets, counts] = await Promise.all([
+    prisma.workShift.findMany({
+      orderBy: [{ createdAt: "asc" }, { id: "asc" }],
+      select: { id: true, name: true, description: true },
+    }),
+    prisma.processHeadcountTarget.findMany(),
+    prisma.processHeadcount.findMany(),
+  ]);
+  return { shifts, targets, counts };
+}
+
+/** Demograma com cache compartilhado. */
+export async function getHeadcount(): Promise<HeadcountData> {
+  "use cache: remote";
+  cacheTag(HEADCOUNT_TAG);
+  cacheLife(PANORAMA_CACHE_LIFE);
+  return readHeadcount();
+}
+
+export function invalidateHeadcount() {
+  revalidateTag(HEADCOUNT_TAG, { expire: 0 });
 }

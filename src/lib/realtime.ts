@@ -10,7 +10,7 @@ import { getRedis, REDIS_PREFIX } from "@/lib/redis";
  * - Falha do Redis nunca quebra a gravação nem o evento local.
  */
 
-export type RealtimeTopic = "panorama" | "panorama-meta" | "users";
+export type RealtimeTopic = "panorama" | "panorama-meta" | "headcount" | "users";
 export type RealtimeChange = "created" | "updated" | "deleted" | "changed";
 
 export type RealtimeEvent = {

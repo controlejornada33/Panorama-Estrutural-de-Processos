@@ -11,6 +11,7 @@ import {
 } from "@/lib/panorama/server/access";
 import {
   getPanoramaDocument,
+  invalidateHeadcount,
   invalidatePanoramaDocument,
   readPanoramaDocument,
 } from "@/lib/panorama/server/data";
@@ -172,6 +173,14 @@ export async function PUT(request: Request) {
           processId: { notIn: document.processes.map((process) => process.id) },
         },
       });
+      // Idem para os dados do Demograma de processos excluídos.
+      const removedProcesses = {
+        where: {
+          processId: { notIn: document.processes.map((process) => process.id) },
+        },
+      };
+      await tx.processHeadcount.deleteMany(removedProcesses);
+      await tx.processHeadcountTarget.deleteMany(removedProcesses);
       if (autoAssigned.length > 0) {
         await tx.userProcess.createMany({
           data: autoAssigned.map((processId) => ({
@@ -198,6 +207,7 @@ export async function PUT(request: Request) {
 
   // Expira o cache na hora e responde com o que acabou de ser salvo.
   invalidatePanoramaDocument();
+  invalidateHeadcount();
   // Notifica outras sessões/instâncias em tempo real.
   emitRealtimeEvent({ topic: "panorama", type: "updated", entity: "document" });
   const savedDocument = await readPanoramaDocument();

@@ -35,6 +35,8 @@ import { apiFetch } from "@/lib/api";
 
 const QUERY_KEY = ["panorama-data"] as const;
 const META_QUERY_KEY = ["panorama-meta"] as const;
+/** Dados do Demograma (`useHeadcount`). */
+export const HEADCOUNT_QUERY_KEY = ["panorama-headcount"] as const;
 
 /** Estado inicial vazio: não existe mais seed nem importação de localStorage. */
 const EMPTY_DATA: PanoramaData = {
@@ -204,6 +206,9 @@ export function PanoramaProvider({
     }
     if (event.topic === "panorama-meta") {
       void queryClient.invalidateQueries({ queryKey: META_QUERY_KEY });
+    }
+    if (event.topic === "headcount") {
+      void queryClient.invalidateQueries({ queryKey: HEADCOUNT_QUERY_KEY });
     }
   });
 

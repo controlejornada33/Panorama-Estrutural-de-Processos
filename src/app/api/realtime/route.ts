@@ -8,7 +8,7 @@ function unauthorized() {
 
 /**
  * SSE (Server-Sent Events) para atualização em tempo real.
- * Eventos: `panorama`, `panorama-meta`, `users`.
+ * Eventos: `panorama`, `panorama-meta`, `headcount`, `users`.
  */
 export async function GET(request: Request) {
   const session = await auth.api.getSession({ headers: await headers() });

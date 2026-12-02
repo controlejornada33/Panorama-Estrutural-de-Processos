@@ -36,7 +36,7 @@ export function useRealtime(onEvent: (event: RealtimeEvent) => void) {
     if (typeof EventSource === "undefined") return;
     const source = new EventSource(apiUrl("/api/realtime"));
     const handleMessage = (message: MessageEvent) => dispatch(String(message.data));
-    const eventNames = ["message", "panorama", "panorama-meta", "users"];
+    const eventNames = ["message", "panorama", "panorama-meta", "headcount", "users"];
     for (const name of eventNames) source.addEventListener(name, handleMessage);
 
     return () => {

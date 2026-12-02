@@ -31,7 +31,7 @@ function ToastViewport() {
     <ToastPrimitive.Portal>
       <ToastPrimitive.Viewport
         data-slot="toast-viewport"
-        className="fixed top-auto right-4 bottom-4 z-50 mx-auto flex w-[calc(100vw-2rem)] flex-col gap-2 sm:right-8 sm:bottom-8 sm:w-90"
+        className="fixed top-auto right-4 bottom-[calc(1rem+var(--bottom-nav-height))] z-50 mx-auto flex w-[calc(100vw-2rem)] flex-col gap-2 sm:right-8 sm:bottom-[calc(2rem+var(--bottom-nav-height))] sm:w-90"
       >
         {toasts.map((toast) => {
           const variant: ToastVariant =

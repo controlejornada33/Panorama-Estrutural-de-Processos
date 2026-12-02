@@ -197,6 +197,40 @@ model ActionStep {
   @@map("action_step")
 }
 
+/// Escalas de trabalho do Demograma (ex.: 6x1, 12x36, Turno A).
+model WorkShift {
+  id          String             @id
+  name        String
+  /// Horário ou observação (opcional).
+  description String             @default("")
+  createdAt   DateTime           @default(now())
+  headcounts  ProcessHeadcount[]
+
+  @@map("work_shift")
+}
+
+/// Objetivo do Demograma: quantas pessoas o processo deve ter.
+/// Sem FK para `process` pelo mesmo motivo de `UserArea`.
+model ProcessHeadcountTarget {
+  processId String @id
+  target    Int
+
+  @@map("process_headcount_target")
+}
+
+/// Quantas pessoas o processo tem hoje em cada escala.
+/// Sem FK para `process` pelo mesmo motivo de `UserArea`.
+model ProcessHeadcount {
+  processId String
+  shiftId   String
+  people    Int
+  shift     WorkShift @relation(fields: [shiftId], references: [id], onDelete: Cascade)
+
+  @@id([processId, shiftId])
+  @@index([shiftId])
+  @@map("process_headcount")
+}
+
 /// Relógio global do documento (atualizado a cada escrita).
 model DocumentMeta {
   id        String   @id @default("global")

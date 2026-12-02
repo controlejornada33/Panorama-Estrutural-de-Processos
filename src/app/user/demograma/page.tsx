@@ -1,0 +1,676 @@
+"use client";
+
+import { Fragment, useState, type KeyboardEvent } from "react";
+import {
+  CalendarRange,
+  CircleCheck,
+  CircleHelp,
+  Layers,
+  Search,
+  UserMinus,
+  UserPlus,
+  X,
+  type LucideIcon,
+} from "lucide-react";
+import { Button } from "@/components/ui/button";
+import { Input } from "@/components/ui/input";
+import { Status, StatusLabel } from "@/components/ui/status";
+import {
+  Table,
+  TableBody,
+  TableCell,
+  TableFooter,
+  TableHead,
+  TableHeader,
+  TableRow,
+} from "@/components/ui/table";
+import { useToast } from "@/components/ui/toast";
+import { FacetedFilter } from "@/components/panorama/faceted-filter";
+import { PanoramaShell } from "@/components/panorama/panorama-shell";
+import { SelectFilter } from "@/components/panorama/select-filter";
+import { ShiftsDialog } from "@/components/panorama/shifts-dialog";
+import { readableTextColor } from "@/lib/panorama/colors";
+import { pluralize } from "@/lib/panorama/format";
+import {
+  HEADCOUNT_SITUATIONS,
+  headcountRows,
+  headcountTotals,
+  MAX_PEOPLE,
+  parsePeople,
+  type HeadcountRow,
+  type HeadcountSituation,
+} from "@/lib/panorama/headcount";
+import { usePanorama } from "@/lib/panorama/store";
+import { useHeadcount } from "@/lib/panorama/use-headcount";
+import { cn } from "@/lib/utils";
+
+/** Quantos processos listar em cada aviso. */
+const ALERT_LIMIT = 8;
+
+const SITUATION_META: Record<
+  HeadcountSituation,
+  {
+    label: string;
+    color: string;
+    variant: "error" | "warning" | "success" | "default";
+    icon: LucideIcon;
+  }
+> = {
+  contratar: { label: "Contratar", color: "#dc2626", variant: "error", icon: UserPlus },
+  excedente: { label: "Excedente", color: "#f59e0b", variant: "warning", icon: UserMinus },
+  adequado: { label: "Adequado", color: "#16a34a", variant: "success", icon: CircleCheck },
+  "sem-objetivo": {
+    label: "Sem objetivo",
+    color: "#64748b",
+    variant: "default",
+    icon: CircleHelp,
+  },
+};
+
+const SITUATION_OPTIONS = HEADCOUNT_SITUATIONS.map((value) => ({
+  value,
+  label: SITUATION_META[value].label,
+  color: SITUATION_META[value].color,
+  icon: SITUATION_META[value].icon,
+}));
+
+const missingLabel = (count: number) => `${pluralize(count, "Falta", "Faltam")} ${count}`;
+const surplusLabel = (count: number) => `${pluralize(count, "Sobra", "Sobram")} ${count}`;
+
+function SituationBadge({ row }: { row: HeadcountRow }) {
+  const { label, variant, icon: Icon } = SITUATION_META[row.situation];
+  const text =
+    row.situation === "contratar"
+      ? missingLabel(-(row.difference ?? 0))
+      : row.situation === "excedente"
+        ? surplusLabel(row.difference ?? 0)
+        : label;
+  return (
+    <Status variant={variant}>
+      <Icon aria-hidden="true" className="size-3.5" />
+      <StatusLabel className="tabular-nums">{text}</StatusLabel>
+    </Status>
+  );
+}
+
+function KpiCard({
+  label,
+  value,
+  hint,
+  color,
+  active = false,
+  onClick,
+}: {
+  label: string;
+  value: number;
+  hint: string;
+  color: string;
+  active?: boolean;
+  onClick: () => void;
+}) {
+  return (
+    <button
+      type="button"
+      aria-pressed={active}
+      onClick={onClick}
+      className={cn(
+        "overflow-hidden rounded-xl bg-card text-left shadow-xs ring-1 ring-foreground/10 transition-shadow hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none",
+        active && "ring-2 ring-primary",
+      )}
+    >
+      <span
+        className="block truncate px-3 py-2 text-xs font-bold tracking-wide uppercase sm:px-4"
+        style={{ backgroundColor: color, color: readableTextColor(color) }}
+      >
+        {label}
+      </span>
+      <span className="block px-3 py-2.5 sm:px-4 sm:py-3">
+        <span className="block text-2xl leading-none font-bold text-foreground tabular-nums sm:text-3xl">
+          {value}
+        </span>
+        <span className="mt-1.5 block text-xs text-muted-foreground">{hint}</span>
+      </span>
+    </button>
+  );
+}
+
+/** Processos que pedem decisão, do maior desvio para o menor. */
+function SituationAlert({
+  tone,
+  title,
+  hint,
+  rows,
+  nameOf,
+  onSelect,
+}: {
+  tone: "contratar" | "excedente";
+  title: string;
+  hint: string;
+  rows: HeadcountRow[];
+  nameOf: (processId: string) => string;
+  onSelect: (processId: string) => void;
+}) {
+  if (rows.length === 0) return null;
+  const hire = tone === "contratar";
+  const Icon = SITUATION_META[tone].icon;
+  const textColor = hire ? "text-destructive" : "text-amber-700 dark:text-amber-400";
+  const sorted = [...rows].sort(
+    (a, b) => Math.abs(b.difference ?? 0) - Math.abs(a.difference ?? 0),
+  );
+
+  return (
+    <section
+      aria-label={title}
+      className={cn(
+        "min-w-0 flex-1 basis-80 rounded-xl border p-3 sm:p-4",
+        hire ? "border-destructive/30 bg-destructive/5" : "border-amber-500/40 bg-amber-500/5",
+      )}
+    >
+      <div className="flex items-start gap-2.5">
+        <Icon aria-hidden="true" className={cn("mt-0.5 size-5 shrink-0", textColor)} />
+        <div className="min-w-0 flex-1">
+          <h2 className={cn("text-sm font-bold", textColor)}>{title}</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">{hint}</p>
+          <ul className="mt-2.5 flex flex-wrap gap-1.5">
+            {sorted.slice(0, ALERT_LIMIT).map((row) => (
+              <li key={row.processId} className="max-w-full">
+                <button
+                  type="button"
+                  title="Ver na tabela"
+                  onClick={() => onSelect(row.processId)}
+                  className={cn(
+                    "flex max-w-full items-center gap-1.5 rounded-md border border-border bg-card px-2 py-1 text-xs font-semibold transition-colors",
+                    hire
+                      ? "hover:border-destructive/40 hover:bg-destructive/5"
+                      : "hover:border-amber-500/50 hover:bg-amber-500/5",
+                  )}
+                >
+                  <span className="truncate">{nameOf(row.processId)}</span>
+                  <span className={cn("shrink-0 tabular-nums", textColor)}>
+                    {hire ? "−" : "+"}
+                    {Math.abs(row.difference ?? 0)}
+                  </span>
+                </button>
+              </li>
+            ))}
+            {sorted.length > ALERT_LIMIT ? (
+              <li className="self-center text-xs text-muted-foreground">
+                e mais {sorted.length - ALERT_LIMIT}
+              </li>
+            ) : null}
+          </ul>
+        </div>
+      </div>
+    </section>
+  );
+}
+
+/** Número editável na tabela: salva ao sair do campo; Enter e ↑/↓ mudam de linha. */
+function PeopleInput({
+  value,
+  label,
+  column,
+  onSave,
+}: {
+  value: number | null;
+  label: string;
+  /** Identifica a coluna, para navegar entre as linhas. */
+  column: string;
+  onSave: (value: number | null) => void;
+}) {
+  const { toast } = useToast();
+  // `null` = não está editando: mostra o valor salvo.
+  const [draft, setDraft] = useState<string | null>(null);
+
+  function commit() {
+    if (draft === null) return;
+    const next = parsePeople(draft);
+    setDraft(null);
+    if (next === undefined) {
+      toast({
+        title: "Número inválido",
+        description: `Informe um número inteiro de 0 a ${MAX_PEOPLE.toLocaleString("pt-BR")}.`,
+        type: "error",
+      });
+    } else if (next !== value) {
+      onSave(next);
+    }
+  }
+
+  function handleKeyDown(event: KeyboardEvent<HTMLInputElement>) {
+    if (event.key === "Escape") return setDraft(null);
+    const step =
+      event.key === "Enter" || event.key === "ArrowDown" ? 1 : event.key === "ArrowUp" ? -1 : 0;
+    if (!step) return;
+    event.preventDefault();
+    const inputs = [
+      ...(event.currentTarget
+        .closest("table")
+        ?.querySelectorAll<HTMLInputElement>("input[data-column]") ?? []),
+    ].filter((input) => input.dataset.column === column);
+    const next = inputs[inputs.indexOf(event.currentTarget) + step];
+    if (next) next.focus();
+    else event.currentTarget.blur();
+  }
+
+  return (
+    <Input
+      value={draft ?? value?.toString() ?? ""}
+      inputMode="numeric"
+      autoComplete="off"
+      aria-label={label}
+      data-column={column}
+      placeholder="–"
+      onFocus={(event) => event.currentTarget.select()}
+      onChange={(event) => setDraft(event.target.value)}
+      onBlur={commit}
+      onKeyDown={handleKeyDown}
+      className="mx-auto w-16 px-1 text-center tabular-nums"
+    />
+  );
+}
+
+const STICKY = "sticky left-0 z-10 min-w-40 max-w-40 sm:min-w-64 sm:max-w-80";
+
+export default function DemogramaPage() {
+  const { areas, processes, hydrated, permissions, canEditProcess } = usePanorama();
+  const { data, loaded, failed, retry, saveChange, saveShift, removeShift } = useHeadcount();
+  const [search, setSearch] = useState("");
+  const [areaFilter, setAreaFilter] = useState<string[]>([]);
+  const [situationFilter, setSituationFilter] = useState<HeadcountSituation | "">("");
+  const [shiftsOpen, setShiftsOpen] = useState(false);
+
+  const { shifts } = data;
+  const ready = hydrated && loaded;
+  const processById = new Map(processes.map((process) => [process.id, process]));
+  const nameOf = (id: string) => processById.get(id)?.name ?? "—";
+
+  const rows = headcountRows(
+    processes.map((process) => process.id),
+    data,
+  );
+  const totals = headcountTotals(rows);
+  const toHire = rows.filter((row) => row.situation === "contratar");
+  const toReduce = rows.filter((row) => row.situation === "excedente");
+
+  const term = search.trim().toLocaleLowerCase("pt-BR");
+  const filtered = rows.filter((row) => {
+    const process = processById.get(row.processId);
+    return (
+      process !== undefined &&
+      (!term || process.name.toLocaleLowerCase("pt-BR").includes(term)) &&
+      (areaFilter.length === 0 || areaFilter.includes(process.areaId)) &&
+      (!situationFilter || row.situation === situationFilter)
+    );
+  });
+  const groups = areas
+    .map((area) => ({
+      area,
+      rows: filtered.filter((row) => processById.get(row.processId)?.areaId === area.id),
+    }))
+    .filter((group) => group.rows.length > 0);
+  const filteredTotals = headcountTotals(filtered);
+  const hasFilters = Boolean(term || areaFilter.length || situationFilter);
+
+  function clearFilters() {
+    setSearch("");
+    setAreaFilter([]);
+    setSituationFilter("");
+  }
+
+  function showOnly(processId: string) {
+    clearFilters();
+    setSearch(nameOf(processId));
+  }
+
+  function toggleSituation(situation: HeadcountSituation) {
+    setSituationFilter((current) => (current === situation ? "" : situation));
+  }
+
+  const withTarget = rows.length - totals.bySituation["sem-objetivo"];
+
+  return (
+    <PanoramaShell title="Demograma" titleHidden>
+      <div className="flex flex-wrap items-center gap-3 rounded-xl bg-card px-4 py-3 ring-1 ring-foreground/10">
+        <div className="min-w-0 flex-1">
+          <h2 className="text-sm font-bold">Quadro de pessoas por processo</h2>
+          <p className="mt-0.5 text-xs text-muted-foreground">
+            Informe as pessoas em cada escala e compare com o objetivo do processo. Os
+            números são salvos ao sair do campo.
+          </p>
+        </div>
+        {permissions.headcount.manageShifts ? (
+          <Button
+            onClick={() => setShiftsOpen(true)}
+            disabled={!loaded}
+            className="gap-1.5 bg-navy text-navy-foreground hover:bg-navy/90"
+          >
+            <CalendarRange className="size-4" />
+            Escalas ({shifts.length})
+          </Button>
+        ) : null}
+      </div>
+
+      {failed ? (
+        <div
+          role="alert"
+          className="flex flex-col items-center gap-3 rounded-xl border border-destructive/30 bg-destructive/5 px-4 py-10 text-center text-sm"
+        >
+          Não foi possível carregar o demograma.
+          <Button variant="outline" onClick={retry}>
+            Tentar novamente
+          </Button>
+        </div>
+      ) : !ready ? (
+        <div
+          aria-busy="true"
+          aria-label="Carregando demograma"
+          className="h-80 animate-pulse rounded-xl bg-card ring-1 ring-foreground/10"
+        />
+      ) : processes.length === 0 ? (
+        <div className="flex flex-col items-center gap-3 rounded-xl border border-dashed border-border bg-card px-4 py-14 text-center">
+          <span className="flex size-12 items-center justify-center rounded-full bg-muted text-muted-foreground">
+            <Layers className="size-6" />
+          </span>
+          <p className="text-sm font-semibold">Nenhum processo disponível.</p>
+          <p className="max-w-md text-sm text-muted-foreground">
+            Os processos cadastrados no Panorama aparecem aqui para receber o objetivo e
+            as pessoas de cada escala.
+          </p>
+        </div>
+      ) : (
+        <>
+          <div className="grid grid-cols-2 gap-2 sm:gap-3 xl:grid-cols-4">
+            <KpiCard
+              label="Quadro atual"
+              value={totals.current}
+              hint={`${shifts.length} ${pluralize(shifts.length, "escala", "escalas")} · ${rows.length} ${pluralize(rows.length, "processo", "processos")}`}
+              color="#1d4ed8"
+              onClick={clearFilters}
+            />
+            <KpiCard
+              label="Objetivo"
+              value={totals.target}
+              hint={`${withTarget} de ${rows.length} processos com objetivo`}
+              color="#64748b"
+              active={situationFilter === "sem-objetivo"}
+              onClick={() => toggleSituation("sem-objetivo")}
+            />
+            <KpiCard
+              label="A contratar"
+              value={totals.missing}
+              hint={`em ${toHire.length} ${pluralize(toHire.length, "processo", "processos")}`}
+              color={SITUATION_META.contratar.color}
+              active={situationFilter === "contratar"}
+              onClick={() => toggleSituation("contratar")}
+            />
+            <KpiCard
+              label="Excedente"
+              value={totals.surplus}
+              hint={`em ${toReduce.length} ${pluralize(toReduce.length, "processo", "processos")}`}
+              color={SITUATION_META.excedente.color}
+              active={situationFilter === "excedente"}
+              onClick={() => toggleSituation("excedente")}
+            />
+          </div>
+
+          <div className="flex flex-wrap gap-3 empty:hidden">
+            <SituationAlert
+              tone="contratar"
+              title={`${toHire.length} ${pluralize(toHire.length, "processo precisa", "processos precisam")} de contratação`}
+              hint="Pessoas que faltam para o objetivo. Clique para ver na tabela."
+              rows={toHire}
+              nameOf={nameOf}
+              onSelect={showOnly}
+            />
+            <SituationAlert
+              tone="excedente"
+              title={`${toReduce.length} ${pluralize(toReduce.length, "processo", "processos")} com pessoas a mais`}
+              hint="Pessoas acima do objetivo. Clique para ver na tabela."
+              rows={toReduce}
+              nameOf={nameOf}
+              onSelect={showOnly}
+            />
+          </div>
+
+          <div className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-foreground/10">
+            <div
+              role="toolbar"
+              aria-label="Filtros do demograma"
+              className="flex flex-wrap items-center gap-2 border-b p-3"
+            >
+              <div className="relative w-full min-w-56 sm:w-auto sm:max-w-sm sm:flex-1">
+                <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
+                <Input
+                  value={search}
+                  onChange={(event) => setSearch(event.target.value)}
+                  placeholder="Buscar processo…"
+                  className="pl-9"
+                  aria-label="Buscar processos"
+                />
+              </div>
+              <FacetedFilter
+                label="Áreas"
+                allLabel={`Todas as Áreas (${areas.length})`}
+                searchPlaceholder="Buscar área..."
+                emptyText="Nenhuma área encontrada."
+                options={areas.map((area) => ({
+                  value: area.id,
+                  label: area.name,
+                  color: area.color,
+                  count: processes.filter((process) => process.areaId === area.id).length,
+                }))}
+                value={areaFilter}
+                onValueChange={setAreaFilter}
+                className="w-full sm:w-52 sm:shrink-0"
+              />
+              <SelectFilter
+                label="Situação"
+                allLabel="Todas as situações"
+                options={SITUATION_OPTIONS}
+                value={situationFilter}
+                onValueChange={(next) => setSituationFilter(next as HeadcountSituation | "")}
+                className="w-full sm:w-52 sm:shrink-0"
+              />
+              {hasFilters ? (
+                <Button variant="ghost" onClick={clearFilters} className="gap-1.5">
+                  <X className="size-4" />
+                  Limpar filtros
+                </Button>
+              ) : null}
+            </div>
+
+            {shifts.length === 0 ? (
+              <p className="flex flex-wrap items-center gap-2 border-b bg-muted/40 px-4 py-3 text-sm text-muted-foreground">
+                <CalendarRange className="size-4 shrink-0" />
+                Nenhuma escala cadastrada: crie as escalas para informar as pessoas.
+                {permissions.headcount.manageShifts ? (
+                  <button
+                    type="button"
+                    onClick={() => setShiftsOpen(true)}
+                    className="font-semibold text-primary hover:underline"
+                  >
+                    Criar primeira escala
+                  </button>
+                ) : null}
+              </p>
+            ) : null}
+
+            {filtered.length === 0 ? (
+              <p className="px-4 py-12 text-center text-sm text-muted-foreground">
+                Nenhum processo encontrado com estes filtros.
+              </p>
+            ) : (
+              <Table>
+                <TableHeader>
+                  <TableRow className="bg-navy text-navy-foreground hover:bg-navy">
+                    <TableHead className={cn(STICKY, "bg-navy px-4")}>Processo</TableHead>
+                    {shifts.map((shift) => (
+                      <TableHead
+                        key={shift.id}
+                        title={shift.description || undefined}
+                        className="text-center"
+                      >
+                        <span className="mx-auto block max-w-32 truncate">{shift.name}</span>
+                        {shift.description ? (
+                          <span className="mx-auto block max-w-32 truncate text-[11px] font-normal opacity-70">
+                            {shift.description}
+                          </span>
+                        ) : null}
+                      </TableHead>
+                    ))}
+                    <TableHead className="text-center">Atual</TableHead>
+                    <TableHead className="text-center">Objetivo</TableHead>
+                    <TableHead className="pr-4">Situação</TableHead>
+                  </TableRow>
+                </TableHeader>
+                <TableBody>
+                  {groups.map(({ area, rows: areaRows }) => {
+                    const areaTotals = headcountTotals(areaRows);
+                    return (
+                      <Fragment key={area.id}>
+                        <TableRow className="bg-muted font-semibold hover:bg-muted">
+                          <TableHead
+                            scope="rowgroup"
+                            className={cn(STICKY, "truncate bg-muted px-4 font-bold uppercase")}
+                            style={{ boxShadow: `inset 4px 0 0 ${area.color}` }}
+                          >
+                            {area.name}
+                          </TableHead>
+                          {shifts.map((shift) => (
+                            <TableCell key={shift.id} className="text-center tabular-nums">
+                              {areaTotals.byShift[shift.id] ?? 0}
+                            </TableCell>
+                          ))}
+                          <TableCell className="text-center tabular-nums">
+                            {areaTotals.current}
+                          </TableCell>
+                          <TableCell className="text-center tabular-nums">
+                            {areaTotals.target}
+                          </TableCell>
+                          <TableCell className="pr-4 text-xs">
+                            <TotalsSummary totals={areaTotals} />
+                          </TableCell>
+                        </TableRow>
+                        {areaRows.map((row) => {
+                          const name = nameOf(row.processId);
+                          const editable = canEditProcess(row.processId);
+                          return (
+                            <TableRow key={row.processId}>
+                              <TableHead
+                                scope="row"
+                                title={name}
+                                className={cn(STICKY, "truncate bg-card px-4")}
+                              >
+                                {name}
+                              </TableHead>
+                              {shifts.map((shift) => {
+                                const people = row.byShift[shift.id] ?? 0;
+                                return (
+                                  <TableCell
+                                    key={shift.id}
+                                    className="text-center tabular-nums"
+                                  >
+                                    {editable && permissions.headcount.update ? (
+                                      <PeopleInput
+                                        value={people || null}
+                                        label={`Pessoas em ${name}, escala ${shift.name}`}
+                                        column={shift.id}
+                                        onSave={(next) =>
+                                          saveChange({
+                                            processId: row.processId,
+                                            shiftId: shift.id,
+                                            people: next ?? 0,
+                                          })
+                                        }
+                                      />
+                                    ) : (
+                                      people || "–"
+                                    )}
+                                  </TableCell>
+                                );
+                              })}
+                              <TableCell className="text-center font-bold tabular-nums">
+                                {row.current}
+                              </TableCell>
+                              <TableCell className="text-center tabular-nums">
+                                {editable && permissions.headcount.updateTarget ? (
+                                  <PeopleInput
+                                    value={row.target}
+                                    label={`Objetivo de pessoas em ${name}`}
+                                    column="target"
+                                    onSave={(target) =>
+                                      saveChange({ processId: row.processId, target })
+                                    }
+                                  />
+                                ) : (
+                                  (row.target ?? "–")
+                                )}
+                              </TableCell>
+                              <TableCell className="pr-4">
+                                <SituationBadge row={row} />
+                              </TableCell>
+                            </TableRow>
+                          );
+                        })}
+                      </Fragment>
+                    );
+                  })}
+                </TableBody>
+                <TableFooter>
+                  <TableRow className="font-bold">
+                    <TableHead scope="row" className={cn(STICKY, "bg-muted px-4 font-bold")}>
+                      {hasFilters ? "Total filtrado" : "Total geral"}
+                    </TableHead>
+                    {shifts.map((shift) => (
+                      <TableCell key={shift.id} className="text-center tabular-nums">
+                        {filteredTotals.byShift[shift.id] ?? 0}
+                      </TableCell>
+                    ))}
+                    <TableCell className="text-center tabular-nums">
+                      {filteredTotals.current}
+                    </TableCell>
+                    <TableCell className="text-center tabular-nums">
+                      {filteredTotals.target}
+                    </TableCell>
+                    <TableCell className="pr-4 text-xs">
+                      <TotalsSummary totals={filteredTotals} />
+                    </TableCell>
+                  </TableRow>
+                </TableFooter>
+              </Table>
+            )}
+          </div>
+        </>
+      )}
+
+      <ShiftsDialog
+        open={shiftsOpen}
+        onOpenChange={setShiftsOpen}
+        shifts={shifts}
+        peopleByShift={totals.byShift}
+        onSave={saveShift}
+        onRemove={removeShift}
+      />
+    </PanoramaShell>
+  );
+}
+
+/** "Faltam 3 · Sobram 1" de uma área ou do total. */
+function TotalsSummary({ totals }: { totals: { missing: number; surplus: number } }) {
+  if (!totals.missing && !totals.surplus) {
+    return <span className="font-normal text-muted-foreground">Sem desvios</span>;
+  }
+  return (
+    <span className="flex gap-2 tabular-nums">
+      {totals.missing ? (
+        <span className="text-destructive">{missingLabel(totals.missing)}</span>
+      ) : null}
+      {totals.surplus ? (
+        <span className="text-amber-700 dark:text-amber-400">
+          {surplusLabel(totals.surplus)}
+        </span>
+      ) : null}
+    </span>
+  );
+}
