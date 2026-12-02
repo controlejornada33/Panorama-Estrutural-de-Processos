@@ -284,11 +284,14 @@ export default function PessoasPage() {
   const [search, setSearch] = useState("");
   const [areaFilter, setAreaFilter] = useState<string[]>([]);
   const [processFilter, setProcessFilter] = useState<string[]>([]);
+  const [shiftSelection, setShiftSelection] = useState<string[]>([]);
   const [situationFilter, setSituationFilter] = useState<HeadcountSituation | "">("");
   const [shiftsOpen, setShiftsOpen] = useState(false);
 
   const { shifts } = data;
   const ready = hydrated && loaded;
+  // Ignora escalas excluídas enquanto estavam selecionadas.
+  const shiftFilter = shiftSelection.filter((id) => shifts.some((shift) => shift.id === id));
   const processById = new Map(processes.map((process) => [process.id, process]));
   const nameOf = (id: string) => processById.get(id)?.name ?? "—";
 
@@ -308,6 +311,8 @@ export default function PessoasPage() {
       (!term || process.name.toLocaleLowerCase("pt-BR").includes(term)) &&
       (areaFilter.length === 0 || areaFilter.includes(process.areaId)) &&
       (processFilter.length === 0 || processFilter.includes(process.id)) &&
+      // Basta o processo ter uma das escalas, mesmo com 0 pessoas.
+      (shiftFilter.length === 0 || shiftFilter.some((id) => id in row.byShift)) &&
       (!situationFilter || row.situation === situationFilter)
     );
   });
@@ -326,13 +331,18 @@ export default function PessoasPage() {
     .filter((group) => group.rows.length > 0);
   const filteredTotals = headcountTotals(filtered);
   const hasFilters = Boolean(
-    term || areaFilter.length || processFilter.length || situationFilter,
+    term ||
+      areaFilter.length ||
+      processFilter.length ||
+      shiftFilter.length ||
+      situationFilter,
   );
 
   function clearFilters() {
     setSearch("");
     setAreaFilter([]);
     setProcessFilter([]);
+    setShiftSelection([]);
     setSituationFilter("");
   }
 
@@ -501,6 +511,20 @@ export default function PessoasPage() {
                 value={processFilter}
                 onValueChange={setProcessFilter}
                 className="w-full sm:w-60 sm:shrink-0"
+              />
+              <FacetedFilter
+                label="Escalas"
+                allLabel={`Todas as Escalas (${shifts.length})`}
+                searchPlaceholder="Buscar escala..."
+                emptyText="Nenhuma escala encontrada."
+                options={shifts.map((shift) => ({
+                  value: shift.id,
+                  label: shift.name,
+                  count: rows.filter((row) => shift.id in row.byShift).length,
+                }))}
+                value={shiftFilter}
+                onValueChange={setShiftSelection}
+                className="w-full sm:w-52 sm:shrink-0"
               />
               <SelectFilter
                 label="Situação"
