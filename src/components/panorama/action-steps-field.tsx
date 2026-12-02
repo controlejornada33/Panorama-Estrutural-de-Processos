@@ -3,6 +3,7 @@
 import { Plus, Trash2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { todayISO } from "@/lib/panorama/format";
 import { isStepLate } from "@/lib/panorama/steps";
@@ -69,50 +70,57 @@ export function ActionStepsField({
             const errorId = `${step.id}-error`;
             return (
               <li key={step.id} className="rounded-lg border p-2">
-                <div className="flex flex-wrap items-center gap-2">
+                <div className="flex flex-wrap items-end gap-2">
                   <Checkbox
+                    className="mb-2"
                     checked={step.done}
                     disabled={readOnly}
                     onCheckedChange={(checked) => update(step.id, { done: checked })}
                     aria-label={`Concluir ${label}`}
                   />
-                  <Input
-                    value={step.title}
-                    maxLength={500}
-                    disabled={readOnly}
-                    onChange={(event) => update(step.id, { title: event.target.value })}
-                    placeholder="O que será feito nesta etapa"
-                    aria-label={`Nome da ${label}`}
-                    aria-invalid={Boolean(error)}
-                    aria-describedby={error ? errorId : undefined}
-                    className={cn(
-                      "min-w-40 flex-1",
-                      step.done && "text-muted-foreground line-through",
-                    )}
-                  />
-                  <Input
-                    value={step.responsible}
-                    maxLength={200}
-                    disabled={readOnly}
-                    onChange={(event) =>
-                      update(step.id, { responsible: event.target.value })
-                    }
-                    placeholder={actionResponsible.trim() || "Responsável"}
-                    aria-label={`Responsável da ${label} (vazio = o da ação)`}
-                    className="w-36"
-                  />
-                  <Input
-                    type="date"
-                    value={step.dueDate}
-                    min={minDate || undefined}
-                    max={maxDate || undefined}
-                    disabled={locked}
-                    onChange={(event) => update(step.id, { dueDate: event.target.value })}
-                    aria-label={`Prazo da ${label}`}
-                    aria-invalid={Boolean(error)}
-                    aria-describedby={error ? errorId : undefined}
-                    className={cn("w-36", late && "font-semibold text-destructive")}
-                  />
+                  <label className="grid min-w-40 flex-1 gap-1">
+                    <span className="text-xs text-muted-foreground">Etapa {index + 1}</span>
+                    <Input
+                      value={step.title}
+                      maxLength={500}
+                      disabled={readOnly}
+                      onChange={(event) => update(step.id, { title: event.target.value })}
+                      placeholder="O que será feito nesta etapa"
+                      aria-label={`Nome da ${label}`}
+                      aria-invalid={Boolean(error)}
+                      aria-describedby={error ? errorId : undefined}
+                      className={cn(
+                        step.done && "text-muted-foreground line-through",
+                      )}
+                    />
+                  </label>
+                  <label className="grid w-36 gap-1">
+                    <span className="text-xs text-muted-foreground">Responsável</span>
+                    <Input
+                      value={step.responsible}
+                      maxLength={200}
+                      disabled={readOnly}
+                      onChange={(event) =>
+                        update(step.id, { responsible: event.target.value })
+                      }
+                      placeholder={actionResponsible.trim() || "Responsável"}
+                      aria-label={`Responsável da ${label} (vazio = o da ação)`}
+                    />
+                  </label>
+                  <div className="grid w-36 gap-1">
+                    <span className="text-xs text-muted-foreground">Prazo da etapa</span>
+                    <DatePicker
+                      value={step.dueDate}
+                      min={minDate}
+                      max={maxDate}
+                      disabled={locked}
+                      onValueChange={(dueDate) => update(step.id, { dueDate })}
+                      aria-label={`Prazo da ${label}`}
+                      aria-invalid={Boolean(error)}
+                      aria-describedby={error ? errorId : undefined}
+                      className={cn(late && "font-semibold text-destructive")}
+                    />
+                  </div>
                   {locked ? null : (
                     <Button
                       type="button"

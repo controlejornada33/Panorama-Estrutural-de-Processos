@@ -20,6 +20,7 @@ import {
 } from "@/components/ui/dialog";
 import { Button } from "@/components/ui/button";
 import { useToast } from "@/components/ui/toast";
+import { DatePicker } from "@/components/ui/date-picker";
 import { Input } from "@/components/ui/input";
 import { Label } from "@/components/ui/label";
 import {
@@ -473,21 +474,20 @@ export function ActionDialog({
         <div className="grid gap-4 sm:grid-cols-3">
           <div className="grid gap-1.5">
             <Label htmlFor="action-start">Data de Início</Label>
-            <Input
+            <DatePicker
               id="action-start"
-              type="date"
               value={startDate}
-              onChange={(event) => setStartDate(event.target.value)}
+              onValueChange={setStartDate}
             />
           </div>
 
           <div className="grid gap-1.5">
             <Label htmlFor="action-due">Prazo Limite</Label>
-            <Input
+            <DatePicker
               id="action-due"
-              type="date"
               value={dueDate}
-              onChange={(event) => setDueDate(event.target.value)}
+              onValueChange={setDueDate}
+              min={startDate}
               aria-invalid={Boolean(errors.dueDate)}
               disabled={dueDateLocked}
               aria-describedby={dueDateLocked ? "action-due-locked" : undefined}

@@ -655,7 +655,7 @@ export default function PlanoDeAcaoPage() {
                   </span>
                   {next ? (
                     <span className={late ? "font-semibold text-destructive" : undefined}>
-                      {late ? " · atrasada " : " · próx. "}
+                      {late ? " · atrasada " : " · prazo "}
                       {formatDate(next.dueDate)}
                     </span>
                   ) : null}

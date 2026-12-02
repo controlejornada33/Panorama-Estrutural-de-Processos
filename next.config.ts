@@ -53,6 +53,8 @@ const tauriConfig: NextConfig = {
 
 const nextConfig: NextConfig = {
   ...(isTauriExport ? tauriConfig : webConfig),
+  // O projeto usa CLAUDE.md; impede o `next dev` de recriar o AGENTS.md.
+  agentRules: false,
   env: {
     NEXT_PUBLIC_TAURI: isTauri ? "1" : "",
     // API usada pelo app desktop empacotado (em `tauri dev` fica vazio: a API é
