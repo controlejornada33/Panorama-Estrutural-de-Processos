@@ -18,11 +18,29 @@ async function send(path: string, method: string, body?: unknown) {
     method,
     headers: body === undefined ? undefined : { "Content-Type": "application/json" },
     body: body === undefined ? undefined : JSON.stringify(body),
+    // Termina de salvar mesmo se a página for fechada ou recarregada.
+    keepalive: true,
   });
   if (!response.ok) {
     const payload = (await response.json().catch(() => null)) as { error?: string } | null;
     throw new Error(payload?.error ?? "Não foi possível salvar.");
   }
+}
+
+/** Último envio de cada campo: o mesmo campo salva em ordem; os demais, em paralelo. */
+const lastSave = new Map<string, Promise<void>>();
+
+function sendChange(input: HeadcountChange): Promise<void> {
+  const key = `${input.processId}|${"target" in input ? "" : input.shiftId}`;
+  const request = () => send("/api/demograma", "PUT", input);
+  const previous = lastSave.get(key);
+  const current = previous ? previous.then(request, request) : request();
+  lastSave.set(key, current);
+  const clear = () => {
+    if (lastSave.get(key) === current) lastSave.delete(key);
+  };
+  current.then(clear, clear);
+  return current;
 }
 
 const shiftPath = (id: string) => `/api/demograma/escalas/${encodeURIComponent(id)}`;
@@ -47,9 +65,7 @@ export function useHeadcount() {
 
   const change = useMutation({
     mutationKey: HEADCOUNT_QUERY_KEY,
-    // Mesmo escopo = uma por vez, na ordem em que foram digitadas.
-    scope: { id: "headcount" },
-    mutationFn: (input: HeadcountChange) => send("/api/demograma", "PUT", input),
+    mutationFn: sendChange,
     onMutate: async (input) => {
       await queryClient.cancelQueries({ queryKey: HEADCOUNT_QUERY_KEY });
       queryClient.setQueryData<HeadcountData>(
@@ -60,7 +76,7 @@ export function useHeadcount() {
     onError: (error) =>
       toast({ title: "Alteração não salva", description: error.message, type: "error" }),
     onSettled: () => {
-      // Só busca depois da última da fila, para não desfazer o que ainda será salvo.
+      // Só busca depois do último envio, para não desfazer o que ainda está sendo salvo.
       if (queryClient.isMutating({ mutationKey: HEADCOUNT_QUERY_KEY }) === 1) return refresh();
     },
   });
