@@ -24,10 +24,13 @@ export function StepsAlert({
   today,
   onOpenAction,
   onShowAll,
+  scrollOnMobile = false,
 }: {
   actions: Action[];
   today: string;
   onOpenAction: (action: Action) => void;
+  /** No celular, uma linha que rola para o lado em vez de várias linhas. */
+  scrollOnMobile?: boolean;
   /** Filtra na própria tela; sem ele, um link leva ao Plano de Ação filtrado. */
   onShowAll?: (filter: StepFilter) => void;
 }) {
@@ -43,6 +46,7 @@ export function StepsAlert({
         today={today}
         onOpenAction={onOpenAction}
         onShowAll={onShowAll}
+        scrollOnMobile={scrollOnMobile}
       />
       <AlertSection
         tone="soon"
@@ -51,6 +55,7 @@ export function StepsAlert({
         today={today}
         onOpenAction={onOpenAction}
         onShowAll={onShowAll}
+        scrollOnMobile={scrollOnMobile}
       />
     </>
   );
@@ -63,7 +68,9 @@ function AlertSection({
   today,
   onOpenAction,
   onShowAll,
+  scrollOnMobile,
 }: {
+  scrollOnMobile: boolean;
   tone: "late" | "soon";
   title: string;
   rows: StepRow[];
@@ -98,7 +105,13 @@ function AlertSection({
           <p className="mt-0.5 text-xs text-muted-foreground">
             Clique em uma etapa para abrir a ação.
           </p>
-          <ul className="mt-2.5 flex flex-wrap gap-1.5">
+          <ul
+            className={cn(
+              "mt-2.5 flex flex-wrap gap-1.5",
+              scrollOnMobile &&
+                "max-md:flex-nowrap max-md:overflow-x-auto max-md:pb-1 max-md:*:shrink-0",
+            )}
+          >
             {rows.slice(0, STEP_LIMIT).map(({ action, step }) => {
               const responsible = step.responsible || action.responsible;
               return (

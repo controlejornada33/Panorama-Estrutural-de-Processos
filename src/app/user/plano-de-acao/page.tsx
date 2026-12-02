@@ -17,6 +17,7 @@ import {
   SignalHigh,
   SignalLow,
   SignalMedium,
+  SlidersHorizontal,
   Trash2,
   X,
   type LucideIcon,
@@ -47,6 +48,7 @@ import { getDataGridSelectColumn } from "@/components/data-grid/data-grid-select
 import { useDataGrid } from "@/hooks/use-data-grid";
 import type { DataGridFeatures } from "@/lib/data-grid-features";
 import { PanoramaShell } from "@/components/panorama/panorama-shell";
+import { ActionCards } from "@/components/panorama/action-cards";
 import { ActionDialog } from "@/components/panorama/action-dialog";
 import { StepsAlert } from "@/components/panorama/steps-alert";
 import { FacetedFilter } from "@/components/panorama/faceted-filter";
@@ -228,6 +230,8 @@ export default function PlanoDeAcaoPage() {
   const [priorityFilter, setPriorityFilter] = useState<
     "todas" | ActionPriority
   >("todas");
+  // Só no celular: os filtros começam recolhidos.
+  const [filtersOpen, setFiltersOpen] = useState(false);
   const [dialog, setDialog] = useState<ActionDialogState>(null);
   const [deleteTargets, setDeleteTargets] = useState<Action[]>([]);
   // Incrementado quando uma edição é revertida: gera um novo array de dados
@@ -348,6 +352,15 @@ export default function PlanoDeAcaoPage() {
     statusFilter,
     stepFilter,
   ]);
+
+  /** Filtros do painel recolhível do celular (a busca fica sempre à vista). */
+  const panelFilterCount = [
+    areaFilter.length > 0,
+    processFilter.length > 0,
+    statusFilter !== "todos",
+    priorityFilter !== "todas",
+    stepFilter.length > 0,
+  ].filter(Boolean).length;
 
   const filtersActive =
     search.trim() !== "" ||
@@ -915,6 +928,7 @@ export default function PlanoDeAcaoPage() {
       <StepsAlert
         actions={actions}
         today={todayISO()}
+        scrollOnMobile
         onOpenAction={(action) => setDialog({ action })}
         onShowAll={(filter) => {
           clearFilters();
@@ -922,7 +936,49 @@ export default function PlanoDeAcaoPage() {
         }}
       />
 
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card px-4 py-3 ring-1 ring-foreground/10">
+      {/* Celular: o resumo também filtra por status com um toque. */}
+      <div
+        role="group"
+        aria-label="Filtrar por status"
+        className="grid grid-cols-4 gap-2 md:hidden"
+      >
+        {(
+          [
+            { status: "atrasada", label: "Atrasadas", value: late },
+            { status: "em-andamento", label: "Andamento", value: inProgress },
+            { status: "pendente", label: "Pendentes", value: pending },
+            { status: "concluida", label: "Concluídas", value: concluded },
+          ] as const
+        ).map((item) => {
+          const active = statusFilter === item.status;
+          return (
+            <button
+              key={item.status}
+              type="button"
+              aria-pressed={active}
+              onClick={() => setStatusFilter(active ? "todos" : item.status)}
+              className={cn(
+                "flex min-w-0 flex-col items-center gap-0.5 rounded-xl bg-card px-1 py-2 ring-1 ring-foreground/10 outline-none focus-visible:ring-2 focus-visible:ring-ring",
+                active && "bg-primary/10 ring-2 ring-primary",
+              )}
+            >
+              <span className="flex items-center gap-1.5 text-lg leading-tight font-bold tabular-nums">
+                <span
+                  aria-hidden="true"
+                  className="size-2 rounded-full"
+                  style={{ backgroundColor: ACTION_STATUS_META[item.status].color }}
+                />
+                {item.value}
+              </span>
+              <span className="max-w-full truncate text-[11px] text-muted-foreground">
+                {item.label}
+              </span>
+            </button>
+          );
+        })}
+      </div>
+
+      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card px-4 py-3 ring-1 ring-foreground/10 max-md:hidden">
 
         <ul
           aria-label="Resumo das ações"
@@ -988,14 +1044,44 @@ export default function PlanoDeAcaoPage() {
               />
             </div>
 
-            <div className="ms-auto flex flex-wrap items-center justify-end gap-2">
+            <div className="flex w-full gap-2 md:hidden">
+              <Button
+                variant="outline"
+                aria-expanded={filtersOpen}
+                aria-controls="action-filters"
+                onClick={() => setFiltersOpen((open) => !open)}
+                className="flex-1 gap-1.5"
+              >
+                <SlidersHorizontal className="size-4" />
+                Filtros{panelFilterCount > 0 ? ` (${panelFilterCount})` : ""}
+              </Button>
+              <Button
+                variant="outline"
+                disabled={filtered.length === 0}
+                onClick={() => handleExport(filtered)}
+                className="flex-1 gap-1.5"
+              >
+                <FileSpreadsheet className="size-4" />
+                Exportar
+              </Button>
+            </div>
+
+            <div className="ms-auto flex flex-wrap items-center justify-end gap-2 max-md:hidden">
               <DataGridSortMenu table={table} />
               <DataGridRowHeightMenu table={table} />
               <DataGridViewMenu table={table} />
             </div>
           </div>
 
-          <div className="flex flex-wrap items-center gap-2">
+          <div
+            id="action-filters"
+            className={cn(
+              "flex flex-wrap items-center gap-2",
+              // Recolhido no celular: sobra só o resultado / "Limpar filtros".
+              !filtersOpen && "max-md:*:not-data-[filter-summary]:hidden",
+              !filtersOpen && !filtersActive && "max-md:hidden",
+            )}
+          >
             <FacetedFilter
               label="Áreas"
               allLabel={`Todas as Áreas (${areaOptions.length})`}
@@ -1054,7 +1140,10 @@ export default function PlanoDeAcaoPage() {
             />
 
             {filtersActive ? (
-              <div className="flex items-center gap-1 text-xs text-muted-foreground">
+              <div
+                data-filter-summary=""
+                className="flex items-center gap-1 text-xs text-muted-foreground"
+              >
                 <span
                   className="whitespace-nowrap tabular-nums"
                   aria-live="polite"
@@ -1100,17 +1189,42 @@ export default function PlanoDeAcaoPage() {
             ) : null}
           </div>
         ) : (
-          <DataGrid
-            {...dataGridProps}
-            table={table}
-            aria-label="Planos de ação"
-            height={600}
-            stretchColumns
-            actionBar={actionBar}
-            className="rounded-none border-0"
-          />
+          <>
+            <ActionCards
+              actions={filtered}
+              areaById={areaById}
+              processById={processById}
+              onOpenAction={(action) => setDialog({ action })}
+              className="md:hidden"
+            />
+            <div className="max-md:hidden">
+              <DataGrid
+                {...dataGridProps}
+                table={table}
+                aria-label="Planos de ação"
+                height={600}
+                stretchColumns
+                actionBar={actionBar}
+                className="rounded-none border-0"
+              />
+            </div>
+          </>
         )}
       </div>
+
+      {/* Celular: criar fica sempre ao alcance do polegar, acima da barra. */}
+      {canCreateAction ? (
+        <>
+          <div aria-hidden="true" className="h-14 md:hidden" />
+          <Button
+            onClick={() => setDialog({ action: null })}
+            className="fixed right-4 bottom-[calc(1rem+var(--bottom-nav-height))] z-40 h-12 gap-1.5 rounded-full bg-navy px-5 text-navy-foreground shadow-lg hover:bg-navy/90 md:hidden"
+          >
+            <Plus className="size-5" />
+            Nova Ação
+          </Button>
+        </>
+      ) : null}
 
       <ActionDialog
         open={dialog !== null}

@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useMemo, useRef, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { ChevronDown, Trash2 } from "lucide-react";
 import {
   AlertDialog,
   AlertDialogClose,
@@ -32,6 +32,8 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { ActionStepsField } from "@/components/panorama/action-steps-field";
+import { getBottomNavHeight } from "@/lib/bottom-nav";
+import { cn } from "@/lib/utils";
 import { statusInfo } from "@/lib/panorama/lookup";
 import { usePanorama } from "@/lib/panorama/store";
 import { todayISO } from "@/lib/panorama/format";
@@ -116,6 +118,10 @@ export function ActionDialog({
   const [stepErrors, setStepErrors] = useState<Record<string, string>>({});
   const [errors, setErrors] = useState<Record<string, string>>({});
   const [confirmOpen, setConfirmOpen] = useState(false);
+  const [confirmDiscardOpen, setConfirmDiscardOpen] = useState(false);
+  // Só no celular: ao criar, os campos com valor padrão começam recolhidos.
+  const [showDetails, setShowDetails] = useState(false);
+  const contentRef = useRef<HTMLDivElement>(null);
 
   const formKey = `${open ? "open" : "closed"}:${action?.id ?? "new"}:${
     defaultProcessId ?? ""
@@ -162,6 +168,8 @@ export function ActionDialog({
     setStepErrors({});
     setErrors({});
     setConfirmOpen(false);
+    setConfirmDiscardOpen(false);
+    setShowDetails(Boolean(action));
   }, [action, areas, defaultAreaId, defaultProcessId, formKey, open, processes]);
 
   const areaProcesses = processes.filter(
@@ -204,6 +212,31 @@ export function ActionDialog({
     setStatus(next.status);
   }
 
+  const isDirty =
+    problem !== (action?.problem ?? "") ||
+    actionText !== (action?.action ?? "") ||
+    responsible !== (action?.responsible ?? "") ||
+    notes !== (action?.notes ?? "") ||
+    steps !== (action?.steps ?? steps) ||
+    (!action && steps.length > 0) ||
+    (action !== null &&
+      (processId !== action.processId ||
+        priority !== action.priority ||
+        status !== action.status ||
+        startDate !== action.startDate ||
+        dueDate !== action.dueDate ||
+        progress !== action.progress));
+
+  function requestClose() {
+    // Com a barra de abas à vista é fácil tocar fora sem querer: confirma antes
+    // de perder o que foi digitado.
+    if (canSave && isDirty && getBottomNavHeight() > 0) {
+      setConfirmDiscardOpen(true);
+      return;
+    }
+    onOpenChange(false);
+  }
+
   function handleSave() {
     if (!canSave) return;
     const nextErrors: Record<string, string> = {};
@@ -229,6 +262,14 @@ export function ActionDialog({
     setErrors(nextErrors);
     setStepErrors(nextStepErrors);
     if (Object.keys(nextErrors).length > 0 || Object.keys(nextStepErrors).length > 0) {
+      // No celular o erro pode estar fora da tela: rola até o primeiro.
+      if (getBottomNavHeight() > 0) {
+        requestAnimationFrame(() =>
+          contentRef.current
+            ?.querySelector('[aria-invalid="true"]')
+            ?.scrollIntoView({ block: "center", behavior: "smooth" }),
+        );
+      }
       return;
     }
 
@@ -277,17 +318,23 @@ export function ActionDialog({
   }
 
   return (
-    <Dialog open={open} onOpenChange={onOpenChange}>
-      <DialogContent className="sm:max-w-3xl">
+    <Dialog
+      open={open}
+      onOpenChange={(nextOpen) => {
+        if (nextOpen) onOpenChange(true);
+        else requestClose();
+      }}
+    >
+      <DialogContent ref={contentRef} className="sm:max-w-3xl [&>*]:min-w-0">
         <DialogHeader>
-          <DialogTitle className="text-base font-bold">
+          <DialogTitle className="pr-8 text-base font-bold">
             {!action
               ? "Nova Iniciativa no Plano de Ação"
               : canSave
                 ? "Editar Iniciativa no Plano de Ação"
                 : "Iniciativa (somente visualização)"}
           </DialogTitle>
-          <DialogDescription>
+          <DialogDescription className="max-sm:sr-only">
             Os indicadores desta iniciativa atualizam automaticamente o
             Dashboard Executivo.
           </DialogDescription>
@@ -397,8 +444,8 @@ export function ActionDialog({
           ) : null}
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div className="grid gap-1.5">
+        <div className="grid grid-cols-2 gap-4 *:min-w-0 sm:grid-cols-3">
+          <div className="grid gap-1.5 max-sm:col-span-2">
             <Label htmlFor="action-responsible">
               Responsável <span className="text-destructive">*</span>
             </Label>
@@ -414,7 +461,7 @@ export function ActionDialog({
             ) : null}
           </div>
 
-          <div className="grid gap-1.5">
+          <div className={cn("grid gap-1.5", !showDetails && "max-sm:col-span-2")}>
             <Label htmlFor="action-priority">Prioridade</Label>
             <Select
               items={ACTION_PRIORITIES.map((item) => ({
@@ -439,7 +486,7 @@ export function ActionDialog({
             </Select>
           </div>
 
-          <div className="grid gap-1.5">
+          <div className={cn("grid gap-1.5", !showDetails && "max-sm:hidden")}>
             <Label htmlFor="action-status">Status de Execução</Label>
             <Select
               items={ACTION_STATUSES.map((item) => ({
@@ -471,8 +518,8 @@ export function ActionDialog({
           </div>
         </div>
 
-        <div className="grid gap-4 sm:grid-cols-3">
-          <div className="grid gap-1.5">
+        <div className="grid grid-cols-2 gap-4 *:min-w-0 sm:grid-cols-3">
+          <div className={cn("grid gap-1.5", !showDetails && "max-sm:hidden")}>
             <Label htmlFor="action-start">Data de Início</Label>
             <DatePicker
               id="action-start"
@@ -481,7 +528,7 @@ export function ActionDialog({
             />
           </div>
 
-          <div className="grid gap-1.5">
+          <div className={cn("grid gap-1.5", !showDetails && "max-sm:col-span-2")}>
             <Label htmlFor="action-due">Prazo Limite</Label>
             <DatePicker
               id="action-due"
@@ -502,7 +549,12 @@ export function ActionDialog({
             ) : null}
           </div>
 
-          <div className="grid gap-1.5">
+          <div
+            className={cn(
+              "grid gap-1.5 max-sm:col-span-2",
+              !showDetails && "max-sm:hidden",
+            )}
+          >
             <Label htmlFor="action-progress">
               % Concluído ({progress}%)
             </Label>
@@ -532,19 +584,33 @@ export function ActionDialog({
           </div>
         </div>
 
-        <ActionStepsField
-          steps={steps}
-          onChange={handleStepsChange}
-          savedIds={new Set(action?.steps.map((step) => step.id))}
-          canChangeSaved={permissions.action.updateDueDate}
-          readOnly={!canSave}
-          minDate={startDate}
-          maxDate={dueDate}
-          actionResponsible={responsible}
-          errors={stepErrors}
-        />
+        {showDetails ? null : (
+          <Button
+            type="button"
+            variant="outline"
+            onClick={() => setShowDetails(true)}
+            className="gap-1.5 sm:hidden"
+          >
+            <ChevronDown className="size-4" />
+            Mais detalhes: etapas, status, início, notas
+          </Button>
+        )}
 
-        <div className="grid gap-1.5">
+        <div className={cn("min-w-0", !showDetails && "max-sm:hidden")}>
+          <ActionStepsField
+            steps={steps}
+            onChange={handleStepsChange}
+            savedIds={new Set(action?.steps.map((step) => step.id))}
+            canChangeSaved={permissions.action.updateDueDate}
+            readOnly={!canSave}
+            minDate={startDate}
+            maxDate={dueDate}
+            actionResponsible={responsible}
+            errors={stepErrors}
+          />
+        </div>
+
+        <div className={cn("grid gap-1.5", !showDetails && "max-sm:hidden")}>
           <Label htmlFor="action-notes">Observações / Evidências</Label>
           <Textarea
             id="action-notes"
@@ -555,23 +621,24 @@ export function ActionDialog({
           />
         </div>
 
-        <DialogFooter className="flex-wrap items-center gap-2 sm:justify-between">
+        <DialogFooter className="flex-row flex-wrap items-center gap-2 sm:justify-between">
           <div className="flex flex-wrap items-center gap-2">
             {action && permissions.action.delete && editableAction ? (
               <Button
                 variant="destructive"
                 size="sm"
                 onClick={() => setConfirmOpen(true)}
+                aria-label="Remover ação"
                 className="gap-1.5"
               >
                 <Trash2 className="size-3.5" />
-                Remover
+                <span className="hidden sm:inline">Remover</span>
               </Button>
             ) : null}
           </div>
 
           <div className="ml-auto flex items-center gap-2">
-            <Button variant="outline" onClick={() => onOpenChange(false)}>
+            <Button variant="outline" onClick={requestClose}>
               Cancelar
             </Button>
             {canSave ? (
@@ -611,6 +678,25 @@ export function ActionDialog({
             </AlertDialogContent>
         </AlertDialog>
       ) : null}
+      <AlertDialog open={confirmDiscardOpen} onOpenChange={setConfirmDiscardOpen}>
+        <AlertDialogContent>
+          <AlertDialogHeader>
+            <AlertDialogTitle>Descartar alterações?</AlertDialogTitle>
+            <AlertDialogDescription>
+              O que você preencheu nesta ação ainda não foi salvo e será perdido.
+            </AlertDialogDescription>
+          </AlertDialogHeader>
+          <div className="flex flex-wrap justify-end gap-2">
+            <AlertDialogClose>Continuar editando</AlertDialogClose>
+            <AlertDialogClose
+              onClick={() => onOpenChange(false)}
+              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+            >
+              Descartar
+            </AlertDialogClose>
+          </div>
+        </AlertDialogContent>
+      </AlertDialog>
     </Dialog>
   );
 }

@@ -86,7 +86,7 @@ export function ActionStepsField({
                     onCheckedChange={(checked) => update(step.id, { done: checked })}
                     aria-label={`Concluir ${label}`}
                   />
-                  <label className="grid min-w-40 flex-1 gap-1">
+                  <label className="grid min-w-40 flex-1 gap-1 max-sm:order-1">
                     <span className="text-xs text-muted-foreground">Etapa {index + 1}</span>
                     <Input
                       value={step.title}
@@ -102,7 +102,7 @@ export function ActionStepsField({
                       )}
                     />
                   </label>
-                  <label className="grid w-36 gap-1">
+                  <label className="grid w-36 gap-1 max-sm:order-3 max-sm:w-auto max-sm:min-w-0 max-sm:flex-[1_1_40%]">
                     <span className="text-xs text-muted-foreground">Responsável</span>
                     <Input
                       value={step.responsible}
@@ -115,7 +115,7 @@ export function ActionStepsField({
                       aria-label={`Responsável da ${label} (vazio = o da ação)`}
                     />
                   </label>
-                  <div className="grid w-36 gap-1">
+                  <div className="grid w-36 gap-1 max-sm:order-3 max-sm:w-auto max-sm:min-w-0 max-sm:flex-[1_1_40%]">
                     <span className="text-xs text-muted-foreground">Prazo da etapa</span>
                     <DatePicker
                       value={step.dueDate}
@@ -134,6 +134,7 @@ export function ActionStepsField({
                       type="button"
                       variant="ghost"
                       size="icon-sm"
+                      className="max-sm:order-2"
                       onClick={() => onChange(steps.filter((item) => item.id !== step.id))}
                       aria-label={`Remover ${label}`}
                     >

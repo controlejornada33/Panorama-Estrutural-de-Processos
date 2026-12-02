@@ -66,7 +66,8 @@ function subscribeResize(onChange: () => void) {
   return () => window.removeEventListener("resize", onChange);
 }
 
-function getBottomNavHeight() {
+/** Altura da barra na tela; 0 quando ela não está visível (desktop). */
+export function getBottomNavHeight() {
   return (
     document.querySelector<HTMLElement>("[data-bottom-nav]")?.offsetHeight ?? 0
   );
