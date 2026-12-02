@@ -1,13 +1,43 @@
-# Redis para o cache compartilhado e o rate limit do login.
-# Subir:  docker compose up -d redis
-# Depois, no .env:  REDIS_URL="redis://localhost:6379"
+# Serviços locais de desenvolvimento: PostgreSQL (banco) e Redis (cache
+# compartilhado e rate limit do login).
+#
+# Subir tudo:      bun run services:up      (docker compose up -d)
+# Só o banco:      bun run db:up            (docker compose up -d postgres)
+# Só o Redis:      bun run redis:up         (docker compose up -d redis)
+# Parar:           bun run services:down    (os dados do Postgres ficam no volume)
+#
+# No .env:
+#   DATABASE_URL="postgresql://panorama:panorama@localhost:5432/panorama?schema=public"
+#   REDIS_URL="redis://localhost:6379"
+#
+# As credenciais abaixo são só para desenvolvimento local. Para mudar usuário,
+# senha, banco ou porta sem editar este arquivo, defina POSTGRES_USER,
+# POSTGRES_PASSWORD, POSTGRES_DB, POSTGRES_PORT ou REDIS_PORT no ambiente.
 services:
+  postgres:
+    image: postgres:17-alpine
+    container_name: panorama-postgres
+    restart: unless-stopped
+    environment:
+      POSTGRES_USER: ${POSTGRES_USER:-panorama}
+      POSTGRES_PASSWORD: ${POSTGRES_PASSWORD:-panorama}
+      POSTGRES_DB: ${POSTGRES_DB:-panorama}
+    ports:
+      - "${POSTGRES_PORT:-5432}:5432"
+    volumes:
+      - postgres-data:/var/lib/postgresql/data
+    healthcheck:
+      test: ["CMD-SHELL", "pg_isready -U $${POSTGRES_USER} -d $${POSTGRES_DB}"]
+      interval: 10s
+      timeout: 3s
+      retries: 5
+
   redis:
     image: redis:7.4-alpine
     container_name: panorama-redis
     restart: unless-stopped
     ports:
-      - "6379:6379"
+      - "${REDIS_PORT:-6379}:6379"
     # - maxmemory + allkeys-lru: ao encher, descarta as entradas menos usadas
     #   (é cache; o banco continua sendo a fonte da verdade).
     # - appendonly no: não precisa persistir em disco.
@@ -22,3 +52,6 @@ services:
       interval: 10s
       timeout: 3s
       retries: 5
+
+volumes:
+  postgres-data:

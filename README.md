@@ -8,21 +8,36 @@ Stack instalada com **Bun**:
   listar usuários)
 - **Better Auth 1.7** (e-mail/senha, somente admin cria contas) com Prisma
 - **Zod 4** (validação dos formulários em `src/lib/validation/auth.ts`)
-- **Prisma 7** + SQLite (adapter libSQL, ideal para Bun)
+- **Prisma 7** + PostgreSQL (adapter `pg`)
+- **Redis** (opcional) para cache compartilhado e rate limit do login
 
 ## Como executar
 
 ```bash
 bun install
+cp .env.example .env    # preencha BETTER_AUTH_SECRET e ADMIN_*
+bun run services:up     # sobe PostgreSQL e Redis (docker-compose.yml)
+bun run db:deploy       # aplica as migrations
+bun run db:seed         # cria o usuário admin
 bun run dev
 ```
+
+Serviços do `docker-compose.yml` (somente desenvolvimento):
+
+| Serviço | Porta | URL no `.env` |
+| --- | --- | --- |
+| PostgreSQL 17 | 5432 | `postgresql://panorama:panorama@localhost:5432/panorama?schema=public` |
+| Redis 7.4 | 6379 | `redis://localhost:6379` |
+
+Os dados do Postgres ficam no volume `postgres-data` e continuam lá depois de
+`bun run services:down`. Para começar do zero: `docker compose down -v`.
 
 Abra [http://localhost:3000](http://localhost:3000).
 
 ## Variáveis de ambiente (`.env`)
 
 ```env
-DATABASE_URL="file:./dev.db"
+DATABASE_URL="postgresql://panorama:panorama@localhost:5432/panorama?schema=public"
 BETTER_AUTH_SECRET="gere-com-openssl-rand-base64-32"
 BETTER_AUTH_URL="http://localhost:3000"
 ADMIN_EMAIL="admin@panorama.local"
@@ -40,7 +55,8 @@ O `.env` é ignorado pelo Git. Em produção, troque o secret e defina as URLs c
 ## Banco de dados e autenticação
 
 ```bash
-bun run db:migrate      # aplica migrations (cria prisma/dev.db na primeira vez)
+bun run db:up           # sobe só o PostgreSQL local (docker-compose.yml)
+bun run db:migrate      # cria/aplica migrations em desenvolvimento
 bun run db:generate     # gera o Prisma Client em src/generated/prisma
 bun run db:studio       # explorar o banco
 bun run db:seed         # cria/promove o usuário admin (idempotente)
@@ -129,21 +145,12 @@ ficam em tabelas relacionais (`area`, `process`, `process_dimension`, `action`),
 com status, prioridade e dimensões em colunas próprias. A API `GET/PUT
 /api/panorama` exige sessão, mas o conteúdo é o mesmo para qualquer usuário.
 
-Para trocar SQLite por PostgreSQL:
-
-```bash
-# 1. altere DATABASE_URL para postgresql://... no .env
-# 2. altere `provider` em prisma/schema.prisma para "postgresql"
-bun run db:generate
-bunx prisma migrate deploy   # ou: bunx prisma migrate dev --name init_postgres
-bun run build
-```
-
-`src/lib/prisma.ts` já escolhe o adaptador correto pela URL
-(`@prisma/adapter-libsql` para `file:`, `@prisma/adapter-pg` para `postgres://`).
-Nenhuma query da API precisa mudar. As migrations atuais foram escritas em SQL
-SQLite; ao usar Postgres pela primeira vez, gere a migration inicial com
-`prisma migrate dev` (o banco novo começa vazio, sem seed).
+O banco é PostgreSQL (`provider = "postgresql"` em `prisma/schema.prisma`;
+migrations em `prisma/migrations`). Em desenvolvimento use o Postgres do
+`docker-compose.yml` (`bun run db:up`); em produção, um Postgres gerenciado.
+`src/lib/prisma.ts` escolhe o adaptador pela URL (`@prisma/adapter-pg` para
+`postgres://`, `@prisma/adapter-libsql` para `file:`). As migrations antigas em
+SQL SQLite ficaram em `prisma/migrations_sqlite_backup`, só como referência.
 
 ## Cache com Redis
 
