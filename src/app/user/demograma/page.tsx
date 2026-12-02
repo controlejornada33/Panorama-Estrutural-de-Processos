@@ -279,7 +279,7 @@ function PeopleInput({
   );
 }
 
-const STICKY = "sticky left-0 z-10 min-w-40 max-w-40 sm:min-w-64 sm:max-w-80";
+const STICKY = "sticky left-0 z-10 min-w-28 max-w-28 sm:min-w-64 sm:max-w-80";
 
 export default function PessoasPage() {
   const { toast } = useToast();
@@ -647,7 +647,7 @@ export default function PessoasPage() {
                               <TableHead
                                 scope="row"
                                 title={name}
-                                className={cn(STICKY, "truncate bg-card px-4")}
+                                className={cn(STICKY, "bg-card px-4 max-sm:px-2 max-sm:text-xs max-sm:break-words max-sm:whitespace-normal sm:truncate")}
                               >
                                 {name}
                               </TableHead>

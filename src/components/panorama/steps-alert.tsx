@@ -109,7 +109,7 @@ function AlertSection({
             className={cn(
               "mt-2.5 flex flex-wrap gap-1.5",
               scrollOnMobile &&
-                "max-md:flex-nowrap max-md:overflow-x-auto max-md:pb-1 max-md:*:shrink-0",
+                "max-md:flex-nowrap max-md:overflow-x-auto max-md:pb-1 max-md:*:max-w-none max-md:*:shrink-0",
             )}
           >
             {rows.slice(0, STEP_LIMIT).map(({ action, step }) => {

@@ -13,7 +13,7 @@ import {
 import {
   modalCloseClassName,
   modalFooterClassName,
-  modalPopupClassName,
+  alertDialogPopupClassName,
 } from "@/components/ui/modal-styles";
 
 import { Button } from "@/components/ui/button";
@@ -86,7 +86,7 @@ function AlertDialogContent({
         ref={popupRef}
         data-slot="alert-dialog-content"
         className={cn(
-          modalPopupClassName,
+          alertDialogPopupClassName,
           "sm:max-w-md",
           className
         )}

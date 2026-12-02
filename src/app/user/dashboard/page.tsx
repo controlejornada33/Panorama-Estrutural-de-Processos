@@ -453,7 +453,7 @@ export default function DashboardPage() {
       ) : null}
 
       {/* Colunas com a mesma altura: sem buraco embaixo do cartão menor. */}
-      <div className="grid gap-4 xl:grid-cols-2">
+      <div className="grid gap-4 *:min-w-0 xl:grid-cols-2">
         <section className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-foreground/10">
           <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
             <div>
@@ -835,7 +835,7 @@ export default function DashboardPage() {
         </div>
       </div>
 
-      <div className="grid gap-4 lg:grid-cols-[1.1fr_1fr]">
+      <div className="grid gap-4 *:min-w-0 lg:grid-cols-[1.1fr_1fr]">
         <section className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-foreground/10">
           <header className="flex flex-wrap items-center justify-between gap-2 border-b border-border px-4 py-3">
             <h2 className="flex items-center gap-2 text-sm font-bold">

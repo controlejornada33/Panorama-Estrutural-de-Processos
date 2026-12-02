@@ -532,7 +532,7 @@ export default function PanoramaPage() {
                               type="button"
                               onClick={() => openEditProcess(process)}
                               title={`Editar ${process.name}`}
-                              className="truncate text-left text-sm font-bold text-foreground transition-colors group-hover:text-primary"
+                              className="text-left text-sm font-bold max-sm:line-clamp-2 sm:truncate text-foreground transition-colors group-hover:text-primary"
                             >
                               {process.name}
                             </button>

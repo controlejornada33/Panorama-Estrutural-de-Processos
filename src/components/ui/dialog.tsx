@@ -11,9 +11,9 @@ import {
   useModalPopupRef,
 } from "@/lib/bottom-nav"
 import {
-  modalCloseClassName,
+  dialogCloseClassName,
   modalFooterClassName,
-  modalPopupClassName,
+  dialogPopupClassName,
 } from "@/components/ui/modal-styles"
 
 import { Button } from "@/components/ui/button"
@@ -77,7 +77,7 @@ function DialogContent({
         ref={popupRef}
         data-slot="dialog-content"
         className={cn(
-          modalPopupClassName,
+          dialogPopupClassName,
           "sm:max-w-sm",
           className
         )}
@@ -90,7 +90,7 @@ function DialogContent({
             render={
               <Button
                 variant="ghost"
-                className={modalCloseClassName}
+                className={dialogCloseClassName}
                 size="icon-sm"
               />
             }
