@@ -4,10 +4,12 @@ import { useEffect, useId, useRef, useState } from "react";
 import {
   CalendarClock,
   ListChecks,
+  MessageSquarePlus,
   MessageSquareText,
   Plus,
   Trash2,
   TriangleAlert,
+  UserRound,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
@@ -20,9 +22,15 @@ import { uid } from "@/lib/panorama/store";
 import type { ActionStep } from "@/lib/panorama/types";
 import { cn } from "@/lib/utils";
 
-/** Mesmas colunas no cabeçalho e nas linhas (a partir de `sm`). */
-const ROW_GRID =
-  "sm:grid sm:grid-cols-[1.25rem_minmax(0,1fr)_9.5rem_10rem_auto] sm:items-center sm:gap-2";
+/**
+ * Campo que cresce com o texto. O CSS `field-sizing: content` já faz isso no
+ * Chrome/Edge/Safari; no Firefox (sem suporte) ajusta a altura aqui.
+ */
+function autosize(element: HTMLTextAreaElement | null) {
+  if (!element || CSS.supports("field-sizing", "content")) return;
+  element.style.height = "auto";
+  element.style.height = `${element.scrollHeight + 2}px`;
+}
 
 function newStep(): ActionStep {
   return {
@@ -90,7 +98,9 @@ export function ActionStepsField({
     const id = focusIdRef.current;
     if (!id) return;
     focusIdRef.current = null;
-    document.querySelector<HTMLInputElement>(`[data-step-title="${id}"]`)?.focus();
+    document
+      .querySelector<HTMLInputElement>(`[data-step-title="${id}"]`)
+      ?.focus();
   });
 
   function update(id: string, patch: Partial<ActionStep>) {
@@ -110,13 +120,10 @@ export function ActionStepsField({
     onChange(steps.filter((item) => item.id !== id));
   }
 
-  function toggleNotes(id: string) {
-    setOpenNotes((current) => {
-      const next = new Set(current);
-      if (next.has(id)) next.delete(id);
-      else next.add(id);
-      return next;
-    });
+  function showNotes(id: string) {
+    setOpenNotes((current) =>
+      current.has(id) ? current : new Set(current).add(id),
+    );
   }
 
   return (
@@ -179,21 +186,6 @@ export function ActionStepsField({
         </div>
       ) : (
         <div className="overflow-hidden rounded-lg border bg-muted/30">
-          {/* Cabeçalho das colunas: uma vez só, no lugar de rótulos em cada linha. */}
-          <div
-            aria-hidden="true"
-            className={cn(
-              "hidden border-b bg-muted/60 px-3 py-1.5 text-[11px] font-medium tracking-wide text-muted-foreground uppercase",
-              ROW_GRID,
-            )}
-          >
-            <span />
-            <span>Etapa</span>
-            <span>Responsável</span>
-            <span>Prazo</span>
-            <span className="w-[3.75rem]" />
-          </div>
-
           <ol className="divide-y">
             {steps.map((step, index) => {
               const locked =
@@ -208,18 +200,15 @@ export function ActionStepsField({
                 <li
                   key={step.id}
                   className={cn(
-                    "bg-card px-3 py-2.5 transition-colors sm:py-2",
+                    "grid gap-2 bg-card px-3 py-3 transition-colors",
                     step.done && "bg-card/60",
                     error && "bg-destructive/5",
                   )}
                 >
-                  <div
-                    className={cn(
-                      "flex flex-wrap items-center gap-2",
-                      ROW_GRID,
-                    )}
-                  >
+                  {/* Linha 1: concluir · nome (cresce com o texto) · remover */}
+                  <div className="flex items-start gap-2">
                     <Checkbox
+                      className="mt-2.5"
                       checked={step.done}
                       disabled={readOnly}
                       onCheckedChange={(checked) =>
@@ -227,18 +216,23 @@ export function ActionStepsField({
                       }
                       aria-label={`Concluir ${label}`}
                     />
-                    <Input
+                    <Textarea
                       data-step-title={step.id}
+                      rows={1}
                       value={step.title}
                       maxLength={500}
                       disabled={readOnly}
-                      onChange={(event) =>
-                        update(step.id, { title: event.target.value })
-                      }
+                      ref={autosize}
+                      onChange={(event) => {
+                        autosize(event.currentTarget);
+                        update(step.id, { title: event.target.value });
+                      }}
                       onKeyDown={(event) => {
-                        // Enter cria a próxima etapa logo abaixo.
+                        // Enter cria a próxima etapa logo abaixo; o texto
+                        // longo quebra a linha sozinho.
                         if (
                           event.key === "Enter" &&
+                          !event.shiftKey &&
                           !event.nativeEvent.isComposing
                         ) {
                           event.preventDefault();
@@ -250,149 +244,148 @@ export function ActionStepsField({
                       aria-invalid={Boolean(error)}
                       aria-describedby={error ? errorId : undefined}
                       className={cn(
-                        "min-w-0 flex-1",
+                        "min-h-9 flex-1 resize-none py-1.5 leading-snug font-medium",
                         step.done && "text-muted-foreground line-through",
                       )}
                     />
-                    <Input
-                      value={step.responsible}
-                      maxLength={200}
-                      disabled={readOnly}
-                      onChange={(event) =>
-                        update(step.id, { responsible: event.target.value })
-                      }
-                      placeholder={actionResponsible.trim() || "Responsável"}
-                      title="Vazio = o responsável da ação"
-                      aria-label={`Responsável da ${label} (vazio = o da ação)`}
-                      className="min-w-0 max-sm:order-2 max-sm:ml-7 max-sm:flex-1 max-sm:basis-32"
-                    />
-                    <div className="min-w-0 max-sm:order-2 max-sm:flex-1 max-sm:basis-36">
-                      <DatePicker
-                        value={step.dueDate}
-                        min={minDate}
-                        max={maxDate}
-                        disabled={locked}
-                        onValueChange={(dueDate) =>
-                          update(step.id, { dueDate })
-                        }
-                        aria-label={`Prazo da ${label}`}
-                        aria-invalid={Boolean(error)}
-                        aria-describedby={error ? errorId : undefined}
-                        className={cn(
-                          deadline?.tone === "late" &&
-                            "font-semibold text-destructive",
-                        )}
-                      />
-                    </div>
-                    <div className="flex items-center max-sm:order-1">
+                    {locked ? null : (
                       <Button
                         type="button"
                         variant="ghost"
                         size="icon-sm"
-                        aria-pressed={notesOpen}
-                        disabled={readOnly && !step.notes}
-                        onClick={() => {
-                          // Com texto, o campo fica sempre visível.
-                          if (!step.notes) toggleNotes(step.id);
-                        }}
-                        title={
-                          step.notes
-                            ? "Tem observações"
-                            : "Adicionar observação"
-                        }
-                        aria-label={`Observações da ${label}`}
-                        className={cn(
-                          "relative text-muted-foreground",
-                          notesOpen && "text-foreground",
-                        )}
+                        className="mt-1 text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
+                        onClick={() => remove(step.id)}
+                        aria-label={`Remover ${label}`}
+                        title="Remover etapa"
                       >
-                        <MessageSquareText />
-                        {step.notes ? (
-                          <span
-                            aria-hidden="true"
-                            className="absolute top-1 right-1 size-1.5 rounded-full bg-primary"
-                          />
-                        ) : null}
+                        <Trash2 />
                       </Button>
-                      {locked ? (
-                        <span className="size-7" aria-hidden="true" />
-                      ) : (
-                        <Button
-                          type="button"
-                          variant="ghost"
-                          size="icon-sm"
-                          className="text-muted-foreground hover:bg-destructive/10 hover:text-destructive"
-                          onClick={() => remove(step.id)}
-                          aria-label={`Remover ${label}`}
-                          title="Remover etapa"
-                        >
-                          <Trash2 />
-                        </Button>
-                      )}
-                    </div>
-                    <span
-                      aria-hidden="true"
-                      className="h-0 basis-full max-sm:order-1 sm:hidden"
-                    />
+                    )}
                   </div>
 
-                  {error || deadline ? (
-                    <div className="mt-1.5 flex flex-wrap items-center gap-2 pl-7 text-xs">
-                      {error ? (
-                        <p
-                          id={errorId}
-                          className="flex items-center gap-1 text-destructive"
-                        >
-                          <TriangleAlert
-                            aria-hidden="true"
-                            className="size-3.5"
-                          />
-                          {error}
-                        </p>
-                      ) : deadline ? (
-                        <span
+                  {/* Linha 2: responsável · prazo · situação do prazo */}
+                  <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pl-7">
+                    <label className="flex min-w-0 flex-[1_1_12rem] items-center gap-2 sm:max-w-64">
+                      <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                        <UserRound aria-hidden="true" className="size-3.5" />
+                        Responsável
+                      </span>
+                      <Input
+                        value={step.responsible}
+                        maxLength={200}
+                        disabled={readOnly}
+                        onChange={(event) =>
+                          update(step.id, { responsible: event.target.value })
+                        }
+                        placeholder={actionResponsible.trim() || "Responsável"}
+                        title="Vazio = o responsável da ação"
+                        aria-label={`Responsável da ${label} (vazio = o da ação)`}
+                        className="h-8 min-w-0 flex-1"
+                      />
+                    </label>
+                    <div className="flex min-w-0 flex-[1_1_12rem] items-center gap-2 sm:max-w-60">
+                      <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+                        <CalendarClock
+                          aria-hidden="true"
+                          className="size-3.5"
+                        />
+                        Prazo
+                      </span>
+                      <div className="min-w-0 flex-1">
+                        <DatePicker
+                          value={step.dueDate}
+                          min={minDate}
+                          max={maxDate}
+                          disabled={locked}
+                          onValueChange={(dueDate) =>
+                            update(step.id, { dueDate })
+                          }
+                          aria-label={`Prazo da ${label}`}
+                          aria-invalid={Boolean(error)}
+                          aria-describedby={error ? errorId : undefined}
                           className={cn(
-                            "inline-flex items-center gap-1 rounded-full px-2 py-0.5 font-medium ring-1 ring-inset",
-                            deadline.tone === "late"
-                              ? "bg-red-500/10 text-red-700 ring-red-500/25 dark:text-red-300"
-                              : "bg-amber-500/10 text-amber-800 ring-amber-500/30 dark:text-amber-300",
+                            deadline?.tone === "late" &&
+                              "font-semibold text-destructive",
                           )}
-                        >
-                          <CalendarClock
-                            aria-hidden="true"
-                            className="size-3"
-                          />
-                          {deadline.label}
-                        </span>
-                      ) : null}
+                        />
+                      </div>
                     </div>
+                    {deadline && !error ? (
+                      <span
+                        className={cn(
+                          "inline-flex items-center gap-1 rounded-full px-2 py-0.5 text-xs font-medium ring-1 ring-inset",
+                          deadline.tone === "late"
+                            ? "bg-red-500/10 text-red-700 ring-red-500/25 dark:text-red-300"
+                            : "bg-amber-500/10 text-amber-800 ring-amber-500/30 dark:text-amber-300",
+                        )}
+                      >
+                        <CalendarClock aria-hidden="true" className="size-3" />
+                        {deadline.label}
+                      </span>
+                    ) : null}
+                  </div>
+
+                  {error ? (
+                    <p
+                      id={errorId}
+                      className="flex items-center gap-1 pl-7 text-xs text-destructive"
+                    >
+                      <TriangleAlert aria-hidden="true" className="size-3.5" />
+                      {error}
+                    </p>
                   ) : null}
 
+                  {/* Observações: sempre à vista quando há texto; senão, um botão claro. */}
                   {notesOpen ? (
-                    <Textarea
-                      value={step.notes}
-                      maxLength={2000}
-                      disabled={readOnly}
-                      // Recém-aberto pelo botão: já começa a digitar.
-                      autoFocus={!step.notes}
-                      onBlur={() => {
-                        // Vazio ao sair: recolhe de novo.
-                        if (!step.notes.trim()) {
-                          setOpenNotes((current) => {
-                            const next = new Set(current);
-                            next.delete(step.id);
-                            return next;
-                          });
-                        }
-                      }}
-                      onChange={(event) =>
-                        update(step.id, { notes: event.target.value })
-                      }
-                      placeholder="Observações ou evidências desta etapa"
-                      aria-label={`Observações da ${label}`}
-                      className="mt-2 min-h-14 sm:ml-7 sm:w-[calc(100%-1.75rem)]"
-                    />
-                  ) : null}
+                    <label className="grid gap-1 pl-7">
+                      <span className="flex items-center gap-1 text-xs text-muted-foreground">
+                        <MessageSquareText
+                          aria-hidden="true"
+                          className="size-3.5"
+                        />
+                        Observações
+                      </span>
+                      <Textarea
+                        value={step.notes}
+                        maxLength={2000}
+                        disabled={readOnly}
+                        // Recém-aberto pelo botão: já começa a digitar.
+                        autoFocus={!step.notes}
+                        ref={autosize}
+                        onBlur={() => {
+                          // Vazio ao sair: volta a ser o botão.
+                          if (!step.notes.trim()) {
+                            setOpenNotes((current) => {
+                              const next = new Set(current);
+                              next.delete(step.id);
+                              return next;
+                            });
+                          }
+                        }}
+                        onChange={(event) => {
+                          autosize(event.currentTarget);
+                          update(step.id, { notes: event.target.value });
+                        }}
+                        placeholder="Observações ou evidências desta etapa"
+                        aria-label={`Observações da ${label}`}
+                        className="min-h-14"
+                      />
+                    </label>
+                  ) : readOnly ? null : (
+                    <div className="pl-7">
+                      <Button
+                        type="button"
+                        variant="ghost"
+                        size="sm"
+                        className="-ml-2 h-7 text-primary hover:bg-primary/10 hover:text-primary"
+                        onClick={() => showNotes(step.id)}
+                        aria-label={`Adicionar observação à ${label}`}
+                      >
+                        <MessageSquarePlus data-icon="inline-start" />
+                        Adicionar observação
+                      </Button>
+                    </div>
+                  )}
                 </li>
               );
             })}
