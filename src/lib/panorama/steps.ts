@@ -34,7 +34,7 @@ export function stepDueDateError(
     return `O prazo da etapa não pode ser antes do início da ação (${formatDate(action.startDate)}).`;
   }
   if (action.dueDate && step.dueDate > action.dueDate) {
-    return `O prazo da etapa não pode passar do prazo limite da ação (${formatDate(action.dueDate)}).`;
+    return `O prazo da etapa não pode passar do prazo da ação (${formatDate(action.dueDate)}).`;
   }
   return null;
 }

@@ -6,7 +6,7 @@ import {
   Subscribe,
 } from "@tanstack/react-table";
 import * as React from "react";
-import { toast } from "sonner";
+import { appToast as toast } from "@/lib/app-toast";
 
 import type { DataGridFeatures } from "@/lib/data-grid-features";
 import type { ContextMenuState } from "@/lib/data-grid-types";
@@ -114,7 +114,7 @@ function ContextMenuImpl<TData extends RowData>({
     table.clearCells(cells);
 
     toast.success(
-      `${cells.length} cell${cells.length !== 1 ? "s" : ""} cleared`,
+      `${cells.length} célula${cells.length !== 1 ? "s" : ""} limpa${cells.length !== 1 ? "s" : ""}`,
     );
   }, [table]);
 

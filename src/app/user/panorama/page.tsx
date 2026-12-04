@@ -30,11 +30,13 @@ import {
   formatPercent,
   percent,
   pluralize,
+  todayISO,
 } from "@/lib/panorama/format";
 import type { Action, Process } from "@/lib/panorama/types";
 import { catalogIds, dimensionInfo, statusInfo } from "@/lib/panorama/lookup";
 import { getIcon } from "@/lib/panorama/icons";
 import { readableTextColor } from "@/lib/panorama/colors";
+import { isActionOverdue } from "@/lib/panorama/action-status";
 import { cn } from "@/lib/utils";
 
 type ProcessDialogState = {
@@ -202,10 +204,12 @@ export default function PanoramaPage() {
   // Ações por processo (total e atrasadas) para o selo de cada cartão.
   const actionStatsByProcess = useMemo(() => {
     const stats = new Map<string, { total: number; late: number }>();
+    const today = todayISO();
     for (const action of actions) {
       const current = stats.get(action.processId) ?? { total: 0, late: 0 };
       current.total += 1;
-      if (action.status === "atrasada") current.late += 1;
+      // Atrasada = prazo vencido e não concluída (mesma regra do Plano de Ação).
+      if (isActionOverdue(action, today)) current.late += 1;
       stats.set(action.processId, current);
     }
     return stats;

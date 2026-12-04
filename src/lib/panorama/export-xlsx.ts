@@ -1,6 +1,7 @@
 import { saveXlsx } from "@/lib/save-file";
 import { todayISO } from "./format";
 import { headcountTotals, type HeadcountRow, type WorkShift } from "./headcount";
+import { effectiveActionStatus } from "./action-status";
 import { isStepLate } from "./steps";
 import type { Action } from "./types";
 
@@ -73,7 +74,8 @@ export async function exportActionsXlsx(
       action.action,
       action.responsible,
       action.priority,
-      action.status,
+      // Status exibido: "atrasada" vem do prazo vencido.
+      effectiveActionStatus(action),
       action.startDate ? new Date(`${action.startDate}T00:00:00`) : null,
       action.dueDate ? new Date(`${action.dueDate}T00:00:00`) : null,
       { value: action.progress / 100, format: "0%" },
@@ -143,8 +145,8 @@ export async function exportHeadcountXlsx(
       ...usedShifts.map((shift) => shift.name),
       "Atual",
       "Objetivo",
-      "A contratar",
-      "Excedente",
+      "Faltam",
+      "Sobram",
       "Situação",
     ].map(headerCell),
     ...groups.flatMap(({ area, rows }) =>

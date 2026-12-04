@@ -1,0 +1,579 @@
+{
+  "schemaVersion": 2,
+  "generatedAt": "2026-12-04T02:01:59.412Z",
+  "title": "Design System: Panorama Estrutural de Processos",
+  "extensions": {
+    "colorMeta": {
+      "primary": {
+        "role": "primary",
+        "displayName": "Azul Sinal",
+        "canonical": "oklch(0.555 0.1794 257.44)",
+        "tonalRamp": [
+          "oklch(0.15 0.0269 257.44)",
+          "oklch(0.26 0.082 257.44)",
+          "oklch(0.37 0.1384 257.44)",
+          "oklch(0.48 0.1794 257.44)",
+          "oklch(0.6 0.1794 257.44)",
+          "oklch(0.72 0.1435 257.44)",
+          "oklch(0.84 0.082 257.44)",
+          "oklch(0.95 0.0269 257.44)"
+        ]
+      },
+      "primary-foreground": {
+        "role": "primary",
+        "displayName": "Branco sobre Sinal",
+        "canonical": "oklch(1 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.26 0 0)",
+          "oklch(0.37 0 0)",
+          "oklch(0.48 0 0)",
+          "oklch(0.6 0 0)",
+          "oklch(0.72 0 0)",
+          "oklch(0.84 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "navy": {
+        "role": "primary",
+        "displayName": "Marinho de Comando",
+        "canonical": "oklch(0.2813 0.0692 252.26)",
+        "tonalRamp": [
+          "oklch(0.15 0.0104 252.26)",
+          "oklch(0.26 0.0316 252.26)",
+          "oklch(0.37 0.0534 252.26)",
+          "oklch(0.48 0.0692 252.26)",
+          "oklch(0.6 0.0692 252.26)",
+          "oklch(0.72 0.0554 252.26)",
+          "oklch(0.84 0.0316 252.26)",
+          "oklch(0.95 0.0104 252.26)"
+        ]
+      },
+      "navy-foreground": {
+        "role": "primary",
+        "displayName": "Gelo Marinho",
+        "canonical": "oklch(0.9738 0.0086 247.91)",
+        "tonalRamp": [
+          "oklch(0.15 0.0013 247.91)",
+          "oklch(0.26 0.0039 247.91)",
+          "oklch(0.37 0.0066 247.91)",
+          "oklch(0.48 0.0086 247.91)",
+          "oklch(0.6 0.0086 247.91)",
+          "oklch(0.72 0.0069 247.91)",
+          "oklch(0.84 0.0039 247.91)",
+          "oklch(0.95 0.0013 247.91)"
+        ]
+      },
+      "background": {
+        "role": "neutral",
+        "displayName": "Névoa Azulada",
+        "canonical": "oklch(0.957 0.0063 255.48)",
+        "tonalRamp": [
+          "oklch(0.15 0.0009 255.48)",
+          "oklch(0.26 0.0029 255.48)",
+          "oklch(0.37 0.0049 255.48)",
+          "oklch(0.48 0.0063 255.48)",
+          "oklch(0.6 0.0063 255.48)",
+          "oklch(0.72 0.005 255.48)",
+          "oklch(0.84 0.0029 255.48)",
+          "oklch(0.95 0.0009 255.48)"
+        ]
+      },
+      "foreground": {
+        "role": "neutral",
+        "displayName": "Tinta Marinho",
+        "canonical": "oklch(0.264 0.0678 255.34)",
+        "tonalRamp": [
+          "oklch(0.15 0.0102 255.34)",
+          "oklch(0.26 0.031 255.34)",
+          "oklch(0.37 0.0523 255.34)",
+          "oklch(0.48 0.0678 255.34)",
+          "oklch(0.6 0.0678 255.34)",
+          "oklch(0.72 0.0542 255.34)",
+          "oklch(0.84 0.031 255.34)",
+          "oklch(0.95 0.0102 255.34)"
+        ]
+      },
+      "card": {
+        "role": "neutral",
+        "displayName": "Papel",
+        "canonical": "oklch(1 0 0)",
+        "tonalRamp": [
+          "oklch(0.15 0 0)",
+          "oklch(0.26 0 0)",
+          "oklch(0.37 0 0)",
+          "oklch(0.48 0 0)",
+          "oklch(0.6 0 0)",
+          "oklch(0.72 0 0)",
+          "oklch(0.84 0 0)",
+          "oklch(0.95 0 0)"
+        ]
+      },
+      "secondary": {
+        "role": "neutral",
+        "displayName": "Véu Secundário",
+        "canonical": "oklch(0.9341 0.0132 251.56)",
+        "tonalRamp": [
+          "oklch(0.15 0.002 251.56)",
+          "oklch(0.26 0.006 251.56)",
+          "oklch(0.37 0.0102 251.56)",
+          "oklch(0.48 0.0132 251.56)",
+          "oklch(0.6 0.0132 251.56)",
+          "oklch(0.72 0.0106 251.56)",
+          "oklch(0.84 0.006 251.56)",
+          "oklch(0.95 0.002 251.56)"
+        ]
+      },
+      "muted": {
+        "role": "neutral",
+        "displayName": "Véu",
+        "canonical": "oklch(0.944 0.0097 252.81)",
+        "tonalRamp": [
+          "oklch(0.15 0.0015 252.81)",
+          "oklch(0.26 0.0044 252.81)",
+          "oklch(0.37 0.0075 252.81)",
+          "oklch(0.48 0.0097 252.81)",
+          "oklch(0.6 0.0097 252.81)",
+          "oklch(0.72 0.0078 252.81)",
+          "oklch(0.84 0.0044 252.81)",
+          "oklch(0.95 0.0015 252.81)"
+        ]
+      },
+      "muted-foreground": {
+        "role": "neutral",
+        "displayName": "Grafite Azulado",
+        "canonical": "oklch(0.5069 0.0367 251.4)",
+        "tonalRamp": [
+          "oklch(0.15 0.0055 251.4)",
+          "oklch(0.26 0.0168 251.4)",
+          "oklch(0.37 0.0283 251.4)",
+          "oklch(0.48 0.0367 251.4)",
+          "oklch(0.6 0.0367 251.4)",
+          "oklch(0.72 0.0294 251.4)",
+          "oklch(0.84 0.0168 251.4)",
+          "oklch(0.95 0.0055 251.4)"
+        ]
+      },
+      "accent": {
+        "role": "neutral",
+        "displayName": "Véu de Destaque",
+        "canonical": "oklch(0.9543 0.0166 250.84)",
+        "tonalRamp": [
+          "oklch(0.15 0.0025 250.84)",
+          "oklch(0.26 0.0076 250.84)",
+          "oklch(0.37 0.0128 250.84)",
+          "oklch(0.48 0.0166 250.84)",
+          "oklch(0.6 0.0166 250.84)",
+          "oklch(0.72 0.0133 250.84)",
+          "oklch(0.84 0.0076 250.84)",
+          "oklch(0.95 0.0025 250.84)"
+        ]
+      },
+      "border": {
+        "role": "neutral",
+        "displayName": "Linha Fria",
+        "canonical": "oklch(0.9125 0.0122 247.96)",
+        "tonalRamp": [
+          "oklch(0.15 0.0018 247.96)",
+          "oklch(0.26 0.0056 247.96)",
+          "oklch(0.37 0.0094 247.96)",
+          "oklch(0.48 0.0122 247.96)",
+          "oklch(0.6 0.0122 247.96)",
+          "oklch(0.72 0.0098 247.96)",
+          "oklch(0.84 0.0056 247.96)",
+          "oklch(0.95 0.0018 247.96)"
+        ]
+      },
+      "input": {
+        "role": "neutral",
+        "displayName": "Linha de Campo",
+        "canonical": "oklch(0.8964 0.0157 248)",
+        "tonalRamp": [
+          "oklch(0.15 0.0024 248)",
+          "oklch(0.26 0.0072 248)",
+          "oklch(0.37 0.0121 248)",
+          "oklch(0.48 0.0157 248)",
+          "oklch(0.6 0.0157 248)",
+          "oklch(0.72 0.0126 248)",
+          "oklch(0.84 0.0072 248)",
+          "oklch(0.95 0.0024 248)"
+        ]
+      },
+      "destructive": {
+        "role": "tertiary",
+        "displayName": "Vermelho Destrutivo",
+        "canonical": "oklch(0.5758 0.2088 29.48)",
+        "tonalRamp": [
+          "oklch(0.15 0.0313 29.48)",
+          "oklch(0.26 0.0955 29.48)",
+          "oklch(0.37 0.1611 29.48)",
+          "oklch(0.48 0.2088 29.48)",
+          "oklch(0.6 0.2088 29.48)",
+          "oklch(0.72 0.167 29.48)",
+          "oklch(0.84 0.0955 29.48)",
+          "oklch(0.95 0.0313 29.48)"
+        ]
+      },
+      "success": {
+        "role": "tertiary",
+        "displayName": "Verde Funcionando",
+        "canonical": "oklch(0.5245 0.1358 150.21)",
+        "tonalRamp": [
+          "oklch(0.15 0.0204 150.21)",
+          "oklch(0.26 0.0621 150.21)",
+          "oklch(0.37 0.1048 150.21)",
+          "oklch(0.48 0.1358 150.21)",
+          "oklch(0.6 0.1358 150.21)",
+          "oklch(0.72 0.1086 150.21)",
+          "oklch(0.84 0.0621 150.21)",
+          "oklch(0.95 0.0204 150.21)"
+        ]
+      },
+      "warning": {
+        "role": "tertiary",
+        "displayName": "Âmbar de Alerta",
+        "canonical": "oklch(0.8114 0.1656 84.96)",
+        "tonalRamp": [
+          "oklch(0.15 0.0248 84.96)",
+          "oklch(0.26 0.0757 84.96)",
+          "oklch(0.37 0.1277 84.96)",
+          "oklch(0.48 0.1656 84.96)",
+          "oklch(0.6 0.1656 84.96)",
+          "oklch(0.72 0.1325 84.96)",
+          "oklch(0.84 0.0757 84.96)",
+          "oklch(0.95 0.0248 84.96)"
+        ]
+      },
+      "info": {
+        "role": "tertiary",
+        "displayName": "Azul Estruturando",
+        "canonical": "oklch(0.5148 0.1462 252.87)",
+        "tonalRamp": [
+          "oklch(0.15 0.0219 252.87)",
+          "oklch(0.26 0.0668 252.87)",
+          "oklch(0.37 0.1128 252.87)",
+          "oklch(0.48 0.1462 252.87)",
+          "oklch(0.6 0.1462 252.87)",
+          "oklch(0.72 0.117 252.87)",
+          "oklch(0.84 0.0668 252.87)",
+          "oklch(0.95 0.0219 252.87)"
+        ]
+      },
+      "critical": {
+        "role": "tertiary",
+        "displayName": "Vermelho Crítico",
+        "canonical": "oklch(0.5758 0.2088 29.48)",
+        "tonalRamp": [
+          "oklch(0.15 0.0313 29.48)",
+          "oklch(0.26 0.0955 29.48)",
+          "oklch(0.37 0.1611 29.48)",
+          "oklch(0.48 0.2088 29.48)",
+          "oklch(0.6 0.2088 29.48)",
+          "oklch(0.72 0.167 29.48)",
+          "oklch(0.84 0.0955 29.48)",
+          "oklch(0.95 0.0313 29.48)"
+        ]
+      },
+      "comercial": {
+        "role": "secondary",
+        "displayName": "Verde Comercial",
+        "canonical": "oklch(0.6124 0.1578 150.05)",
+        "tonalRamp": [
+          "oklch(0.15 0.0237 150.05)",
+          "oklch(0.26 0.0721 150.05)",
+          "oklch(0.37 0.1217 150.05)",
+          "oklch(0.48 0.1578 150.05)",
+          "oklch(0.6 0.1578 150.05)",
+          "oklch(0.72 0.1262 150.05)",
+          "oklch(0.84 0.0721 150.05)",
+          "oklch(0.95 0.0237 150.05)"
+        ]
+      },
+      "operacao": {
+        "role": "secondary",
+        "displayName": "Laranja Operação",
+        "canonical": "oklch(0.6994 0.1643 55.74)",
+        "tonalRamp": [
+          "oklch(0.15 0.0246 55.74)",
+          "oklch(0.26 0.0751 55.74)",
+          "oklch(0.37 0.1267 55.74)",
+          "oklch(0.48 0.1643 55.74)",
+          "oklch(0.6 0.1643 55.74)",
+          "oklch(0.72 0.1314 55.74)",
+          "oklch(0.84 0.0751 55.74)",
+          "oklch(0.95 0.0246 55.74)"
+        ]
+      },
+      "trafego": {
+        "role": "secondary",
+        "displayName": "Âmbar Tráfego",
+        "canonical": "oklch(0.8114 0.1656 84.96)",
+        "tonalRamp": [
+          "oklch(0.15 0.0248 84.96)",
+          "oklch(0.26 0.0757 84.96)",
+          "oklch(0.37 0.1277 84.96)",
+          "oklch(0.48 0.1656 84.96)",
+          "oklch(0.6 0.1656 84.96)",
+          "oklch(0.72 0.1325 84.96)",
+          "oklch(0.84 0.0757 84.96)",
+          "oklch(0.95 0.0248 84.96)"
+        ]
+      },
+      "administracao": {
+        "role": "secondary",
+        "displayName": "Azul Administração",
+        "canonical": "oklch(0.555 0.1794 257.44)",
+        "tonalRamp": [
+          "oklch(0.15 0.0269 257.44)",
+          "oklch(0.26 0.082 257.44)",
+          "oklch(0.37 0.1384 257.44)",
+          "oklch(0.48 0.1794 257.44)",
+          "oklch(0.6 0.1794 257.44)",
+          "oklch(0.72 0.1435 257.44)",
+          "oklch(0.84 0.082 257.44)",
+          "oklch(0.95 0.0269 257.44)"
+        ]
+      }
+    },
+    "typographyMeta": {
+      "display": {
+        "displayName": "Display",
+        "purpose": "Números de KPI e centro dos donuts; tabular."
+      },
+      "headline": {
+        "displayName": "Headline",
+        "purpose": "h1 de cada tela (PanoramaShell)."
+      },
+      "title": {
+        "displayName": "Title",
+        "purpose": "Títulos de card e diálogo."
+      },
+      "body": {
+        "displayName": "Body",
+        "purpose": "Texto padrão de botões, campos, tabelas."
+      },
+      "label": {
+        "displayName": "Label",
+        "purpose": "Rótulos, metadados, apoio — o tamanho mais usado."
+      },
+      "micro": {
+        "displayName": "Micro",
+        "purpose": "Chips de status/prioridade em 11px fixos."
+      },
+      "mono": {
+        "displayName": "Mono",
+        "purpose": "Códigos e valores técnicos."
+      }
+    },
+    "shadows": [
+      {
+        "name": "card-rest",
+        "value": "0 1px 2px 0 rgb(0 0 0 / 0.04), 0 1px 3px 0 rgb(0 0 0 / 0.03), 0 0 0 1px color-mix(in oklch, var(--foreground) 8%, transparent)",
+        "purpose": "Todo card em repouso; sem sombra no escuro."
+      },
+      {
+        "name": "button-primary",
+        "value": "0 1px 2px 0 color-mix(in oklch, var(--primary) 20%, transparent)",
+        "purpose": "Relevo tingido do botão de ação."
+      },
+      {
+        "name": "fixed-bar",
+        "value": "0 1px 0 0 rgb(0 0 0 / 0.04), 0 4px 16px -8px rgb(0 0 0 / 0.25)",
+        "purpose": "Barra superior (invertida no rodapé), com backdrop-blur-md."
+      },
+      {
+        "name": "floating-layer",
+        "value": "0 25px 50px -12px rgb(0 0 0 / 0.1), 0 0 0 1px color-mix(in oklch, var(--foreground) 10%, transparent)",
+        "purpose": "Diálogos, alertas, barra de ações em massa."
+      }
+    ],
+    "motion": [
+      {
+        "name": "ease-out",
+        "value": "cubic-bezier(0.23, 1, 0.32, 1)",
+        "purpose": "Entradas, saídas e feedback (substitui o ease-out do Tailwind)."
+      },
+      {
+        "name": "ease-in-out",
+        "value": "cubic-bezier(0.77, 0, 0.175, 1)",
+        "purpose": "Elementos que se movem na tela."
+      },
+      {
+        "name": "ease-drawer",
+        "value": "cubic-bezier(0.32, 0.72, 0, 1)",
+        "purpose": "Folhas e diálogos em tela cheia no celular."
+      },
+      {
+        "name": "duration-feedback",
+        "value": "150ms",
+        "purpose": "Hover, press, troca de cor."
+      },
+      {
+        "name": "duration-layer",
+        "value": "200ms",
+        "purpose": "Abrir/fechar diálogos e popovers (300ms na folha do celular)."
+      },
+      {
+        "name": "press-scale",
+        "value": "scale(0.97)",
+        "purpose": ":active de botões e abas, só com motion-safe."
+      }
+    ],
+    "breakpoints": [
+      {
+        "name": "sm",
+        "value": "40rem"
+      },
+      {
+        "name": "md",
+        "value": "48rem",
+        "note": "barra de abas do admin some"
+      },
+      {
+        "name": "lg",
+        "value": "64rem",
+        "note": "barra de abas do app some"
+      },
+      {
+        "name": "xl",
+        "value": "80rem"
+      },
+      {
+        "name": "tabs-icon",
+        "value": "1400px"
+      },
+      {
+        "name": "2xl",
+        "value": "96rem"
+      }
+    ]
+  },
+  "components": [
+    {
+      "name": "Botão primário",
+      "kind": "button",
+      "refersTo": "button-primary",
+      "description": "Ação geral e padrão; Azul Sinal com sombra tingida.",
+      "html": "<button class=\"ds-btn-primary\">Filtrar processos</button>",
+      "css": ":host{--primary:oklch(0.555 0.1794 257.44);--primary-foreground:#fff;--navy:oklch(0.2813 0.0692 252.26);--navy-foreground:oklch(0.9738 0.0086 247.91);--background:oklch(0.957 0.0063 255.48);--foreground:oklch(0.264 0.0678 255.34);--card:#fff;--muted:oklch(0.944 0.0097 252.81);--muted-foreground:oklch(0.5069 0.0367 251.4);--border:oklch(0.9125 0.0122 247.96);--input:oklch(0.8964 0.0157 248);--ring:oklch(0.555 0.1794 257.44);--destructive:oklch(0.5758 0.2088 29.48);--ease-out:cubic-bezier(0.23,1,0.32,1);--radius:0.625rem} .ds-btn-primary{font-family: Inter, ui-sans-serif, system-ui, sans-serif; display:inline-flex; align-items:center; gap:0.375rem; height:2rem; padding:0 0.625rem; border-radius:var(--radius); border:1px solid transparent; font-size:0.875rem; font-weight:500; cursor:pointer; transition: background-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out), transform 150ms var(--ease-out); background:var(--primary); color:var(--primary-foreground); box-shadow:0 1px 2px 0 color-mix(in oklch, var(--primary) 20%, transparent)} .ds-btn-primary:hover{background:color-mix(in oklch, var(--primary) 90%, transparent)} .ds-btn-primary:focus-visible{outline:none;border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent)} .ds-btn-primary:active{transform:scale(0.97)}"
+    },
+    {
+      "name": "Botão marinho (confirmação)",
+      "kind": "button",
+      "refersTo": "button-navy",
+      "description": "Ação principal de diálogos e cadastros: Salvar processo, Nova área.",
+      "html": "<button class=\"ds-btn-navy\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"M5 12h14\"/><path d=\"M12 5v14\"/></svg>Nova área</button>",
+      "css": ":host{--primary:oklch(0.555 0.1794 257.44);--primary-foreground:#fff;--navy:oklch(0.2813 0.0692 252.26);--navy-foreground:oklch(0.9738 0.0086 247.91);--background:oklch(0.957 0.0063 255.48);--foreground:oklch(0.264 0.0678 255.34);--card:#fff;--muted:oklch(0.944 0.0097 252.81);--muted-foreground:oklch(0.5069 0.0367 251.4);--border:oklch(0.9125 0.0122 247.96);--input:oklch(0.8964 0.0157 248);--ring:oklch(0.555 0.1794 257.44);--destructive:oklch(0.5758 0.2088 29.48);--ease-out:cubic-bezier(0.23,1,0.32,1);--radius:0.625rem} .ds-btn-navy{font-family: Inter, ui-sans-serif, system-ui, sans-serif; display:inline-flex; align-items:center; gap:0.375rem; height:2rem; padding:0 0.625rem; border-radius:var(--radius); border:1px solid transparent; font-size:0.875rem; font-weight:500; cursor:pointer; transition: background-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out), transform 150ms var(--ease-out); background:var(--navy); color:var(--navy-foreground)} .ds-btn-navy:hover{background:color-mix(in oklch, var(--navy) 90%, transparent)} .ds-btn-navy:focus-visible{outline:none;border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent)} .ds-btn-navy:active{transform:scale(0.97)}"
+    },
+    {
+      "name": "Botão contorno",
+      "kind": "button",
+      "refersTo": "button-outline",
+      "description": "Ação secundária ao lado da principal.",
+      "html": "<button class=\"ds-btn-outline\">Cancelar</button>",
+      "css": ":host{--primary:oklch(0.555 0.1794 257.44);--primary-foreground:#fff;--navy:oklch(0.2813 0.0692 252.26);--navy-foreground:oklch(0.9738 0.0086 247.91);--background:oklch(0.957 0.0063 255.48);--foreground:oklch(0.264 0.0678 255.34);--card:#fff;--muted:oklch(0.944 0.0097 252.81);--muted-foreground:oklch(0.5069 0.0367 251.4);--border:oklch(0.9125 0.0122 247.96);--input:oklch(0.8964 0.0157 248);--ring:oklch(0.555 0.1794 257.44);--destructive:oklch(0.5758 0.2088 29.48);--ease-out:cubic-bezier(0.23,1,0.32,1);--radius:0.625rem} .ds-btn-outline{font-family: Inter, ui-sans-serif, system-ui, sans-serif; display:inline-flex; align-items:center; gap:0.375rem; height:2rem; padding:0 0.625rem; border-radius:var(--radius); border:1px solid transparent; font-size:0.875rem; font-weight:500; cursor:pointer; transition: background-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out), transform 150ms var(--ease-out); background:var(--background); color:var(--foreground); border-color:var(--border); box-shadow:0 1px 2px 0 rgb(0 0 0/0.05)} .ds-btn-outline:hover{background:var(--muted)} .ds-btn-outline:focus-visible{outline:none;border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent)} .ds-btn-outline:active{transform:scale(0.97)}"
+    },
+    {
+      "name": "Botão destrutivo",
+      "kind": "button",
+      "refersTo": "button-destructive",
+      "description": "Excluir/desativar: sempre tinta, nunca sólido.",
+      "html": "<button class=\"ds-btn-destructive\">Excluir ação</button>",
+      "css": ":host{--primary:oklch(0.555 0.1794 257.44);--primary-foreground:#fff;--navy:oklch(0.2813 0.0692 252.26);--navy-foreground:oklch(0.9738 0.0086 247.91);--background:oklch(0.957 0.0063 255.48);--foreground:oklch(0.264 0.0678 255.34);--card:#fff;--muted:oklch(0.944 0.0097 252.81);--muted-foreground:oklch(0.5069 0.0367 251.4);--border:oklch(0.9125 0.0122 247.96);--input:oklch(0.8964 0.0157 248);--ring:oklch(0.555 0.1794 257.44);--destructive:oklch(0.5758 0.2088 29.48);--ease-out:cubic-bezier(0.23,1,0.32,1);--radius:0.625rem} .ds-btn-destructive{font-family: Inter, ui-sans-serif, system-ui, sans-serif; display:inline-flex; align-items:center; gap:0.375rem; height:2rem; padding:0 0.625rem; border-radius:var(--radius); border:1px solid transparent; font-size:0.875rem; font-weight:500; cursor:pointer; transition: background-color 150ms var(--ease-out), box-shadow 150ms var(--ease-out), transform 150ms var(--ease-out); background:color-mix(in oklch, var(--destructive) 10%, transparent); color:var(--destructive)} .ds-btn-destructive:hover{background:color-mix(in oklch, var(--destructive) 20%, transparent)} .ds-btn-destructive:focus-visible{outline:none;border-color:var(--ring);box-shadow:0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent)} .ds-btn-destructive:active{transform:scale(0.97)}"
+    },
+    {
+      "name": "Campo de texto",
+      "kind": "input",
+      "refersTo": "input",
+      "description": "Campo compacto de 2rem com foco em anel azul.",
+      "html": "<input class=\"ds-input\" placeholder=\"Buscar processo…\" />",
+      "css": ":host{--primary:oklch(0.555 0.1794 257.44);--primary-foreground:#fff;--navy:oklch(0.2813 0.0692 252.26);--navy-foreground:oklch(0.9738 0.0086 247.91);--background:oklch(0.957 0.0063 255.48);--foreground:oklch(0.264 0.0678 255.34);--card:#fff;--muted:oklch(0.944 0.0097 252.81);--muted-foreground:oklch(0.5069 0.0367 251.4);--border:oklch(0.9125 0.0122 247.96);--input:oklch(0.8964 0.0157 248);--ring:oklch(0.555 0.1794 257.44);--destructive:oklch(0.5758 0.2088 29.48);--ease-out:cubic-bezier(0.23,1,0.32,1);--radius:0.625rem} .ds-input{font-family: Inter, ui-sans-serif, system-ui, sans-serif; height:2rem; width:16rem; padding:0.25rem 0.625rem; border:1px solid var(--input); border-radius:var(--radius); background:transparent; color:var(--foreground); font-size:0.875rem; transition:border-color 150ms, box-shadow 150ms} .ds-input::placeholder{color:var(--muted-foreground)} .ds-input:focus-visible{outline:none; border-color:var(--ring); box-shadow:0 0 0 3px color-mix(in oklch, var(--ring) 50%, transparent)}"
+    },
+    {
+      "name": "Chips de status",
+      "kind": "chip",
+      "refersTo": "status-badge",
+      "description": "Unidade de leitura do panorama: tinta 10%, anel 33%, texto cheio; cor vinda do catálogo.",
+      "html": "<div class=\"ds-row\"><span class=\"ds-status\" style=\"--s:#16a34a\">Funcionando</span><span class=\"ds-status\" style=\"--s:#0284c7\">Estruturando</span><span class=\"ds-status\" style=\"--s:#f59e0b\">Em alerta</span><span class=\"ds-status\" style=\"--s:#dc2626\">Crítico</span></div>",
+      "css": ".ds-row{display:flex;gap:0.375rem;flex-wrap:wrap} .ds-status{font-family: Inter, ui-sans-serif, system-ui, sans-serif; display:inline-flex; align-items:center; gap:0.25rem; padding:0.125rem 0.375rem; border-radius:0.5rem; font-size:11px; line-height:1; font-weight:600; white-space:nowrap; color:var(--s); background:color-mix(in srgb, var(--s) 10%, transparent); box-shadow:inset 0 0 0 1px color-mix(in srgb, var(--s) 33%, transparent)}"
+    },
+    {
+      "name": "Card de indicador",
+      "kind": "card",
+      "refersTo": "card",
+      "description": "Painel de instrumento: branco, anel de 8%, sombra de repouso, número tabular.",
+      "html": "<div class=\"ds-card\"><div class=\"ds-card-label\">Processos críticos</div><div class=\"ds-card-value\">7</div><div class=\"ds-card-desc\">de 52 mapeados</div></div>",
+      "css": ":host{--primary:oklch(0.555 0.1794 257.44);--primary-foreground:#fff;--navy:oklch(0.2813 0.0692 252.26);--navy-foreground:oklch(0.9738 0.0086 247.91);--background:oklch(0.957 0.0063 255.48);--foreground:oklch(0.264 0.0678 255.34);--card:#fff;--muted:oklch(0.944 0.0097 252.81);--muted-foreground:oklch(0.5069 0.0367 251.4);--border:oklch(0.9125 0.0122 247.96);--input:oklch(0.8964 0.0157 248);--ring:oklch(0.555 0.1794 257.44);--destructive:oklch(0.5758 0.2088 29.48);--ease-out:cubic-bezier(0.23,1,0.32,1);--radius:0.625rem} .ds-card{font-family: Inter, ui-sans-serif, system-ui, sans-serif; width:14rem; padding:1rem; border-radius:0.875rem; background:var(--card); color:var(--foreground); box-shadow:0 1px 2px 0 rgb(0 0 0/0.04),0 1px 3px 0 rgb(0 0 0/0.03),0 0 0 1px color-mix(in oklch, var(--foreground) 8%, transparent); font-variant-numeric:tabular-nums} .ds-card-label{font-size:0.75rem;font-weight:500;color:var(--muted-foreground)} .ds-card-value{font-size:1.875rem;font-weight:700;line-height:1;margin-top:0.5rem} .ds-card-desc{font-size:0.75rem;color:var(--muted-foreground);margin-top:0.375rem}"
+    },
+    {
+      "name": "Barra superior",
+      "kind": "nav",
+      "refersTo": "app-header",
+      "description": "Console fixo da marca: marinho translúcido, abas em pílula.",
+      "html": "<header class=\"ds-header\"><span class=\"ds-brand\"><span class=\"ds-mark\"><svg width=\"16\" height=\"16\" viewBox=\"0 0 24 24\" fill=\"none\" stroke=\"currentColor\" stroke-width=\"2\" stroke-linecap=\"round\" stroke-linejoin=\"round\"><path d=\"m12.83 2.18a2 2 0 0 0-1.66 0L2.6 6.08a1 1 0 0 0 0 1.83l8.58 3.91a2 2 0 0 0 1.66 0l8.58-3.9a1 1 0 0 0 0-1.83Z\"/><path d=\"m22 17.65-9.17 4.16a2 2 0 0 1-1.66 0L2 17.65\"/><path d=\"m22 12.65-9.17 4.16a2 2 0 0 1-1.66 0L2 12.65\"/></svg></span>Panorama Estrutural</span><nav class=\"ds-tabs\"><a class=\"ds-tab\" aria-current=\"page\" href=\"#\">Panorama</a><a class=\"ds-tab\" href=\"#\">Dashboard</a><a class=\"ds-tab\" href=\"#\">Plano</a></nav></header>",
+      "css": ":host{--primary:oklch(0.555 0.1794 257.44);--primary-foreground:#fff;--navy:oklch(0.2813 0.0692 252.26);--navy-foreground:oklch(0.9738 0.0086 247.91);--background:oklch(0.957 0.0063 255.48);--foreground:oklch(0.264 0.0678 255.34);--card:#fff;--muted:oklch(0.944 0.0097 252.81);--muted-foreground:oklch(0.5069 0.0367 251.4);--border:oklch(0.9125 0.0122 247.96);--input:oklch(0.8964 0.0157 248);--ring:oklch(0.555 0.1794 257.44);--destructive:oklch(0.5758 0.2088 29.48);--ease-out:cubic-bezier(0.23,1,0.32,1);--radius:0.625rem} .ds-header{font-family: Inter, ui-sans-serif, system-ui, sans-serif; display:flex; align-items:center; gap:1rem; height:3.5rem; padding:0 1rem; background:color-mix(in oklch, var(--navy) 95%, transparent); color:var(--navy-foreground); border-bottom:1px solid rgb(255 255 255/0.1); box-shadow:0 1px 0 0 rgb(0 0 0/0.04),0 4px 16px -8px rgb(0 0 0/0.25)} .ds-brand{display:flex;align-items:center;gap:0.625rem;font-size:0.875rem;font-weight:600;letter-spacing:-0.025em} .ds-mark{display:flex;align-items:center;justify-content:center;width:2rem;height:2rem;border-radius:var(--radius);background:linear-gradient(to bottom, rgb(255 255 255/0.2), rgb(255 255 255/0.05));box-shadow:inset 0 0 0 1px rgb(255 255 255/0.2)} .ds-tabs{display:flex;gap:0.25rem} .ds-tab{display:inline-flex;align-items:center;height:2rem;padding:0 0.75rem;border-radius:9999px;font-size:0.875rem;font-weight:500;text-decoration:none;color:color-mix(in oklch, var(--navy-foreground) 70%, transparent);transition:background-color 150ms var(--ease-out), color 150ms var(--ease-out)} .ds-tab:hover{background:rgb(255 255 255/0.08);color:var(--navy-foreground)} .ds-tab[aria-current=page]{background:rgb(255 255 255/0.15);color:var(--navy-foreground);box-shadow:inset 0 0 0 1px rgb(255 255 255/0.12)} .ds-tab:focus-visible{outline:none;box-shadow:0 0 0 2px rgb(255 255 255/0.4)}"
+    }
+  ],
+  "narrative": {
+    "northStar": "A Sala de Controle",
+    "overview": "O Panorama é uma sala de controle para a estrutura de processos da empresa. A barra marinho no topo é o console fixo: ela não muda de cor no tema escuro e ancora todas as telas. Abaixo dela, cards brancos sobre um fundo cinza-azulado funcionam como painéis de instrumentos. Cada um mostra uma leitura (um processo, um indicador, uma ação) e cada leitura carrega um estado codificado por cor: Funcionando, Estruturando, Em alerta, Crítico. O usuário entra para descobrir o que está crítico e o que precisa ser feito agora. A interface responde a isso antes de qualquer outra coisa.\n\nO tom é claro, direto e operacional. A densidade é alta de propósito: botões e campos com 2rem de altura, texto de corpo em 0.875rem, números em fonte tabular, muitos painéis por tela. A cor é reservada para o sinal. Os neutros são todos tingidos com o mesmo azul da marca (matiz ~250–258), então nada na tela é cinza puro. Por isso, quando aparece um vermelho crítico ou um âmbar de alerta, ele se destaca sem disputar com nada. O acabamento aparece em detalhes precisos: curvas de movimento próprias, escala de 0.97 ao pressionar, barras de rolagem discretas, números alinhados.\n\nO app roda na web, no desktop (Tauri) e no Android, e o celular é tratado como cidadão de primeira classe. Abaixo de 64rem a navegação desce para uma barra de abas no rodapé, os modais viram folhas em tela cheia acima dela e os alvos de toque crescem. O tema escuro não é a inversão do claro: é a mesma família de azul com degraus de luminosidade medidos para contraste WCAG.",
+    "keyCharacteristics": [
+      "Barra marinho de marca, fixa e translúcida, igual nos dois temas.",
+      "Cards brancos quase planos sobre um fundo cinza-azulado; separação por anel e tom, não por sombra.",
+      "Cor semântica (status, prioridade, eixo) concentrada em chips, ícones e pontos pequenos.",
+      "Componentes compactos (2rem) e tipografia pequena e precisa, com números tabulares.",
+      "Base tipográfica ampliada (`html { font-size: 112.5% }`): 1rem = 18px.",
+      "Navegação adaptativa: abas em pílula no topo, abas no rodapé em telas menores."
+    ],
+    "rules": [
+      {
+        "name": "The Signal Only Rule",
+        "body": "Cor saturada só aparece quando informa um status, uma prioridade, um eixo ou uma ação. Superfícies, cabeçalhos de card e decoração ficam nos neutros azulados.",
+        "section": "colors"
+      },
+      {
+        "name": "The Same Hue Rule",
+        "body": "Todo neutro, nos dois temas, fica no matiz 248–258 da marca. Nunca use cinza puro (`neutral`, `zinc`) em superfície ou texto.",
+        "section": "colors"
+      },
+      {
+        "name": "The Catalog Wins Rule",
+        "body": "A cor e o ícone de um status vêm do catálogo do admin (`statusInfo(...).hex`). As classes Tailwind em `STATUS_META` existem só como fallback.",
+        "section": "colors"
+      },
+      {
+        "name": "The 18px Root Rule",
+        "body": "A raiz é 112.5%, então todo valor em rem rende 12,5% maior que o padrão do Tailwind (`h-8` = 36px, `text-sm` = 15.75px). Tamanhos em px (`text-[11px]`) não crescem: use-os só para micro-rótulos que precisam ficar fixos.",
+        "section": "typography"
+      },
+      {
+        "name": "The Tabular Rule",
+        "body": "Qualquer número que se compara com outro (tabelas, cards, KPIs, contagens) usa `tabular-nums`. Tabelas e `[data-slot=card]` já herdam isso.",
+        "section": "typography"
+      },
+      {
+        "name": "The Layer Shadow Rule",
+        "body": "Uma sombra visível diz \"isto está por cima do resto\". Se o elemento não flutua, não ganha sombra além da de repouso.",
+        "section": "elevation"
+      }
+    ],
+    "dos": [
+      "**Do** reservar cor saturada para status, prioridade, eixo e ação (The Signal Only Rule).",
+      "**Do** usar `bg-navy text-navy-foreground hover:bg-navy/90` na ação de confirmação de diálogos e telas de cadastro, e `primary` para ações gerais e links.",
+      "**Do** ler cor e ícone de status do catálogo (`statusInfo`) e aplicar como tinta de 10% + anel interno + texto cheio.",
+      "**Do** manter controles em 2rem de altura e cantos `rounded-lg`; cards em `rounded-xl`; diálogos em `rounded-2xl`.",
+      "**Do** usar `tabular-nums` em qualquer número comparável.",
+      "**Do** usar as curvas do tema (`--ease-out`, `--ease-in-out`, `--ease-drawer`), transições de 150–200ms e escala de 0.97 no `:active`, sempre com `motion-safe`. Com movimento reduzido, mantenha os fades e remova deslocamento e escala.",
+      "**Do** reservar a altura da barra de abas (`--bottom-nav-height`) em tudo que é fixo no rodapé, e respeitar `env(safe-area-inset-*)`.",
+      "**Do** definir toda nova cor nos dois temas, conferindo o contraste no escuro."
+    ],
+    "donts": [
+      "**Don't** usar cinza puro (`neutral`, `zinc`, `gray`) em superfícies ou texto: os neutros são azulados.",
+      "**Don't** pintar botões destrutivos de vermelho sólido: o destrutivo é sempre tinta.",
+      "**Don't** dar sombra marcada a algo que não flutua: card em repouso só tem a sombra de 1–3px e o anel.",
+      "**Don't** trocar a barra marinho por cinza ou por branco no tema escuro: ela é a âncora da marca nos dois temas.",
+      "**Don't** usar px para texto de leitura: a base de 18px precisa escalar. Px só para micro-rótulos de 9–11px.",
+      "**Don't** usar `ease`, `ease-in-out` ou `linear` nativos em interface: as curvas do tema os substituem."
+    ]
+  }
+}

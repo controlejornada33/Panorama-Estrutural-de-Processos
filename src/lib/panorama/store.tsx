@@ -4,7 +4,10 @@ import {
   createContext,
   useCallback,
   useContext,
+  useEffect,
   useMemo,
+  useRef,
+  useState,
   type ReactNode,
 } from "react";
 import { useQuery, useQueryClient } from "@tanstack/react-query";
@@ -30,6 +33,7 @@ import type {
 import { dimensionInfo, statusInfo } from "./lookup";
 import { formatDate } from "./format";
 import { applySteps } from "./steps";
+import { effectiveActionStatus, storedActionStatus } from "./action-status";
 import { ApiError, apiFetch, apiSave } from "@/lib/api";
 
 const QUERY_KEY = ["panorama-data"] as const;
@@ -50,6 +54,22 @@ const EMPTY_DATA: PanoramaData = {
  * propósito: cada consulta custa tráfego e tempo de servidor.
  */
 export const FALLBACK_REFETCH_MS = 5 * 60_000;
+
+/**
+ * Janela para desfazer uma exclusão de ações (`scheduleRemoveActions`): as ações
+ * somem da tela na hora e só saem do servidor depois deste tempo.
+ */
+export const UNDO_DELETE_MS = 8_000;
+
+/** Exclusão de ações aguardando a janela de desfazer. */
+export type PendingActionsDelete = {
+  /** Ações escondidas por esta exclusão. */
+  ids: string[];
+  /** Devolve as ações à tela e cancela a exclusão. `false` se ela já foi enviada. */
+  undo: () => boolean;
+  /** Envia a exclusão agora, sem esperar o fim da janela. */
+  commit: () => void;
+};
 
 /** O que dá para editar dentro do recorte do usuário (null = tudo). */
 type EditableScope = { areaIds: string[] | null; processIds: string[] | null };
@@ -97,6 +117,67 @@ async function fetchSettledPanorama(): Promise<ServerState> {
   }
 }
 
+/**
+ * Resultado de uma gravação. Na falha, `error` traz a mensagem amigável; devolver
+ * `true` avisa que quem chamou já mostrou o erro (o store não mostra o seu toast).
+ */
+export type SaveCallback = (ok: boolean, error?: string) => boolean | void;
+
+/** Recusa do servidor ao gravar o documento, com o status HTTP e o corpo da resposta. */
+export class SaveError extends Error {
+  constructor(
+    message: string,
+    readonly status: number,
+    readonly code?: string,
+  ) {
+    super(message);
+    this.name = "SaveError";
+  }
+}
+
+/** Mensagem de `SaveError` quando a recusa não traz explicação. */
+const SAVE_ERROR_FALLBACK = "Não foi possível salvar os dados.";
+
+/** Mensagens do servidor que não ajudam quem está usando a tela. */
+const TECHNICAL_SERVER_MESSAGES = new Set(["JSON inválido.", "Dados inválidos."]);
+
+/** Texto do servidor que dá para mostrar como está: frase curta, sem jargão. */
+function isReadableServerMessage(message: string) {
+  const text = message.trim();
+  return (
+    text.length > 0 &&
+    text.length <= 200 &&
+    !TECHNICAL_SERVER_MESSAGES.has(text) &&
+    !/[{}<>]|\b(?:error|failed|undefined|null|exception)\b/i.test(text)
+  );
+}
+
+/** Explica, em linguagem de quem usa a tela, por que uma gravação falhou. */
+export function friendlySaveError(error: unknown): string {
+  if (error instanceof SaveError) {
+    const { status, code, message } = error;
+    // 409 sem ser de versão: cadastro repetido, com a explicação do servidor.
+    if (status === 409 && code !== "stale" && message !== SAVE_ERROR_FALLBACK) {
+      return message;
+    }
+    if (status === 409 || code === "stale") {
+      return "Outra pessoa alterou estes dados antes. A tela foi atualizada com a versão mais recente.";
+    }
+    if (status === 401 || status === 403) {
+      return "Seu perfil não tem permissão para esta alteração.";
+    }
+    if ((status === 400 || status === 413 || status === 422) && isReadableServerMessage(message)) {
+      return message;
+    }
+    return "Não foi possível salvar. Tente de novo em instantes.";
+  }
+  // `fetch` rejeitado (sem rede, servidor inacessível): TypeError no navegador.
+  if (error instanceof TypeError) {
+    return "Sem conexão com o servidor. Verifique a internet e tente de novo.";
+  }
+  return "Não foi possível salvar. Tente de novo em instantes.";
+}
+
 async function fetchPanorama(): Promise<ServerState> {
   const response = await apiFetch("/api/panorama", { cache: "no-store" });
   if (!response.ok) {
@@ -123,10 +204,14 @@ export function uid(prefix: string) {
     .slice(2, 8)}`;
 }
 
-/** Limpa os textos e, com etapas, recalcula % e status. */
+/**
+ * Limpa os textos e, com etapas, recalcula % e status. "Atrasada" nunca é
+ * gravada: vem do prazo (ver `action-status.ts`).
+ */
 function cleanActionInput(input: ActionInput): ActionInput {
   return applySteps({
     ...input,
+    status: storedActionStatus(input.status),
     problem: input.problem.trim(),
     action: input.action.trim(),
     responsible: input.responsible.trim(),
@@ -198,10 +283,22 @@ type PanoramaContextValue = {
   removeProcess: (id: string) => void;
   setProcessStatus: (id: string, status: string) => void;
   toggleDimension: (id: string, dimension: string) => void;
-  addAction: (input: ActionInput) => Action;
-  updateAction: (id: string, input: ActionInput) => void;
+  /** `onSaved` recebe o resultado do envio ao servidor (a tela já mudou antes). */
+  addAction: (input: ActionInput, onSaved?: SaveCallback) => Action;
+  updateAction: (id: string, input: ActionInput, onSaved?: SaveCallback) => void;
+  /** Exclui na hora (tela e servidor), sem desfazer. */
   removeAction: (id: string) => void;
+  /** Exclui na hora (tela e servidor), sem desfazer. */
   removeActions: (ids: string[]) => void;
+  /**
+   * Exclusão com desfazer: esconde as ações (com as etapas) na hora e só grava a
+   * exclusão no servidor após `UNDO_DELETE_MS`, a menos que `undo()` seja chamado.
+   * Se a tela fechar antes, a exclusão é enviada na saída (melhor esforço: se o
+   * envio não completar, as ações continuam salvas, nada se perde).
+   */
+  scheduleRemoveActions: (ids: string[]) => PendingActionsDelete;
+  /** Envia já todas as exclusões que aguardam a janela de desfazer. */
+  flushPendingDeletes: () => void;
   resetAll: () => void;
   saveCatalog: (catalog: PanoramaMeta) => Promise<boolean>;
   exportProcessesCsv: () => void;
@@ -289,7 +386,11 @@ export function PanoramaProvider({
 
   /** Envia o documento, informando a versão (`base`) em que a alteração se baseou. */
   const persist = useCallback(
-    (next: PanoramaData, base: string | undefined) => {
+    (
+      next: PanoramaData,
+      base: string | undefined,
+      onSaved?: SaveCallback,
+    ) => {
       saves.count += 1;
       saves.pending += 1;
 
@@ -303,13 +404,18 @@ export function PanoramaProvider({
         if (!response.ok) {
           const body = (await response.json().catch(() => null)) as {
             error?: string;
+            code?: string;
             state?: ServerState;
           } | null;
           // Versão antiga: mostra o estado atual, que vem na própria recusa.
           if (body?.state && saves.pending === 1) {
             queryClient.setQueryData<ServerState>(QUERY_KEY, body.state);
           }
-          throw new Error(body?.error ?? "Não foi possível salvar os dados.");
+          throw new SaveError(
+            body?.error || SAVE_ERROR_FALLBACK,
+            response.status,
+            body?.code ?? (body?.state ? "stale" : undefined),
+          );
         }
         const { savedVersion, ...saved } = (await response.json()) as ServerState & {
           savedVersion: string;
@@ -327,13 +433,19 @@ export function PanoramaProvider({
 
       saves.queue = saves.queue
         .then(save)
+        .then(() => {
+          onSaved?.(true);
+        })
         .catch((error: unknown) => {
+          const message = friendlySaveError(error);
+          const handled = onSaved?.(false, message) === true;
           // Volta ao estado do servidor se alguma escrita falhar.
           void queryClient.invalidateQueries({ queryKey: QUERY_KEY });
+          // Quem chamou já mostrou o erro (ex.: o formulário de ação).
+          if (handled) return;
           toast({
             title: "Alteração não salva",
-            description:
-              error instanceof Error ? error.message : "Tente novamente.",
+            description: message,
             type: "error",
           });
         })
@@ -346,7 +458,10 @@ export function PanoramaProvider({
   );
 
   const mutate = useCallback(
-    (updater: (previous: PanoramaData) => PanoramaData) => {
+    (
+      updater: (previous: PanoramaData) => PanoramaData,
+      onSaved?: SaveCallback,
+    ) => {
       // Dados e versão saem juntos do cache (o render pode estar um passo atrás).
       const current = queryClient.getQueryData<ServerState>(QUERY_KEY);
       const next = { ...updater(current?.data ?? EMPTY_DATA), updatedAt: nowIso() };
@@ -355,7 +470,7 @@ export function PanoramaProvider({
         data: next,
         updatedAt: current?.updatedAt ?? null,
       });
-      persist(next, current?.updatedAt ?? undefined);
+      persist(next, current?.updatedAt ?? undefined, onSaved);
     },
     [queryClient, persist],
   );
@@ -544,7 +659,7 @@ export function PanoramaProvider({
   );
 
   const addAction = useCallback(
-    (input: ActionInput) => {
+    (input: ActionInput, onSaved?: SaveCallback) => {
       const action: Action = {
         id: nextActionId(
           queryClient.getQueryData<ServerState>(QUERY_KEY)?.data?.actions ?? [],
@@ -552,25 +667,31 @@ export function PanoramaProvider({
         ...cleanActionInput(input),
         createdAt: nowIso(),
       };
-      mutate((previous) => ({
-        ...previous,
-        actions: [...previous.actions, action],
-      }));
+      mutate(
+        (previous) => ({
+          ...previous,
+          actions: [...previous.actions, action],
+        }),
+        onSaved,
+      );
       return action;
     },
     [mutate, queryClient],
   );
 
   const updateAction = useCallback(
-    (id: string, input: ActionInput) => {
-      mutate((previous) => ({
-        ...previous,
-        actions: previous.actions.map((action) =>
-          action.id === id
-            ? { ...action, ...cleanActionInput(input) }
-            : action,
-        ),
-      }));
+    (id: string, input: ActionInput, onSaved?: SaveCallback) => {
+      mutate(
+        (previous) => ({
+          ...previous,
+          actions: previous.actions.map((action) =>
+            action.id === id
+              ? { ...action, ...cleanActionInput(input) }
+              : action,
+          ),
+        }),
+        onSaved,
+      );
     },
     [mutate],
   );
@@ -589,6 +710,91 @@ export function PanoramaProvider({
   const removeAction = useCallback(
     (id: string) => removeActions([id]),
     [removeActions],
+  );
+
+  // Exclusões com desfazer: as ações ficam no cache (e no servidor) até a
+  // confirmação, só escondidas da tela. Assim desfazer não recria registros nem
+  // reaproveita IDs, e gravações feitas no meio do caminho continuam válidas.
+  const pendingDeletesRef = useRef(
+    new Map<number, { ids: string[]; timer: ReturnType<typeof setTimeout> }>(),
+  );
+  const pendingDeleteSeqRef = useRef(0);
+  const [hiddenActionIds, setHiddenActionIds] = useState<ReadonlySet<string>>(
+    () => new Set(),
+  );
+
+  const syncHiddenActions = useCallback(() => {
+    const hidden = new Set<string>();
+    for (const pending of pendingDeletesRef.current.values()) {
+      for (const id of pending.ids) hidden.add(id);
+    }
+    setHiddenActionIds(hidden);
+  }, []);
+
+  const commitPendingDelete = useCallback(
+    (token: number) => {
+      const pending = pendingDeletesRef.current.get(token);
+      if (!pending) return;
+      clearTimeout(pending.timer);
+      pendingDeletesRef.current.delete(token);
+      removeActions(pending.ids);
+      syncHiddenActions();
+    },
+    [removeActions, syncHiddenActions],
+  );
+
+  const scheduleRemoveActions = useCallback(
+    (ids: string[]): PendingActionsDelete => {
+      const unique = [...new Set(ids)];
+      pendingDeleteSeqRef.current += 1;
+      const token = pendingDeleteSeqRef.current;
+      pendingDeletesRef.current.set(token, {
+        ids: unique,
+        timer: setTimeout(() => commitPendingDelete(token), UNDO_DELETE_MS),
+      });
+      syncHiddenActions();
+      return {
+        ids: unique,
+        undo: () => {
+          const pending = pendingDeletesRef.current.get(token);
+          if (!pending) return false;
+          clearTimeout(pending.timer);
+          pendingDeletesRef.current.delete(token);
+          syncHiddenActions();
+          return true;
+        },
+        commit: () => commitPendingDelete(token),
+      };
+    },
+    [commitPendingDelete, syncHiddenActions],
+  );
+
+  const flushPendingDeletes = useCallback(() => {
+    for (const token of [...pendingDeletesRef.current.keys()]) {
+      commitPendingDelete(token);
+    }
+  }, [commitPendingDelete]);
+
+  // Saindo da página (ou do app) com exclusões na janela: envia antes de sair.
+  const flushRef = useRef(flushPendingDeletes);
+  useEffect(() => {
+    flushRef.current = flushPendingDeletes;
+  }, [flushPendingDeletes]);
+  useEffect(() => {
+    const flush = () => flushRef.current();
+    window.addEventListener("pagehide", flush);
+    return () => {
+      window.removeEventListener("pagehide", flush);
+      flush();
+    };
+  }, []);
+
+  const visibleActions = useMemo(
+    () =>
+      hiddenActionIds.size === 0
+        ? data.actions
+        : data.actions.filter((action) => !hiddenActionIds.has(action.id)),
+    [data.actions, hiddenActionIds],
   );
 
   const resetAll = useCallback(() => {
@@ -664,7 +870,7 @@ export function PanoramaProvider({
         "Etapas",
         "Observações",
       ],
-      ...(items ?? data.actions).map((action) => [
+      ...(items ?? visibleActions).map((action) => [
         action.id,
         areaById.get(action.areaId) ?? "—",
         processById.get(action.processId) ?? "—",
@@ -672,7 +878,8 @@ export function PanoramaProvider({
         action.action,
         action.responsible,
         action.priority,
-        action.status,
+        // Status exibido: "atrasada" vem do prazo vencido.
+        effectiveActionStatus(action),
         action.startDate,
         action.dueDate,
         `${action.progress}%`,
@@ -686,7 +893,7 @@ export function PanoramaProvider({
       ]),
     ];
     downloadCsv(`panorama-plano-de-acao-${stamp()}.csv`, rows);
-  }, [data.actions, data.areas, data.processes]);
+  }, [data.areas, data.processes, visibleActions]);
 
   const exportAreasCsv = useCallback(() => {
     const rows: (string | number)[][] = [
@@ -705,7 +912,7 @@ export function PanoramaProvider({
     () => ({
       areas: data.areas,
       processes: data.processes,
-      actions: data.actions,
+      actions: visibleActions,
       statuses,
       dimensionsCatalog,
       updatedAt: data.updatedAt,
@@ -727,6 +934,8 @@ export function PanoramaProvider({
       updateAction,
       removeAction,
       removeActions,
+      scheduleRemoveActions,
+      flushPendingDeletes,
       resetAll,
       saveCatalog,
       exportProcessesCsv,
@@ -744,6 +953,7 @@ export function PanoramaProvider({
       exportActionsCsv,
       exportAreasCsv,
       exportProcessesCsv,
+      flushPendingDeletes,
       isSuccess,
       moveArea,
       permissions,
@@ -754,12 +964,14 @@ export function PanoramaProvider({
       reorderAreas,
       resetAll,
       saveCatalog,
+      scheduleRemoveActions,
       setProcessStatus,
       statuses,
       toggleDimension,
       updateAction,
       updateArea,
       updateProcess,
+      visibleActions,
     ],
   );
 

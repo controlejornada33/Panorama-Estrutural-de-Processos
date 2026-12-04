@@ -14,6 +14,10 @@ import { PriorityBadge } from "@/components/panorama/status";
 import { daysUntil, deadlineLabel, formatDate } from "@/lib/panorama/format";
 import { isStepLate, nextStep } from "@/lib/panorama/steps";
 import {
+  effectiveActionStatus,
+  storedActionStatus,
+} from "@/lib/panorama/action-status";
+import {
   ACTION_STATUS_META,
   type Action,
   type ActionStatus,
@@ -22,13 +26,20 @@ import {
 } from "@/lib/panorama/types";
 import { cn } from "@/lib/utils";
 
-/** Ordem das colunas: o fluxo natural de uma ação, com atrasadas antes do fim. */
+/**
+ * Ordem das colunas: o fluxo natural de uma ação, com atrasadas antes do fim.
+ * "Atrasada" vem do prazo vencido: a coluna só recebe cartões pelo status exibido
+ * e não aceita que se solte nada nela (dela, dá para arrastar para as outras).
+ */
 const BOARD_COLUMNS: ActionStatus[] = [
   "pendente",
   "em-andamento",
   "atrasada",
   "concluida",
 ];
+
+/** Coluna que só exibe: "Atrasada" não é um status que se escolhe. */
+const READ_ONLY_COLUMN: ActionStatus = "atrasada";
 
 type Columns = Record<UniqueIdentifier, Action[]>;
 
@@ -37,11 +48,11 @@ function byDueDate(a: Action, b: Action) {
   return (a.dueDate || "9999").localeCompare(b.dueDate || "9999");
 }
 
-function groupByStatus(actions: Action[]): Columns {
+function groupByStatus(actions: Action[], today: string): Columns {
   const columns: Columns = {};
   for (const status of BOARD_COLUMNS) columns[status] = [];
   for (const action of [...actions].sort(byDueDate)) {
-    columns[action.status]?.push(action);
+    columns[effectiveActionStatus(action, today)]?.push(action);
   }
   return columns;
 }
@@ -78,7 +89,7 @@ export function ActionKanban({
   onOpenAction: (action: Action) => void;
   className?: string;
 }) {
-  const grouped = useMemo(() => groupByStatus(actions), [actions]);
+  const grouped = useMemo(() => groupByStatus(actions, today), [actions, today]);
   const actionById = useMemo(
     () => new Map(actions.map((action) => [action.id, action])),
     [actions],
@@ -86,12 +97,23 @@ export function ActionKanban({
   /** Posição dos cartões só durante o arraste; fora dele vale o status salvo. */
   const [draft, setDraft] = useState<Columns | null>(null);
   const draggingRef = useRef(false);
+  /** Arraste em curso: a coluna "Atrasada" avisa que não recebe cartões. */
+  const [dragging, setDragging] = useState(false);
   const columns = draft ?? grouped;
+  // Dica de "arrastar para cá" só para quem consegue mover algum cartão.
+  const canMoveAny = useMemo(() => actions.some(canMove), [actions, canMove]);
 
-  const handleValueChange = useCallback((next: Columns) => {
-    // Ao cancelar/soltar, o componente devolve o valor de antes: só vale no arraste.
-    if (draggingRef.current) setDraft(next);
-  }, []);
+  const handleValueChange = useCallback(
+    (next: Columns) => {
+      // Ao cancelar/soltar, o componente devolve o valor de antes: só vale no arraste.
+      if (!draggingRef.current) return;
+      // Nenhum cartão entra em "Atrasada" pelo arraste (só os que já são de lá).
+      const lateIds = new Set(grouped[READ_ONLY_COLUMN]?.map((action) => action.id));
+      if (next[READ_ONLY_COLUMN]?.some((action) => !lateIds.has(action.id))) return;
+      setDraft(next);
+    },
+    [grouped],
+  );
 
   return (
     <Kanban
@@ -106,17 +128,27 @@ export function ActionKanban({
       onMove={() => {}}
       onDragStart={() => {
         draggingRef.current = true;
+        setDragging(true);
       }}
       onDragCancel={() => {
         draggingRef.current = false;
+        setDragging(false);
         setDraft(null);
       }}
       onDragEnd={(event) => {
         draggingRef.current = false;
+        setDragging(false);
         const action = actionById.get(String(event.active.id));
         const target = draft ? findColumn(draft, event.active.id) : undefined;
         setDraft(null);
-        if (action && target && target !== action.status) onMove(action, target);
+        if (
+          action &&
+          target &&
+          target !== READ_ONLY_COLUMN &&
+          target !== effectiveActionStatus(action, today)
+        ) {
+          onMove(action, target);
+        }
       }}
     >
       <KanbanBoard
@@ -130,13 +162,17 @@ export function ActionKanban({
         {BOARD_COLUMNS.map((status) => {
           const items = columns[status] ?? [];
           const meta = ACTION_STATUS_META[status];
+          const readOnly = status === READ_ONLY_COLUMN;
           return (
             <KanbanColumn
               key={status}
               value={status}
-              className="flex size-auto max-h-[min(70vh,720px)] w-[min(85vw,20rem)] shrink-0 snap-start flex-col gap-0 rounded-xl border-0 bg-muted/60 p-0 ring-1 ring-foreground/8 lg:w-auto lg:min-w-0 lg:flex-1 dark:bg-muted/45"
+              className={cn(
+                "flex size-auto max-h-[min(70vh,720px)] w-[min(85vw,20rem)] shrink-0 snap-start flex-col gap-0 rounded-xl border-0 bg-muted/60 p-0 ring-1 ring-foreground/8 transition-opacity duration-150 ease-out lg:w-auto lg:min-w-0 lg:flex-1 dark:bg-muted/45",
+                readOnly && dragging && "opacity-60",
+              )}
             >
-              <div className="flex items-center gap-2 px-3 pt-3 pb-2">
+              <div className="flex flex-wrap items-center gap-x-2 px-3 pt-3 pb-2">
                 <span
                   aria-hidden="true"
                   className="size-2 rounded-full"
@@ -146,11 +182,22 @@ export function ActionKanban({
                 <span className="ml-auto rounded-full bg-card px-2 py-0.5 text-xs font-semibold text-muted-foreground tabular-nums ring-1 ring-foreground/8">
                   {items.length}
                 </span>
+                {readOnly ? (
+                  <p className="w-full text-xs leading-snug text-muted-foreground">
+                    {dragging
+                      ? "Não recebe cartões: vem do prazo vencido."
+                      : "Pelo prazo vencido. O status salvo aparece em cada cartão."}
+                  </p>
+                ) : null}
               </div>
               <div className="flex min-h-24 flex-col gap-2 overflow-y-auto px-2 pb-2">
                 {items.length === 0 ? (
                   <p className="m-1 flex flex-1 items-center justify-center rounded-lg border border-dashed px-3 py-6 text-center text-xs text-muted-foreground">
-                    Arraste ações para cá
+                    {readOnly
+                      ? "Nenhuma ação com prazo vencido"
+                      : canMoveAny
+                        ? "Arraste ações para cá"
+                        : "Nenhuma ação"}
                   </p>
                 ) : null}
                 {items.map((action) => {
@@ -225,11 +272,14 @@ function ActionKanbanCard({
   const next = nextStep(action.steps);
   const nextLate = next ? isStepLate(next, today) : false;
   const stepsDone = action.steps.filter((step) => step.done).length;
+  const shown = effectiveActionStatus(action, today);
+  // Em "Atrasada", o status salvo some da coluna: mostra no cartão.
+  const stored = shown === "atrasada" ? storedActionStatus(action.status) : null;
 
   return (
     <article
       className={cn(
-        "group/card relative flex flex-col gap-2 overflow-hidden rounded-lg bg-card p-3 text-left ring-1 ring-foreground/10 transition-[box-shadow,transform] duration-150 ease-out",
+        "group/card flex flex-col gap-2 rounded-lg bg-card p-3 text-left ring-1 ring-foreground/10 transition-[box-shadow,transform] duration-150 ease-out",
         "shadow-[0_1px_2px_0_rgb(0_0_0/0.05)] dark:shadow-none",
         movable ? "cursor-grab" : "cursor-pointer",
         "hover:ring-foreground/20",
@@ -237,13 +287,6 @@ function ActionKanbanCard({
           "rotate-[1.5deg] cursor-grabbing shadow-xl ring-primary/40 dark:shadow-[0_12px_32px_-8px_rgb(0_0_0/0.6)]",
       )}
     >
-      {/* Faixa da área: identifica o eixo sem precisar ler. */}
-      <span
-        aria-hidden="true"
-        className="absolute inset-y-0 left-0 w-1"
-        style={{ backgroundColor: area?.color ?? "transparent" }}
-      />
-
       <div className="flex items-center gap-1.5">
         {onOpen ? (
           <button
@@ -261,8 +304,9 @@ function ActionKanbanCard({
         )}
         {movable ? null : (
           <Lock
+            role="img"
             aria-label="Somente visualização"
-            className="size-3 text-muted-foreground"
+            className="size-3 shrink-0 text-muted-foreground"
           />
         )}
         <PriorityBadge priority={action.priority} className="ml-auto" />
@@ -271,8 +315,16 @@ function ActionKanbanCard({
       <p className="line-clamp-3 text-sm leading-snug font-semibold break-words">
         {action.action || action.problem}
       </p>
-      <p className="truncate text-xs text-muted-foreground">
-        {[area?.name, process?.name].filter(Boolean).join(" › ")}
+      {/* Área pelo ponto colorido (eixo) + nome: lê sem depender só da cor. */}
+      <p className="flex min-w-0 items-center gap-1.5 text-xs text-muted-foreground">
+        <span
+          aria-hidden="true"
+          className="size-2 shrink-0 rounded-full"
+          style={{ backgroundColor: area?.color ?? "var(--muted-foreground)" }}
+        />
+        <span className="truncate">
+          {[area?.name, process?.name].filter(Boolean).join(" › ")}
+        </span>
       </p>
 
       <div className="flex items-center gap-2">
@@ -280,13 +332,26 @@ function ActionKanbanCard({
           <span
             className={cn(
               "block h-full rounded-full",
-              ACTION_STATUS_META[action.status].barClass,
+              ACTION_STATUS_META[shown].barClass,
             )}
             style={{ width: `${action.progress}%` }}
           />
         </span>
         <span className="text-xs font-semibold tabular-nums">{action.progress}%</span>
       </div>
+      {stored ? (
+        <p className="flex items-center gap-1.5 text-xs text-muted-foreground">
+          <span
+            aria-hidden="true"
+            className="size-2 shrink-0 rounded-full"
+            style={{ backgroundColor: ACTION_STATUS_META[stored].color }}
+          />
+          Status salvo:{" "}
+          <span className="font-semibold text-foreground">
+            {ACTION_STATUS_META[stored].label}
+          </span>
+        </p>
+      ) : null}
 
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1 text-xs text-muted-foreground">
         <span className="flex min-w-0 max-w-full items-center gap-1">

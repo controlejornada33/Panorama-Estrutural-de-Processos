@@ -16,7 +16,7 @@ import {
   useTable,
 } from "@tanstack/react-table";
 import * as React from "react";
-import { toast } from "sonner";
+import { appToast as toast } from "@/lib/app-toast";
 
 import type {
   CellPosition,
@@ -2196,7 +2196,7 @@ function toastClipboardNotice({ variant, message, paste }: ClipboardNotice) {
   else toast.success(message);
 }
 
-// Sonner's toaster is a live region, and the grid announces this change itself.
+// O toast é uma região viva, e a grade já anuncia esta mudança por conta própria.
 function toastSilently(type: "success" | "info" | "error", message: string) {
   toast[type](React.createElement("span", { "aria-hidden": true }, message));
 }

@@ -1,6 +1,6 @@
 "use client";
 
-import { useState, type FormEvent } from "react";
+import { useRef, useState, type FormEvent } from "react";
 import { CalendarRange, Pencil, Plus, Trash2 } from "lucide-react";
 import {
   AlertDialog,
@@ -51,6 +51,9 @@ export function ShiftsDialog({
   const [name, setName] = useState("");
   const [description, setDescription] = useState("");
   const [error, setError] = useState<string | null>(null);
+  // Só erros de nome (vazio/duplicado) marcam o campo como inválido.
+  const [nameInvalid, setNameInvalid] = useState(false);
+  const nameInputRef = useRef<HTMLInputElement>(null);
   const [saving, setSaving] = useState(false);
   // ID da escala em criação: tentar de novo após uma falha não cria outra.
   const [draftId, setDraftId] = useState(() => uid("shift"));
@@ -61,14 +64,31 @@ export function ShiftsDialog({
     setName(shift?.name ?? "");
     setDescription(shift?.description ?? "");
     setError(null);
+    setNameInvalid(false);
+  }
+
+  /** Lápis: abre a edição no formulário de baixo e leva o foco até ele. */
+  function startEditing(shift: WorkShift) {
+    startForm(shift);
+    requestAnimationFrame(() => {
+      const input = nameInputRef.current;
+      if (!input) return;
+      const reduceMotion = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+      input.scrollIntoView({ block: "nearest", behavior: reduceMotion ? "auto" : "smooth" });
+      input.focus({ preventScroll: true });
+    });
   }
 
   async function handleSubmit(event: FormEvent) {
     event.preventDefault();
     if (saving) return;
     const input = { name: name.trim(), description: description.trim() };
-    if (!input.name) return setError("Informe o nome da escala.");
+    if (!input.name) {
+      setNameInvalid(true);
+      return setError("Informe o nome da escala.");
+    }
     if (isShiftNameTaken(shifts, input.name, editing?.id)) {
+      setNameInvalid(true);
       return setError(`Já existe uma escala chamada "${input.name}".`);
     }
     setSaving(true);
@@ -80,6 +100,7 @@ export function ShiftsDialog({
       });
       startForm(null);
     } catch (reason) {
+      setNameInvalid(false);
       setError(errorMessage(reason));
     } finally {
       setSaving(false);
@@ -105,7 +126,15 @@ export function ShiftsDialog({
     <Dialog
       open={open}
       onOpenChange={(next) => {
-        if (!next) startForm(null);
+        // Fechar não descarta o rascunho de uma escala nova; só sai do modo de
+        // edição (os valores vêm da escala salva) e limpa o erro.
+        if (!next) {
+          if (editing) startForm(null);
+          else {
+            setError(null);
+            setNameInvalid(false);
+          }
+        }
         onOpenChange(next);
       }}
     >
@@ -140,8 +169,9 @@ export function ShiftsDialog({
                   <Button
                     variant="ghost"
                     size="icon-sm"
+                    className="max-sm:size-11"
                     aria-label={`Editar escala ${shift.name}`}
-                    onClick={() => startForm(shift)}
+                    onClick={() => startEditing(shift)}
                   >
                     <Pencil className="size-3.5" />
                   </Button>
@@ -150,7 +180,7 @@ export function ShiftsDialog({
                     size="icon-sm"
                     aria-label={`Excluir escala ${shift.name}`}
                     onClick={() => setDeleting(shift)}
-                    className="text-destructive hover:bg-destructive/10 hover:text-destructive"
+                    className="text-destructive hover:bg-destructive/10 hover:text-destructive max-sm:size-11"
                   >
                     <Trash2 className="size-3.5" />
                   </Button>
@@ -180,14 +210,17 @@ export function ShiftsDialog({
               </Label>
               <Input
                 id="shift-name"
+                ref={nameInputRef}
                 value={name}
                 maxLength={60}
                 onChange={(event) => {
                   setName(event.target.value);
                   setError(null);
+                  setNameInvalid(false);
                 }}
                 placeholder="Ex.: 12x36 noite"
-                aria-invalid={Boolean(error)}
+                aria-invalid={nameInvalid || undefined}
+                aria-describedby={error && nameInvalid ? "shift-form-error" : undefined}
               />
             </div>
             <div className="grid content-start gap-1.5">
@@ -203,6 +236,7 @@ export function ShiftsDialog({
           </div>
           {error ? (
             <p
+              id="shift-form-error"
               role="alert"
               className="rounded-md border border-destructive/30 bg-destructive/5 px-2.5 py-2 text-xs text-destructive"
             >
@@ -247,7 +281,7 @@ export function ShiftsDialog({
             <AlertDialogClose>Cancelar</AlertDialogClose>
             <AlertDialogClose
               onClick={confirmDelete}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
+              render={<Button variant="destructive" />}
             >
               Excluir escala
             </AlertDialogClose>

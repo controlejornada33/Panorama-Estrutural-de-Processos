@@ -22,7 +22,7 @@ export interface SelectFilterOption {
 }
 
 interface SelectFilterProps {
-  /** Nome do campo, usado no rótulo acessível ("Filtrar por status"). */
+  /** Nome do campo, usado no rótulo acessível ("Status: Em andamento"). */
   label: string;
   /** Opção "todos" (sem filtro), exibida também quando nada está escolhido. */
   allLabel: string;
@@ -96,7 +96,7 @@ export function SelectFilter({
       }
     >
       <SelectTrigger
-        aria-label={`Filtrar por ${label.toLowerCase()}`}
+        aria-label={`${label}: ${selected ? selected.label : allLabel}`}
         data-active={selected ? "" : undefined}
         className={cn(
           "bg-card data-active:border-primary/40 data-active:bg-primary/5 data-active:text-primary",

@@ -16,7 +16,7 @@ import {
   alertDialogPopupClassName,
 } from "@/components/ui/modal-styles";
 
-import { Button } from "@/components/ui/button";
+import { Button, buttonVariants } from "@/components/ui/button";
 import { XIcon } from "lucide-react";
 
 function AlertDialog({
@@ -105,7 +105,7 @@ function AlertDialogContent({
             }
           >
             <XIcon />
-            <span className="sr-only">Close</span>
+            <span className="sr-only">Fechar</span>
           </AlertDialogPrimitive.Close>
         )}
       </AlertDialogPrimitive.Popup>
@@ -144,7 +144,7 @@ function AlertDialogFooter({
       {children}
       {showCloseButton && (
         <AlertDialogPrimitive.Close render={<Button variant="outline" />}>
-          Close
+          Fechar
         </AlertDialogPrimitive.Close>
       )}
     </div>
@@ -180,17 +180,32 @@ function AlertDialogDescription({
   );
 }
 
+// Shared button base (focus ring, rounded-lg, 2rem height, press scale) with
+// the outline look spelled out here instead of via `variant: "outline"`, so
+// callers that override `bg-*`/`text-*` (e.g. destructive confirms) still win
+// in both themes through tailwind-merge. When a caller passes its own
+// `render` (e.g. `<Button variant="destructive" />`), that element owns the
+// styling and only the caller's className is forwarded.
+const alertDialogCloseClassName = cn(
+  buttonVariants({ variant: null }),
+  "border-border bg-background shadow-xs hover:bg-muted"
+);
+
 function AlertDialogClose({
   className,
+  render,
   ...props
 }: React.ComponentProps<typeof AlertDialogPrimitive.Close>) {
+  const base = render ? undefined : alertDialogCloseClassName;
   return (
     <AlertDialogPrimitive.Close
       data-slot="alert-dialog-close"
-      className={cn(
-        "inline-flex h-8 shrink-0 items-center justify-center rounded-md border border-border bg-background px-3 text-sm font-medium transition-colors hover:bg-muted",
-        className
-      )}
+      render={render}
+      className={
+        typeof className === "function"
+          ? (state) => cn(base, className(state))
+          : cn(base, className)
+      }
       {...props}
     />
   );

@@ -34,6 +34,7 @@ import {
   pluralize,
   todayISO,
 } from "@/lib/panorama/format";
+import { countByEffectiveStatus } from "@/lib/panorama/action-status";
 import type { Action } from "@/lib/panorama/types";
 import { cn } from "@/lib/utils";
 
@@ -237,11 +238,13 @@ export default function DashboardPage() {
   ).length;
   const deadlines = openWithDeadline.slice(0, DEADLINE_LIMIT);
 
+  // Status exibido: "Atrasada" vem do prazo vencido, como no Plano de Ação.
+  const effectiveCounts = countByEffectiveStatus(actions, today);
   const actionCounts = {
-    pendente: actions.filter((action) => action.status === "pendente").length,
-    andamento: actions.filter((action) => action.status === "em-andamento").length,
-    concluida: actions.filter((action) => action.status === "concluida").length,
-    atrasada: actions.filter((action) => action.status === "atrasada").length,
+    pendente: effectiveCounts.pendente,
+    andamento: effectiveCounts["em-andamento"],
+    concluida: effectiveCounts.concluida,
+    atrasada: effectiveCounts.atrasada,
   };
   const averageProgress = actions.length
     ? Math.round(

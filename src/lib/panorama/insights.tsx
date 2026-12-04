@@ -2,6 +2,7 @@ import type { ReactNode } from "react";
 import { dimensionInfo, statusInfo } from "@/lib/panorama/lookup";
 import { formatPercent, percent, pluralize } from "@/lib/panorama/format";
 import { isStepLate } from "@/lib/panorama/steps";
+import { isActionOverdue } from "@/lib/panorama/action-status";
 import type {
   Action,
   Area,
@@ -135,13 +136,9 @@ export function computeInsights({
     });
   }
 
-  // 2. Ações vencidas (prazo passou ou marcadas como atrasadas).
+  // 2. Ações atrasadas: a mesma regra do filtro ?status=atrasada (prazo vencido).
   const overdue = openActions
-    .filter(
-      (a) =>
-        a.status === "atrasada" ||
-        (a.dueDate && daysBetween(today, a.dueDate) < 0),
-    )
+    .filter((a) => isActionOverdue(a, today))
     .sort((a, b) => (a.dueDate || "").localeCompare(b.dueDate || ""));
   if (overdue.length > 0) {
     const first = overdue[0];

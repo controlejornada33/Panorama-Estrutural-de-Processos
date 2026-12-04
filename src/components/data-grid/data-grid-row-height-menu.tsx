@@ -29,28 +29,28 @@ interface RowHeightOption {
 
 const rowHeights = [
   {
-    label: "Baixa",
+    label: "Compacta",
     value: "short",
     icon: (props) => (
       <MinusIcon {...props} />
     ),
   },
   {
-    label: "Média",
+    label: "Normal",
     value: "medium",
     icon: (props) => (
       <EqualIcon {...props} />
     ),
   },
   {
-    label: "Alta",
+    label: "Confortável",
     value: "tall",
     icon: (props) => (
       <AlignVerticalSpaceAroundIcon {...props} />
     ),
   },
   {
-    label: "Extra alta",
+    label: "Ampla",
     value: "extra-tall",
     icon: (props) => (
       <ChevronsDownUpIcon {...props} />
@@ -87,7 +87,7 @@ export function DataGridRowHeightMenu<TData extends RowData>({
             disabled={disabled}
           >
             <SelectTrigger
-              aria-label="Altura da linha"
+              aria-label={`Altura da linha: ${selectedRowHeight.label}`}
               title="Altura da linha"
               className="border-border bg-background hover:bg-muted aria-expanded:bg-muted dark:border-input [&_svg:nth-child(2)]:hidden"
             >

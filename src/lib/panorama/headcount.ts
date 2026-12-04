@@ -20,6 +20,9 @@ export type HeadcountData = {
 
 export const MAX_PEOPLE = 99_999;
 
+/** Tamanho do maior valor formatado em pt-BR ("99.999"), para o `maxLength` do campo. */
+export const MAX_PEOPLE_INPUT_LENGTH = MAX_PEOPLE.toLocaleString("pt-BR").length;
+
 // ----------------------------------------------------------------- validação
 
 const peopleSchema = z.number().int().min(0).max(MAX_PEOPLE);
@@ -53,6 +56,7 @@ export const workShiftCreateSchema = workShiftInputSchema.extend({
   id: z.string().min(1).max(100).optional(),
 });
 
+/** Sem acentos, minúsculo e aparado: compara nomes e serve para busca. */
 export function normalizeName(value: string) {
   return value
     .trim()
@@ -68,12 +72,15 @@ export function isShiftNameTaken(shifts: WorkShift[], name: string, exceptId?: s
   );
 }
 
-/** Texto digitado na grade → número; vazio = `null`; inválido = `undefined`. */
+/**
+ * Texto digitado na grade → número; vazio = `null`; inválido = `undefined`.
+ * Aceita "." como separador de milhar em grupos válidos ("1.000").
+ */
 export function parsePeople(text: string): number | null | undefined {
   const trimmed = text.trim();
   if (!trimmed) return null;
-  if (!/^\d+$/.test(trimmed)) return undefined;
-  const value = Number(trimmed);
+  if (!/^(\d+|\d{1,3}(\.\d{3})+)$/.test(trimmed)) return undefined;
+  const value = Number(trimmed.replaceAll(".", ""));
   return value <= MAX_PEOPLE ? value : undefined;
 }
 

@@ -4,6 +4,7 @@ import * as React from "react";
 import { Toast as ToastPrimitive } from "@base-ui/react/toast";
 import { cn } from "cn";
 import { XIcon } from "lucide-react";
+import { setAppToastSink } from "@/lib/app-toast";
 
 export type ToastVariant = "info" | "success" | "error";
 
@@ -65,6 +66,9 @@ function ToastViewport() {
                     {toast.description}
                   </ToastPrimitive.Description>
                 ) : null}
+                {actionProps ? (
+                  <ToastPrimitive.Action className="mt-1.5 self-start rounded-md border border-current/25 px-2.5 py-1 text-xs font-semibold transition-colors hover:bg-black/5 focus-visible:ring-2 focus-visible:ring-ring/50 focus-visible:outline-none" />
+                ) : null}
               </ToastPrimitive.Content>
 
               <ToastPrimitive.Close
@@ -92,8 +96,8 @@ export function ToastProvider({
 
   const value = React.useMemo<ToastContextValue>(
     () => ({
-      toast: (input: ToastInput) =>
-        toastManager.add({
+      toast: (input: ToastInput) => {
+        const id: string = toastManager.add({
           title: input.title,
           description: input.description,
           type: input.type ?? "info",
@@ -102,14 +106,23 @@ export function ToastProvider({
             ? {
                 actionProps: {
                   children: input.action.label,
-                  onClick: input.action.onClick,
+                  // A ação resolve o aviso: fecha depois de executar.
+                  onClick: () => {
+                    input.action?.onClick?.();
+                    toastManager.close(id);
+                  },
                 },
               }
             : {}),
-        }),
+        });
+        return id;
+      },
     }),
     [toastManager],
   );
+
+  // Avisos de fora da árvore React (grade de dados) saem por aqui também.
+  React.useEffect(() => setAppToastSink(value.toast), [value]);
 
   return (
     <ToastPrimitive.Provider

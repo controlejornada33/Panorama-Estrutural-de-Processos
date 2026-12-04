@@ -41,6 +41,7 @@ import { Textarea } from "@/components/ui/textarea";
 import { IconPicker } from "@/components/panorama/icon-picker";
 import { ActionStatusBadge, StatusIcon } from "@/components/panorama/status";
 import { getIcon } from "@/lib/panorama/icons";
+import { effectiveActionStatus } from "@/lib/panorama/action-status";
 import { usePanorama } from "@/lib/panorama/store";
 import type { Action, Process } from "@/lib/panorama/types";
 import { cn } from "@/lib/utils";
@@ -577,7 +578,7 @@ export function ProcessDialog({
                         <span className="min-w-0 flex-1 truncate">
                           {action.action || action.problem}
                         </span>
-                        <ActionStatusBadge status={action.status} />
+                        <ActionStatusBadge status={effectiveActionStatus(action)} />
                       </button>
                     </li>
                   ))}

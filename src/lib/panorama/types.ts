@@ -269,6 +269,11 @@ export const ACTION_STATUS_META: Record<
   },
 };
 
+/**
+ * Todos os status exibíveis. "atrasada" é derivado do prazo (`effectiveActionStatus`)
+ * e não é mais gravado; continua aqui para filtros, selos e para o servidor aceitar
+ * registros antigos. Para o que o usuário escolhe, use `MANUAL_ACTION_STATUSES`.
+ */
 export const ACTION_STATUSES: ActionStatus[] = [
   "pendente",
   "em-andamento",

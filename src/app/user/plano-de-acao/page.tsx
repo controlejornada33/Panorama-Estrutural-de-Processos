@@ -2,7 +2,9 @@
 
 import {
   useCallback,
+  useEffect,
   useMemo,
+  useRef,
   useState,
   useSyncExternalStore,
 } from "react";
@@ -10,7 +12,11 @@ import { useSearchParams } from "next/navigation";
 import { cn } from "cn";
 import type { ColumnDef } from "@tanstack/react-table";
 import {
+  Eye,
   FileSpreadsheet,
+  Keyboard,
+  List,
+  Lock,
   Pencil,
   SquareKanban,
   Table2,
@@ -26,19 +32,10 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
-  AlertDialog,
-  AlertDialogClose,
-  AlertDialogContent,
-  AlertDialogDescription,
-  AlertDialogHeader,
-  AlertDialogTitle,
-} from "@/components/ui/alert-dialog";
-import {
   DropdownMenuItem,
   DropdownMenuSeparator,
 } from "@/components/ui/dropdown-menu";
 import { Input } from "@/components/ui/input";
-import { Status, StatusIndicator, StatusLabel } from "@/components/ui/status";
 import { useToast } from "@/components/ui/toast";
 import { DataGrid } from "@/components/data-grid/data-grid";
 import { DataGridKeyboardShortcuts } from "@/components/data-grid/data-grid-keyboard-shortcuts";
@@ -55,8 +52,17 @@ import { ActionKanban } from "@/components/panorama/action-kanban";
 import { ActionDialog } from "@/components/panorama/action-dialog";
 import { StepsAlert } from "@/components/panorama/steps-alert";
 import { FacetedFilter } from "@/components/panorama/faceted-filter";
-import { SelectFilter } from "@/components/panorama/select-filter";
-import { usePanorama } from "@/lib/panorama/store";
+import {
+  PlanLoadError,
+  PlanSkeleton,
+  usePanoramaLoadState,
+} from "@/components/panorama/plano/plan-states";
+import { StatusSummary } from "@/components/panorama/plano/status-summary";
+import {
+  DeleteActionsDialog,
+  type DeleteRequest,
+} from "@/components/panorama/plano/delete-actions-dialog";
+import { UNDO_DELETE_MS, usePanorama } from "@/lib/panorama/store";
 import { formatDate, todayISO } from "@/lib/panorama/format";
 import {
   applySteps,
@@ -69,6 +75,13 @@ import {
   type StepFilter,
 } from "@/lib/panorama/steps";
 import { exportActionsXlsx } from "@/lib/panorama/export-xlsx";
+import {
+  countByEffectiveStatus,
+  effectiveActionStatus,
+  isActionOverdue,
+  isManualActionStatus,
+  storedActionStatus,
+} from "@/lib/panorama/action-status";
 import type { DataChangeDetails } from "@/lib/data-grid-types";
 import {
   ACTION_PRIORITIES,
@@ -79,9 +92,18 @@ import {
   type ActionInput,
   type ActionPriority,
   type ActionStatus,
+  type Area,
+  type Process,
 } from "@/lib/panorama/types";
 
-type ActionDialogState = { action: Action | null } | null;
+/**
+ * Formulário aberto. Em "Nova ação", `defaults` guarda a área/o processo do filtro
+ * no momento em que foi aberto (mudar o filtro depois não troca o formulário).
+ */
+type ActionDialogState = {
+  action: Action | null;
+  defaults?: { areaId?: string; processId?: string };
+} | null;
 
 /** Visão do plano: grade (padrão) ou quadro por status. Fica salva no navegador. */
 type PlanView = "grade" | "quadro";
@@ -123,12 +145,32 @@ function usePlanView() {
   );
 }
 
+// "grade" é tabela a partir de lg e lista de cartões abaixo disso: o rótulo
+// acompanha o que aparece na tela.
 const VIEW_OPTIONS = [
-  { value: "grade", label: "Tabela", icon: Table2 },
-  { value: "quadro", label: "Quadro", icon: SquareKanban },
-] as const satisfies readonly { value: PlanView; label: string; icon: LucideIcon }[];
+  {
+    value: "grade",
+    label: "Tabela",
+    icon: Table2,
+    mobileLabel: "Lista",
+    mobileIcon: List,
+  },
+  {
+    value: "quadro",
+    label: "Quadro",
+    icon: SquareKanban,
+    mobileLabel: "Quadro",
+    mobileIcon: SquareKanban,
+  },
+] as const satisfies readonly {
+  value: PlanView;
+  label: string;
+  icon: LucideIcon;
+  mobileLabel: string;
+  mobileIcon: LucideIcon;
+}[];
 
-/** Alternador Tabela | Quadro (controle segmentado). */
+/** Alternador Lista/Tabela | Quadro (controle segmentado). */
 function ViewSwitch({
   value,
   onValueChange,
@@ -147,7 +189,7 @@ function ViewSwitch({
         className,
       )}
     >
-      {VIEW_OPTIONS.map(({ value: option, label, icon: Icon }) => {
+      {VIEW_OPTIONS.map(({ value: option, label, icon: Icon, mobileLabel, mobileIcon: MobileIcon }) => {
         const active = value === option;
         return (
           <button
@@ -162,8 +204,10 @@ function ViewSwitch({
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
-            <Icon aria-hidden="true" className="size-4" />
-            {label}
+            <MobileIcon aria-hidden="true" className="size-4 lg:hidden" />
+            <Icon aria-hidden="true" className="size-4 max-lg:hidden" />
+            <span className="lg:hidden">{mobileLabel}</span>
+            <span className="max-lg:hidden">{label}</span>
           </button>
         );
       })}
@@ -185,7 +229,7 @@ const REQUIRED_FIELD_LABELS: Record<
   string
 > = {
   areaId: "Área",
-  processId: "Processo relacionado",
+  processId: "Processo",
   problem: "Problema / oportunidade",
   action: "Ação proposta",
   responsible: "Responsável",
@@ -207,7 +251,8 @@ function toActionInput(action: Action): ActionInput {
     action: action.action,
     responsible: action.responsible,
     priority: action.priority,
-    status: action.status,
+    // "Atrasada" vem do prazo e nunca é gravada (legado vira "em andamento").
+    status: storedActionStatus(action.status),
     startDate: action.startDate,
     dueDate: action.dueDate,
     progress: Math.min(100, Math.max(0, Math.round(action.progress || 0))),
@@ -226,31 +271,67 @@ function getSelectedActions(
     .filter((action): action is Action => action !== undefined);
 }
 
-const STATUS_FILTER_OPTIONS = ACTION_STATUSES.map((status) => ({
-  value: status,
-  label: ACTION_STATUS_META[status].label,
-  color: ACTION_STATUS_META[status].color,
-}));
-
+// Cores do tema (mesmos sinais dos alertas de etapa), não hex fixos.
 const STEP_FILTER_META: Record<StepFilter, { label: string; color: string }> = {
-  vencidas: { label: "Com etapa vencida", color: "#dc2626" },
-  "a-vencer": { label: `Com etapa a vencer (${DUE_SOON_DAYS} dias)`, color: "#f59e0b" },
-  "em-aberto": { label: "Com etapa em aberto", color: "#0ea5e9" },
-  "sem-etapas": { label: "Sem etapas", color: "#94a3b8" },
+  vencidas: { label: "Com etapa vencida", color: "var(--destructive)" },
+  "a-vencer": {
+    label: `Com etapa a vencer (${DUE_SOON_DAYS} dias)`,
+    color: "var(--warning)",
+  },
+  "em-aberto": { label: "Com etapa em aberto", color: "var(--info)" },
+  "sem-etapas": { label: "Sem etapas", color: "var(--muted-foreground)" },
 };
 
-const PRIORITY_FILTER_OPTIONS = ACTION_PRIORITIES.map((priority) => ({
-  value: priority,
-  label: PRIORITY_META[priority].label,
-  color: PRIORITY_META[priority].color,
-  icon: PRIORITY_ICONS[priority],
-}));
+/** ?status= da URL, se for um status de ação válido; senão sem filtro. */
+function getStatusFromParam(value: string | null): ActionStatus[] {
+  return ACTION_STATUSES.filter((status) => status === value);
+}
 
-/** ?status= da URL, se for um status de ação válido; senão "todos". */
-function getStatusFromParam(value: string | null): "todos" | ActionStatus {
-  return ACTION_STATUSES.includes(value as ActionStatus)
-    ? (value as ActionStatus)
-    : "todos";
+/** Em aberto primeiro, pelo prazo mais próximo; concluídas no fim (como os cartões). */
+function compareByUrgency(a: Action, b: Action) {
+  const doneA = a.status === "concluida";
+  const doneB = b.status === "concluida";
+  if (doneA !== doneB) return doneA ? 1 : -1;
+  // Sem prazo vai depois das que têm; empate pelo ID.
+  return (
+    (a.dueDate || "9999").localeCompare(b.dueDate || "9999") ||
+    a.id.localeCompare(b.id, undefined, { numeric: true })
+  );
+}
+
+/** Altura da grade pela janela (menos cabeçalho, resumo e filtros acima dela). */
+const GRID_OFFSET_PX = 340;
+const GRID_MIN_HEIGHT_PX = 360;
+
+function subscribeResize(onChange: () => void) {
+  window.addEventListener("resize", onChange);
+  return () => window.removeEventListener("resize", onChange);
+}
+
+function useGridHeight() {
+  return useSyncExternalStore(
+    subscribeResize,
+    () => Math.max(GRID_MIN_HEIGHT_PX, window.innerHeight - GRID_OFFSET_PX),
+    () => 600,
+  );
+}
+
+/**
+ * Ordenar / Altura / Colunas ficam subordinados aos filtros: gatilhos sem
+ * borda nem fundo (ghost), em texto secundário, dentro do grupo "Exibição".
+ */
+const SUBTLE_TRIGGERS = [
+  "[&_[data-slot=button]]:border-transparent [&_[data-slot=button]]:bg-transparent [&_[data-slot=button]]:shadow-none [&_[data-slot=button]]:text-muted-foreground",
+  "[&_[data-slot=button]:hover]:bg-muted [&_[data-slot=button]:hover]:text-foreground",
+  "[&_[data-slot=select-trigger]]:border-transparent [&_[data-slot=select-trigger]]:bg-transparent [&_[data-slot=select-trigger]]:shadow-none",
+  "[&_[data-slot=select-trigger]:hover]:bg-muted",
+].join(" ");
+
+/** Abre o diálogo de atalhos da grade (o mesmo Ctrl+/ que ele escuta na janela). */
+function openShortcutsDialog() {
+  window.dispatchEvent(
+    new KeyboardEvent("keydown", { key: "/", ctrlKey: true, bubbles: true }),
+  );
 }
 
 /** ?etapas= da URL, se for uma situação válida; senão sem filtro. */
@@ -261,6 +342,121 @@ function getStepFilterFromParam(value: string | null): StepFilter[] {
 /** Valor de um filtro vindo da URL (?area= / ?process=); vazio = todos. */
 function getAreaFilterFromParam(value: string | null): string[] {
   return value && value !== "todas" && value !== "todos" ? [value] : [];
+}
+
+/** Filtros da lista; cada um pode esconder uma ação. */
+type PlanFilterKey = "search" | "area" | "process" | "status" | "priority" | "steps";
+
+type PlanFilters = {
+  term: string;
+  areas: string[];
+  processes: string[];
+  statuses: ActionStatus[];
+  priorities: ActionPriority[];
+  steps: StepFilter[];
+};
+
+/** Busca: ID, textos, responsáveis (da ação e das etapas), área e processo. */
+function matchesSearch(
+  action: Action,
+  term: string,
+  areaById: Map<string, Area>,
+  processById: Map<string, Process>,
+) {
+  if (!term) return true;
+  return [
+    action.id,
+    action.problem,
+    action.action,
+    action.responsible,
+    ...action.steps.flatMap((step) => [step.title, step.responsible]),
+    areaById.get(action.areaId)?.name ?? "",
+    processById.get(action.processId)?.name ?? "",
+  ]
+    .join(" ")
+    .toLowerCase()
+    .includes(term);
+}
+
+/** Filtros que escondem a ação (lista vazia = ela aparece). */
+function filtersHiding(
+  action: Action,
+  filters: PlanFilters,
+  today: string,
+  areaById: Map<string, Area>,
+  processById: Map<string, Process>,
+): PlanFilterKey[] {
+  const hiding: PlanFilterKey[] = [];
+  if (filters.areas.length > 0 && !filters.areas.includes(action.areaId)) {
+    hiding.push("area");
+  }
+  if (filters.processes.length > 0 && !filters.processes.includes(action.processId)) {
+    hiding.push("process");
+  }
+  if (
+    filters.statuses.length > 0 &&
+    !filters.statuses.includes(effectiveActionStatus(action, today))
+  ) {
+    hiding.push("status");
+  }
+  if (filters.priorities.length > 0 && !filters.priorities.includes(action.priority)) {
+    hiding.push("priority");
+  }
+  if (
+    filters.steps.length > 0 &&
+    !filters.steps.some((filter) => matchesStepFilter(action, filter, today))
+  ) {
+    hiding.push("steps");
+  }
+  if (!matchesSearch(action, filters.term, areaById, processById)) {
+    hiding.push("search");
+  }
+  return hiding;
+}
+
+/** Realce de "Ver ação": tinta da cor primária que se desfaz. */
+const REVEAL_HIGHLIGHT_MS = 1500;
+/** Quanto esperar a ação chegar do servidor antes de desistir de mostrá-la. */
+const REVEAL_WAIT_MS = 10_000;
+/** Quadros para a lista/grade desenhar a ação antes de desistir. */
+const REVEAL_MAX_FRAMES = 30;
+
+function prefersReducedMotion() {
+  return window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+}
+
+/**
+ * Realça os elementos por ~1.5s: a tinta primária segura um instante e some com
+ * a curva `--ease-out`. É só cor (sem deslocamento), então vale também com
+ * movimento reduzido.
+ */
+function flashHighlight(elements: HTMLElement[]) {
+  const root = getComputedStyle(document.documentElement);
+  const primary = root.getPropertyValue("--primary").trim() || "currentColor";
+  const easing = root.getPropertyValue("--ease-out").trim() || "ease-out";
+  for (const element of elements) {
+    const base = getComputedStyle(element).backgroundColor;
+    const tint = `color-mix(in oklab, ${primary} 14%, ${base})`;
+    element.animate(
+      [
+        { backgroundColor: tint },
+        { backgroundColor: tint, offset: 0.35, easing },
+        { backgroundColor: base },
+      ],
+      { duration: REVEAL_HIGHLIGHT_MS },
+    );
+  }
+}
+
+/** Item visível (cartão da lista ou do quadro) que mostra a ação `id`. */
+function findActionItem(container: HTMLElement, id: string) {
+  return [...container.querySelectorAll<HTMLElement>("li, article")].find(
+    (item) =>
+      item.offsetParent !== null &&
+      [...item.querySelectorAll<HTMLElement>("span, button")].some(
+        (node) => node.childElementCount === 0 && node.textContent?.trim() === id,
+      ),
+  );
 }
 
 function countBy<T>(items: T[], getKey: (item: T) => string) {
@@ -277,11 +473,14 @@ export default function PlanoDeAcaoPage() {
     areas,
     processes,
     actions,
-    removeActions,
+    hydrated,
+    scheduleRemoveActions,
     updateAction,
     permissions,
     canEditProcess,
   } = usePanorama();
+  const loadState = usePanoramaLoadState();
+  const gridHeight = useGridHeight();
   const canCreateAction =
     permissions.action.create && processes.some((item) => canEditProcess(item.id));
 
@@ -301,8 +500,8 @@ export default function PlanoDeAcaoPage() {
   const [processFilter, setProcessFilter] = useState<string[]>(() =>
     getAreaFilterFromParam(requestedProcess),
   );
-  const [statusFilter, setStatusFilter] = useState<"todos" | ActionStatus>(
-    () => getStatusFromParam(requestedStatus),
+  const [statusFilter, setStatusFilter] = useState<ActionStatus[]>(() =>
+    getStatusFromParam(requestedStatus),
   );
   // Situação das etapas: a ação aparece se atender a qualquer uma das marcadas.
   const [stepFilter, setStepFilter] = useState<StepFilter[]>(() =>
@@ -319,13 +518,11 @@ export default function PlanoDeAcaoPage() {
     setStatusFilter(getStatusFromParam(requestedStatus));
     setStepFilter(getStepFilterFromParam(requestedSteps));
   }
-  const [priorityFilter, setPriorityFilter] = useState<
-    "todas" | ActionPriority
-  >("todas");
+  const [priorityFilter, setPriorityFilter] = useState<ActionPriority[]>([]);
   // Só no celular: os filtros começam recolhidos.
   const [filtersOpen, setFiltersOpen] = useState(false);
   const [dialog, setDialog] = useState<ActionDialogState>(null);
-  const [deleteTargets, setDeleteTargets] = useState<Action[]>([]);
+  const [deleteRequest, setDeleteRequest] = useState<DeleteRequest | null>(null);
   // Incrementado quando uma edição é revertida: gera um novo array de dados
   // para a grade descartar a cópia local (com o campo vazio) e reexibir o salvo.
   const [gridRevision, setGridRevision] = useState(0);
@@ -343,16 +540,86 @@ export default function PlanoDeAcaoPage() {
     [actions],
   );
 
-  const concluded = actions.filter(
-    (action) => action.status === "concluida",
-  ).length;
-  const inProgress = actions.filter(
-    (action) => action.status === "em-andamento",
-  ).length;
-  const late = actions.filter((action) => action.status === "atrasada").length;
-  const pending = actions.filter(
-    (action) => action.status === "pendente",
-  ).length;
+  // "Ver ação" (toast de sucesso do formulário): `ready` = filtros já ajustados.
+  const [reveal, setReveal] = useState<{ id: string; ready: boolean } | null>(null);
+  // A ação pode ainda não ter chegado ao cache: espera a próxima renderização com ela.
+  const revealTarget = reveal && !reveal.ready ? actionById.get(reveal.id) : undefined;
+  if (reveal && revealTarget) {
+    // Limpa só os filtros que a escondem (ajuste durante a renderização).
+    const hiding = filtersHiding(
+      revealTarget,
+      {
+        term: search.trim().toLowerCase(),
+        areas: areaFilter,
+        processes: processFilter,
+        statuses: statusFilter,
+        priorities: priorityFilter,
+        steps: stepFilter,
+      },
+      todayISO(),
+      areaById,
+      processById,
+    );
+    if (hiding.includes("search")) setSearch("");
+    if (hiding.includes("area")) setAreaFilter([]);
+    if (hiding.includes("process")) setProcessFilter([]);
+    if (hiding.includes("status")) setStatusFilter([]);
+    if (hiding.includes("priority")) setPriorityFilter([]);
+    if (hiding.includes("steps")) setStepFilter([]);
+    setReveal({ id: reveal.id, ready: true });
+  }
+
+  // Ação ainda fora do cache: desiste após um tempo (pode ter sido excluída).
+  useEffect(() => {
+    if (!reveal || reveal.ready) return;
+    const timer = setTimeout(() => {
+      setReveal(null);
+      toast({
+        title: `Ação ${reveal.id} não encontrada`,
+        description:
+          "Ela pode ter sido excluída ou movida para um processo fora do seu acesso.",
+        type: "info",
+      });
+    }, REVEAL_WAIT_MS);
+    return () => clearTimeout(timer);
+  }, [reveal, toast]);
+
+  // Ações atuais para callbacks chamados depois (ex.: o toast do formulário).
+  const actionByIdRef = useRef(actionById);
+  useEffect(() => {
+    actionByIdRef.current = actionById;
+  }, [actionById]);
+
+  /** Reabre o formulário com o rascunho que não foi salvo. */
+  const reopenDialog = useCallback((action: Action | null) => {
+    setDialog({
+      action: action ? (actionByIdRef.current.get(action.id) ?? action) : null,
+    });
+  }, []);
+
+  const viewAction = useCallback((id: string) => {
+    setReveal({ id, ready: false });
+  }, []);
+
+  // Contadores pelo status exibido: "Atrasada" = prazo vencido e não concluída.
+  const statusCounts = countByEffectiveStatus(actions, todayISO());
+
+  const statusOptions = ACTION_STATUSES.map((status) => ({
+    value: status,
+    label: ACTION_STATUS_META[status].label,
+    color: ACTION_STATUS_META[status].color,
+    count: statusCounts[status],
+  }));
+
+  const priorityOptions = useMemo(() => {
+    const counts = countBy(actions, (action) => action.priority);
+    return ACTION_PRIORITIES.map((priority) => ({
+      value: priority,
+      label: PRIORITY_META[priority].label,
+      color: PRIORITY_META[priority].color,
+      count: counts.get(priority) ?? 0,
+    }));
+  }, [actions]);
 
   const areaOptions = useMemo(() => {
     const counts = countBy(actions, (action) => action.areaId);
@@ -393,45 +660,21 @@ export default function PlanoDeAcaoPage() {
     const today = todayISO();
     const term = search.trim().toLowerCase();
 
-    return actions.filter((action) => {
-      if (areaFilter.length > 0 && !areaFilter.includes(action.areaId)) {
-        return false;
-      }
-      if (
-        processFilter.length > 0 &&
-        !processFilter.includes(action.processId)
-      ) {
-        return false;
-      }
-      if (statusFilter !== "todos" && action.status !== statusFilter) {
-        return false;
-      }
-      if (priorityFilter !== "todas" && action.priority !== priorityFilter) {
-        return false;
-      }
-      if (
-        stepFilter.length > 0 &&
-        !stepFilter.some((filter) => matchesStepFilter(action, filter, today))
-      ) {
-        return false;
-      }
-      if (!term) return true;
-
-      const areaName = areaById.get(action.areaId)?.name ?? "";
-      const processName = processById.get(action.processId)?.name ?? "";
-      return [
-        action.id,
-        action.problem,
-        action.action,
-        action.responsible,
-        ...action.steps.flatMap((step) => [step.title, step.responsible]),
-        areaName,
-        processName,
-      ]
-        .join(" ")
-        .toLowerCase()
-        .includes(term);
-    });
+    const filters: PlanFilters = {
+      term,
+      areas: areaFilter,
+      processes: processFilter,
+      statuses: statusFilter,
+      priorities: priorityFilter,
+      steps: stepFilter,
+    };
+    const matches = actions.filter(
+      (action) =>
+        filtersHiding(action, filters, today, areaById, processById).length === 0,
+    );
+    // Ordem padrão = urgência (igual aos cartões e ao quadro); o menu Ordenar
+    // da grade continua podendo reordenar.
+    return matches.sort(compareByUrgency);
   }, [
     actions,
     areaById,
@@ -449,8 +692,8 @@ export default function PlanoDeAcaoPage() {
   const panelFilterCount = [
     areaFilter.length > 0,
     processFilter.length > 0,
-    statusFilter !== "todos",
-    priorityFilter !== "todas",
+    statusFilter.length > 0,
+    priorityFilter.length > 0,
     stepFilter.length > 0,
   ].filter(Boolean).length;
 
@@ -458,8 +701,8 @@ export default function PlanoDeAcaoPage() {
     search.trim() !== "" ||
     areaFilter.length > 0 ||
     processFilter.length > 0 ||
-    statusFilter !== "todos" ||
-    priorityFilter !== "todas" ||
+    statusFilter.length > 0 ||
+    priorityFilter.length > 0 ||
     stepFilter.length > 0;
 
   const handleExport = useCallback(
@@ -504,6 +747,10 @@ export default function PlanoDeAcaoPage() {
         }
 
         const input = toActionInput(next);
+        // "Atrasada" não se escolhe (ex.: colada na grade): mantém o status salvo.
+        if (next.status === "atrasada") {
+          input.status = storedActionStatus(current.status);
+        }
 
         // Campos obrigatórios nunca podem ficar vazios: se a edição (digitação,
         // Delete, recortar, colar ou desfazer) os esvaziar, volta o valor salvo.
@@ -627,6 +874,18 @@ export default function PlanoDeAcaoPage() {
     [canEditProcess, permissions.action.update],
   );
 
+  /** Separa o que pode ser excluído do que é de processo só de visualização. */
+  const requestDelete = useCallback(
+    (targets: Action[]) => {
+      if (targets.length === 0) return;
+      setDeleteRequest({
+        deletable: targets.filter((item) => canEditProcess(item.processId)),
+        blocked: targets.filter((item) => !canEditProcess(item.processId)),
+      });
+    },
+    [canEditProcess],
+  );
+
   /** Quadro: soltar o cartão em outra coluna muda o status, com as regras da grade. */
   const handleMoveStatus = useCallback(
     (action: Action, status: ActionStatus) => {
@@ -637,6 +896,9 @@ export default function PlanoDeAcaoPage() {
         deny(`A ação ${action.id} é de um processo que você só pode visualizar.`);
         return;
       }
+
+      // "Atrasada" vem do prazo: a coluna não aceita cartões.
+      if (!isManualActionStatus(status)) return;
 
       const input = toActionInput(action);
       input.status = status;
@@ -666,7 +928,19 @@ export default function PlanoDeAcaoPage() {
         input.progress = 100;
       }
 
-      updateAction(action.id, input);
+      if (
+        input.status !== storedActionStatus(action.status) ||
+        input.progress !== action.progress
+      ) {
+        updateAction(action.id, input);
+      }
+      // Prazo vencido: o cartão continua em "Atrasada" com o novo status salvo.
+      if (isActionOverdue(input)) {
+        toast({
+          title: `Ação ${action.id} continua atrasada`,
+          description: `O status salvo agora é "${ACTION_STATUS_META[status].label}". Ela sai de "Atrasada" quando for concluída ou o prazo for ajustado.`,
+        });
+      }
     },
     [canMoveAction, toast, updateAction],
   );
@@ -681,20 +955,37 @@ export default function PlanoDeAcaoPage() {
         size: 92,
         minSize: 80,
         meta: { label: "ID" },
-        cell: ({ row }) => (
-          <button
-            type="button"
-            data-slot="data-grid-cell-content"
-            title={`Editar ação ${row.original.id}`}
-            onClick={(event) => {
-              event.stopPropagation();
-              setDialog({ action: row.original });
-            }}
-            className="rounded text-xs font-bold text-primary outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50"
-          >
-            {row.original.id}
-          </button>
-        ),
+        cell: ({ row }) => {
+          // Só visualização: cadeado e ID esmaecido antes de tentar editar.
+          const editable = canMoveAction(row.original);
+          return (
+            <button
+              type="button"
+              data-slot="data-grid-cell-content"
+              title={
+                editable
+                  ? `Editar ação ${row.original.id}`
+                  : `Ver ação ${row.original.id} (só visualização)`
+              }
+              onClick={(event) => {
+                event.stopPropagation();
+                setDialog({ action: row.original });
+              }}
+              className={cn(
+                "inline-flex items-center gap-1 rounded text-xs font-bold outline-none hover:underline focus-visible:ring-2 focus-visible:ring-ring/50",
+                editable ? "text-primary" : "text-muted-foreground",
+              )}
+            >
+              {editable ? null : (
+                <Lock aria-hidden="true" className="size-3 shrink-0" />
+              )}
+              {row.original.id}
+              {editable ? null : (
+                <span className="sr-only"> (só visualização)</span>
+              )}
+            </button>
+          );
+        },
       },
       {
         id: "problem",
@@ -724,11 +1015,11 @@ export default function PlanoDeAcaoPage() {
       {
         id: "processId",
         accessorKey: "processId",
-        header: "Processo relacionado",
+        header: "Processo",
         size: 220,
         minSize: 150,
         meta: {
-          label: "Processo relacionado",
+          label: "Processo",
           variant: "select",
           options: processes.map((process) => ({
             label: process.name,
@@ -786,7 +1077,9 @@ export default function PlanoDeAcaoPage() {
       },
       {
         id: "status",
-        accessorKey: "status",
+        // Mostra o status exibido (prazo vencido = "Atrasada"); a edição grava
+        // em `status` o que for escolhido, e só os status manuais são oferecidos.
+        accessorFn: (action) => effectiveActionStatus(action),
         header: "Status",
         size: 130,
         minSize: 110,
@@ -798,6 +1091,7 @@ export default function PlanoDeAcaoPage() {
             value: status,
             color: ACTION_STATUS_META[status].color,
           })),
+          filterOption: (option) => isManualActionStatus(option.value),
         },
       },
       {
@@ -812,11 +1106,11 @@ export default function PlanoDeAcaoPage() {
       {
         id: "progress",
         accessorKey: "progress",
-        header: "% Concluído",
+        header: "% concluído",
         size: 170,
         minSize: 140,
         meta: {
-          label: "% Concluído",
+          label: "% concluído",
           variant: "number",
           min: 0,
           max: 100,
@@ -873,17 +1167,12 @@ export default function PlanoDeAcaoPage() {
         },
       },
       getDataGridActionsColumn<Action>({
-        actions: ({ row, table }) => {
-          const selected = getSelectedActions(
-            table.atoms.rowSelection.get(),
-            actionById,
-          );
-          const targets =
-            selected.length > 1 &&
-            selected.some((item) => item.id === row.original.id)
-              ? selected
-              : [row.original];
-
+        // O menu da linha atua só na própria linha; a seleção tem a barra flutuante.
+        actions: ({ row }) => {
+          const action = row.original;
+          const editable = canMoveAction(action);
+          const deletable =
+            permissions.action.delete && canEditProcess(action.processId);
           return (
             <>
               <DropdownMenuItem
@@ -891,74 +1180,53 @@ export default function PlanoDeAcaoPage() {
                 onClick={() => {
                   // Abre o formulário depois que o menu termina de fechar,
                   // para o menu não devolver o foco ao gatilho e "brigar" com o diálogo.
-                  const action = row.original;
                   requestAnimationFrame(() => setDialog({ action }));
                 }}
               >
-                <Pencil className="size-4" />
-                Editar ação
+                {editable ? (
+                  <Pencil className="size-4" />
+                ) : (
+                  <Eye className="size-4" />
+                )}
+                {editable ? "Editar ação" : "Ver ação"}
               </DropdownMenuItem>
-              <DropdownMenuSeparator />
               <DropdownMenuItem
-                onClick={() => handleExport([row.original])}
+                onClick={() => handleExport([action])}
                 className="gap-2"
               >
                 <FileSpreadsheet className="size-4" />
                 Exportar esta ação
               </DropdownMenuItem>
-              <DropdownMenuItem
-                onClick={() => handleExport(selected)}
-                disabled={selected.length === 0}
-                className="gap-2"
-              >
-                <FileSpreadsheet className="size-4" />
-                Exportar selecionadas
-                {selected.length > 0 ? ` (${selected.length})` : ""}
-              </DropdownMenuItem>
-              <DropdownMenuSeparator />
-              <DropdownMenuItem
-                className="gap-2"
-                onClick={() => table.setRowSelection({})}
-                disabled={selected.length === 0}
-              >
-                <X className="size-4" />
-                Limpar seleção
-              </DropdownMenuItem>
-              {permissions.action.delete ? (
+              {deletable ? (
                 <>
                   <DropdownMenuSeparator />
                   <DropdownMenuItem
                     variant="destructive"
                     className="gap-2"
-                    onClick={() =>
-                      setDeleteTargets(
-                        targets.filter((item) => canEditProcess(item.processId)),
-                      )
-                    }
+                    onClick={() => requestDelete([action])}
                   >
                     <Trash2 className="size-4" />
-                    {targets.length > 1
-                      ? `Excluir ${targets.length} selecionadas`
-                      : "Excluir ação"}
+                    Excluir ação
                   </DropdownMenuItem>
                 </>
               ) : null}
             </>
           );
         },
-        getAriaLabel: (row) => `Ações da ação ${row.original.id}`,
+        getAriaLabel: (row) => `Opções da ação ${row.original.id}`,
       }),
     ],
     [
-      actionById,
       areaById,
       areas,
       canEditProcess,
+      canMoveAction,
       handleExport,
       permissions.action.delete,
       permissions.action.updateDueDate,
       processById,
       processes,
+      requestDelete,
     ],
   );
 
@@ -970,10 +1238,69 @@ export default function PlanoDeAcaoPage() {
     readOnly: !permissions.action.update,
     getRowId: (row) => row.id,
     initialState: {
-      sorting: [{ id: "id", desc: false }],
+      // Sem ordenação de coluna: vale a ordem de urgência de `filtered`.
+      sorting: [],
       columnPinning: { start: ["select"], end: ["actions"] },
     },
   });
+
+  // Lista (cartões, quadro e grade): onde "Ver ação" procura a ação.
+  const listRef = useRef<HTMLDivElement>(null);
+  const { dataGridRef, rowVirtualizerRef } = dataGridProps;
+
+  // "Ver ação", depois dos filtros ajustados: rola até a ação e a realça.
+  useEffect(() => {
+    if (!reveal?.ready) return;
+    const { id } = reveal;
+    const behavior: ScrollBehavior = prefersReducedMotion() ? "auto" : "smooth";
+    let frames = 0;
+    let gridScrolled = false;
+    let frame = 0;
+
+    const attempt = () => {
+      frames += 1;
+      const container = listRef.current;
+      // Cartões (celular) ou quadro: o item visível com o ID da ação.
+      const item = container ? findActionItem(container, id) : undefined;
+      if (item) {
+        item.scrollIntoView({ block: "center", inline: "center", behavior });
+        flashHighlight([item]);
+        // Foco no que abre a ação: o título no cartão, o ID no quadro.
+        (
+          item.querySelector<HTMLElement>("[data-card-open]") ??
+          item.querySelector<HTMLElement>("button")
+        )?.focus({ preventScroll: true });
+        return true;
+      }
+      // Tabela (desktop, virtualizada): rola até a linha e realça as células.
+      const grid = dataGridRef.current;
+      const rowIndex = table.getRowModel().rows.findIndex((row) => row.id === id);
+      if (!grid || grid.offsetParent === null || rowIndex === -1) return false;
+      if (!gridScrolled) {
+        gridScrolled = true;
+        grid.scrollIntoView({ block: "nearest", behavior });
+        rowVirtualizerRef.current?.scrollToIndex(rowIndex, { align: "center" });
+      }
+      const cells = [
+        ...grid.querySelectorAll<HTMLElement>(
+          `[data-slot="data-grid-cell"][data-row-id="${CSS.escape(id)}"]`,
+        ),
+      ];
+      if (cells.length === 0) return false;
+      flashHighlight(cells);
+      return true;
+    };
+
+    const run = () => {
+      if (attempt() || frames >= REVEAL_MAX_FRAMES) {
+        setReveal(null);
+        return;
+      }
+      frame = requestAnimationFrame(run);
+    };
+    frame = requestAnimationFrame(run);
+    return () => cancelAnimationFrame(frame);
+  }, [dataGridRef, reveal, rowVirtualizerRef, table]);
 
   const subscribeRowSelection = useCallback(
     (onStoreChange: () => void) => {
@@ -992,6 +1319,46 @@ export default function PlanoDeAcaoPage() {
     getRowSelection,
   );
   const selectedActions = getSelectedActions(rowSelection, actionById);
+
+  /** Exclui com janela de desfazer: some na hora, vai ao servidor depois. */
+  const confirmDelete = useCallback(
+    (targets: Action[]) => {
+      if (targets.length === 0) return;
+      const pendingDelete = scheduleRemoveActions(
+        targets.map((action) => action.id),
+      );
+      table.setRowSelection({});
+      toast({
+        title:
+          targets.length === 1
+            ? `Ação ${targets[0].id} excluída`
+            : `${targets.length} ações excluídas`,
+        type: "success",
+        timeout: UNDO_DELETE_MS,
+        action: {
+          label: "Desfazer",
+          onClick: () => {
+            if (pendingDelete.undo()) {
+              toast({
+                title:
+                  targets.length === 1
+                    ? `Ação ${targets[0].id} restaurada`
+                    : `${targets.length} ações restauradas`,
+                type: "info",
+              });
+            } else {
+              toast({
+                title: "Não deu para desfazer",
+                description: "A exclusão já foi enviada ao servidor.",
+                type: "error",
+              });
+            }
+          },
+        },
+      });
+    },
+    [scheduleRemoveActions, table, toast],
+  );
 
   const actionBar =
     selectedActions.length > 0 ? (
@@ -1033,12 +1400,10 @@ export default function PlanoDeAcaoPage() {
           <Button
             size="sm"
             variant="ghost"
-            className="gap-1.5 text-red-300 hover:bg-red-500/20 hover:text-red-200"
-            onClick={() =>
-              setDeleteTargets(
-                selectedActions.filter((item) => canEditProcess(item.processId)),
-              )
-            }
+            // Sobre o marinho, o vermelho cheio não tem contraste: texto claro
+            // e só a tinta destrutiva no hover. O diálogo explica o que fica.
+            className="gap-1.5 text-navy-foreground hover:bg-destructive/35 hover:text-navy-foreground"
+            onClick={() => requestDelete(selectedActions)}
           >
             <Trash2 className="size-4" />
             Excluir
@@ -1051,8 +1416,8 @@ export default function PlanoDeAcaoPage() {
     setSearch("");
     setAreaFilter([]);
     setProcessFilter([]);
-    setStatusFilter("todos");
-    setPriorityFilter("todas");
+    setStatusFilter([]);
+    setPriorityFilter([]);
     setStepFilter([]);
   }
 
@@ -1068,120 +1433,88 @@ export default function PlanoDeAcaoPage() {
     );
   }
 
+  // Antes da primeira resposta: esqueleto ou erro, nunca um plano vazio falso.
+  if (!hydrated && loadState.state !== "ready") {
+    return (
+      <PanoramaShell title="Plano de Ação" titleHidden>
+        {loadState.state === "loading" ? (
+          <PlanSkeleton />
+        ) : (
+          <PlanLoadError
+            retrying={loadState.state === "retrying"}
+            onRetry={loadState.retry}
+          />
+        )}
+      </PanoramaShell>
+    );
+  }
+
+  // Com exatamente uma área / um processo no filtro, a nova ação já vem nele.
+  const openNewAction = () =>
+    setDialog({
+      action: null,
+      defaults: {
+        areaId: areaFilter.length === 1 ? areaFilter[0] : undefined,
+        processId: processFilter.length === 1 ? processFilter[0] : undefined,
+      },
+    });
+
   return (
-    <PanoramaShell
-      title="Plano de Ação"
-      titleHidden
-    >
+    <PanoramaShell>
+      {/* Título compacto com o total: a aba já diz a tela, o número dá a escala. */}
+      <div className="flex flex-wrap items-center justify-between gap-x-3 gap-y-2">
+        <div className="flex min-w-0 items-baseline gap-2">
+          <h1 className="text-lg font-bold tracking-tight lg:text-xl">
+            Plano de Ação
+          </h1>
+          <span className="text-sm text-muted-foreground tabular-nums">
+            {actions.length} {actions.length === 1 ? "ação" : "ações"}
+          </span>
+        </div>
+        {canCreateAction ? (
+          <Button
+            onClick={openNewAction}
+            className="gap-1.5 bg-navy text-navy-foreground hover:bg-navy/90 max-lg:hidden"
+          >
+            <Plus className="size-4" />
+            Nova ação
+          </Button>
+        ) : null}
+      </div>
+
       <StepsAlert
         actions={actions}
         today={todayISO()}
         scrollOnMobile
         onOpenAction={(action) => setDialog({ action })}
-        onShowAll={(filter) => {
-          clearFilters();
-          setStepFilter([filter]);
-        }}
+        // Só troca o filtro de etapas; busca e demais filtros continuam.
+        onShowAll={(filter) => setStepFilter([filter])}
       />
 
-      {/* Celular: o resumo também filtra por status com um toque. */}
+      {/* Resumo por urgência que também filtra (tiles no celular, chips no desktop). */}
+      <StatusSummary
+        counts={statusCounts}
+        value={statusFilter}
+        onValueChange={(next) =>
+          setStatusFilter(ACTION_STATUSES.filter((status) => next.includes(status)))
+        }
+      />
+
       <div
-        role="group"
-        aria-label="Filtrar por status"
-        className="grid grid-cols-4 gap-2 md:hidden"
+        ref={listRef}
+        className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-foreground/10"
       >
-        {(
-          [
-            { status: "atrasada", label: "Atrasadas", value: late },
-            { status: "em-andamento", label: "Andamento", value: inProgress },
-            { status: "pendente", label: "Pendentes", value: pending },
-            { status: "concluida", label: "Concluídas", value: concluded },
-          ] as const
-        ).map((item) => {
-          const active = statusFilter === item.status;
-          return (
-            <button
-              key={item.status}
-              type="button"
-              aria-pressed={active}
-              onClick={() => setStatusFilter(active ? "todos" : item.status)}
-              className={cn(
-                "flex min-w-0 flex-col items-center gap-0.5 rounded-xl bg-card px-1 py-2 ring-1 ring-foreground/10 outline-none focus-visible:ring-2 focus-visible:ring-ring",
-                active && "bg-primary/10 ring-2 ring-primary",
-              )}
-            >
-              <span className="flex items-center gap-1.5 text-lg leading-tight font-bold tabular-nums">
-                <span
-                  aria-hidden="true"
-                  className="size-2 rounded-full"
-                  style={{ backgroundColor: ACTION_STATUS_META[item.status].color }}
-                />
-                {item.value}
-              </span>
-              <span className="max-w-full truncate text-[11px] text-muted-foreground">
-                {item.label}
-              </span>
-            </button>
-          );
-        })}
-      </div>
-
-      <div className="flex flex-wrap items-center justify-between gap-3 rounded-xl bg-card px-4 py-3 ring-1 ring-foreground/10 max-md:hidden">
-
-        <ul
-          aria-label="Resumo das ações"
-          className="flex flex-wrap items-center gap-2"
-        >
-          {(
-            [
-              { label: "Pendentes", value: pending, variant: "default" },
-              { label: "Concluídas", value: concluded, variant: "success" },
-              { label: "Em andamento", value: inProgress, variant: "info" },
-              { label: "Atrasadas", value: late, variant: "error" },
-            ] as const
-          ).map((item) => (
-            <li key={item.label}>
-              <Status variant={item.variant}>
-                <StatusIndicator
-                  // Só "Atrasadas" pulsa, e só quando há alguma: chama atenção
-                  // onde importa sem deixar a barra toda animada.
-                  className={cn(
-                    !(item.variant === "error" && item.value > 0) &&
-                      "before:hidden",
-                  )}
-                />
-                <StatusLabel>
-                  {item.label}{" "}
-                  <strong className="font-semibold tabular-nums">
-                    {item.value}
-                  </strong>
-                </StatusLabel>
-              </Status>
-            </li>
-          ))}
-        </ul>
-
-        {canCreateAction ? (
-          <Button
-            onClick={() => setDialog({ action: null })}
-            className="gap-1.5 bg-navy text-navy-foreground hover:bg-navy/90"
-          >
-            <Plus className="size-4" />
-            Nova Ação
-          </Button>
-        ) : null}
-      </div>
-
-      <div className="overflow-hidden rounded-xl bg-card shadow-xs ring-1 ring-foreground/10">
         <div
-          role="toolbar"
-          aria-label="Filtros e opções da grade"
-          aria-orientation="horizontal"
+          role="group"
+          aria-label="Busca, filtros e exibição"
           className="flex flex-col gap-2 border-b p-3"
         >
-          {/* Linha 1: busca + opções da grade. Linha 2: filtros. */}
+          {/* Linha 1: busca + visão/exportar (+ exibição da tabela). Linha 2: filtros. */}
           <div className="flex flex-wrap items-center gap-2">
-            <div className="relative w-full min-w-56 sm:w-auto sm:max-w-lg sm:flex-1">
+            <div
+              role="search"
+              className="relative w-full min-w-56 lg:w-auto lg:max-w-lg lg:flex-1"
+            >
               <Search className="pointer-events-none absolute top-1/2 left-2.5 size-4 -translate-y-1/2 text-muted-foreground" />
               <Input
                 value={search}
@@ -1192,44 +1525,66 @@ export default function PlanoDeAcaoPage() {
               />
             </div>
 
-            <ViewSwitch
-              value={view}
-              onValueChange={writeView}
-              className="w-full md:hidden"
-            />
+            <div className="flex w-full items-center gap-2 lg:ms-auto lg:w-auto">
+              {view === "grade" ? (
+                <div
+                  role="group"
+                  aria-label="Exibição da tabela"
+                  className={cn(
+                    "flex items-center gap-0.5 max-lg:hidden",
+                    SUBTLE_TRIGGERS,
+                  )}
+                >
+                  <span className="px-1 text-xs font-medium text-muted-foreground">
+                    Exibição
+                  </span>
+                  <DataGridSortMenu table={table} />
+                  <DataGridRowHeightMenu table={table} />
+                  <DataGridViewMenu table={table} />
+                  <Button
+                    variant="ghost"
+                    onClick={openShortcutsDialog}
+                    title="Atalhos de teclado (Ctrl+/)"
+                    className="gap-1.5"
+                  >
+                    <Keyboard className="text-muted-foreground" />
+                    Atalhos
+                  </Button>
+                  <span aria-hidden="true" className="mx-1 h-6 w-px bg-border" />
+                </div>
+              ) : null}
 
-            <div className="flex w-full gap-2 md:hidden">
+              <ViewSwitch
+                value={view}
+                onValueChange={writeView}
+                className="flex-1 lg:order-last lg:flex-none"
+              />
+
               <Button
                 variant="outline"
                 aria-expanded={filtersOpen}
                 aria-controls="action-filters"
                 onClick={() => setFiltersOpen((open) => !open)}
-                className="flex-1 gap-1.5"
+                className="gap-1.5 lg:hidden"
               >
                 <SlidersHorizontal className="size-4" />
                 Filtros{panelFilterCount > 0 ? ` (${panelFilterCount})` : ""}
               </Button>
+
               <Button
                 variant="outline"
                 disabled={filtered.length === 0}
                 onClick={() => handleExport(filtered)}
-                className="flex-1 gap-1.5"
+                title={
+                  filtersActive
+                    ? `Exportar as ${filtered.length} ações filtradas (Excel)`
+                    : "Exportar o plano (Excel)"
+                }
+                className="gap-1.5"
               >
                 <FileSpreadsheet className="size-4" />
-                Exportar
+                <span className="max-sm:sr-only">Exportar</span>
               </Button>
-            </div>
-
-            <div className="ms-auto flex flex-wrap items-center justify-end gap-2 max-md:hidden">
-              {view === "grade" ? (
-                <>
-                  <DataGridSortMenu table={table} />
-                  <DataGridRowHeightMenu table={table} />
-                  <DataGridViewMenu table={table} />
-                  <span aria-hidden="true" className="mx-0.5 h-6 w-px bg-border" />
-                </>
-              ) : null}
-              <ViewSwitch value={view} onValueChange={writeView} />
             </div>
           </div>
 
@@ -1238,58 +1593,66 @@ export default function PlanoDeAcaoPage() {
             className={cn(
               "flex flex-wrap items-center gap-2",
               // Recolhido no celular: sobra só o resultado / "Limpar filtros".
-              !filtersOpen && "max-md:*:not-data-[filter-summary]:hidden",
-              !filtersOpen && !filtersActive && "max-md:hidden",
+              !filtersOpen && "max-lg:*:not-data-[filter-summary]:hidden",
+              !filtersOpen && !filtersActive && "max-lg:hidden",
             )}
           >
             <FacetedFilter
-              label="Áreas"
-              allLabel={`Todas as Áreas (${areaOptions.length})`}
-              searchPlaceholder="Buscar área..."
+              label="Área"
+              allLabel="Todas as áreas"
+              searchPlaceholder="Buscar área…"
               emptyText="Nenhuma área encontrada."
               options={areaOptions}
               value={areaFilter}
               onValueChange={handleAreaChange}
-              className="w-full sm:w-52 sm:shrink-0"
+              className="w-full sm:w-48 sm:shrink-0"
             />
 
             <FacetedFilter
-              label="Processos"
-              allLabel={`Todos os Processos (${processOptions.length})`}
-              searchPlaceholder="Buscar processo..."
+              label="Processo"
+              allLabel="Todos os processos"
+              searchPlaceholder="Buscar processo…"
               emptyText="Nenhum processo encontrado."
               options={processOptions}
               value={processFilter}
               onValueChange={setProcessFilter}
-              className="w-full sm:w-60 sm:shrink-0"
-            />
-
-            <SelectFilter
-              label="Status"
-              allLabel="Todos os Status"
-              options={STATUS_FILTER_OPTIONS}
-              value={statusFilter === "todos" ? "" : statusFilter}
-              onValueChange={(next) =>
-                setStatusFilter((next || "todos") as "todos" | ActionStatus)
-              }
-              className="w-full sm:w-48 sm:shrink-0"
-            />
-
-            <SelectFilter
-              label="Prioridade"
-              allLabel="Todas as prioridades"
-              options={PRIORITY_FILTER_OPTIONS}
-              value={priorityFilter === "todas" ? "" : priorityFilter}
-              onValueChange={(next) =>
-                setPriorityFilter((next || "todas") as "todas" | ActionPriority)
-              }
               className="w-full sm:w-56 sm:shrink-0"
             />
 
             <FacetedFilter
+              label="Status"
+              allLabel="Todos os status"
+              searchPlaceholder="Buscar status…"
+              emptyText="Nenhum status encontrado."
+              options={statusOptions}
+              value={statusFilter}
+              onValueChange={(next) =>
+                setStatusFilter(
+                  ACTION_STATUSES.filter((status) => next.includes(status)),
+                )
+              }
+              className="w-full sm:w-48 sm:shrink-0"
+            />
+
+            <FacetedFilter
+              label="Prioridade"
+              allLabel="Todas as prioridades"
+              searchPlaceholder="Buscar prioridade…"
+              emptyText="Nenhuma prioridade encontrada."
+              options={priorityOptions}
+              value={priorityFilter}
+              onValueChange={(next) =>
+                setPriorityFilter(
+                  ACTION_PRIORITIES.filter((priority) => next.includes(priority)),
+                )
+              }
+              className="w-full sm:w-52 sm:shrink-0"
+            />
+
+            <FacetedFilter
               label="Etapas"
-              allLabel="Todas as Etapas"
-              searchPlaceholder="Buscar situação..."
+              allLabel="Todas as etapas"
+              searchPlaceholder="Buscar situação…"
               emptyText="Nenhuma situação encontrada."
               options={stepOptions}
               value={stepFilter}
@@ -1329,24 +1692,38 @@ export default function PlanoDeAcaoPage() {
 
         {view === "grade" ? <DataGridKeyboardShortcuts /> : null}
 
-        {filtered.length === 0 ? (
+        {actions.length === 0 ? (
           <div className="flex flex-col items-center gap-3 px-4 py-16 text-center">
-            <p className="text-base font-bold">
-              {actions.length === 0
-                ? "Nenhuma ação registrada para o filtro selecionado."
-                : "Nenhuma ação encontrada para os filtros aplicados."}
-            </p>
+            <p className="text-base font-semibold">Nenhuma ação no plano ainda.</p>
             <p className="max-w-2xl text-sm text-muted-foreground">
               {canCreateAction
-                ? "Utilize o botão Nova Ação para cadastrar uma nova iniciativa."
-                : "Seu perfil não cadastra novas iniciativas."}
+                ? "Cadastre a primeira ação para acompanhar responsáveis, prazos e etapas."
+                : "Quando houver ações nos processos que você acompanha, elas aparecem aqui."}
             </p>
-
-            {actions.length === 0 ? (
-              <Button variant="outline" onClick={clearFilters}>
-                Limpar filtros
+            {canCreateAction ? (
+              <Button
+                onClick={openNewAction}
+                className="gap-1.5 bg-navy text-navy-foreground hover:bg-navy/90"
+              >
+                <Plus className="size-4" />
+                Nova ação
               </Button>
             ) : null}
+          </div>
+        ) : filtered.length === 0 ? (
+          <div className="flex flex-col items-center gap-3 px-4 py-16 text-center">
+            <p className="text-base font-semibold">
+              Nenhuma ação para estes filtros.
+            </p>
+            <p className="max-w-2xl text-sm text-muted-foreground">
+              O plano tem {actions.length}{" "}
+              {actions.length === 1 ? "ação" : "ações"}; mude ou limpe os
+              filtros para vê-las.
+            </p>
+            <Button variant="outline" onClick={clearFilters} className="gap-1.5">
+              <X className="size-4" />
+              Limpar filtros
+            </Button>
           </div>
         ) : view === "quadro" ? (
           <ActionKanban
@@ -1360,19 +1737,23 @@ export default function PlanoDeAcaoPage() {
           />
         ) : (
           <>
+            {/* Cartões até lg (mesmo ponto em que a barra de abas do rodapé some). */}
             <ActionCards
               actions={filtered}
               areaById={areaById}
               processById={processById}
               onOpenAction={(action) => setDialog({ action })}
-              className="md:hidden"
+              // Status rápido no card: mesmas regras e avisos do Quadro.
+              canEdit={canMoveAction}
+              onChangeStatus={handleMoveStatus}
+              className="lg:hidden"
             />
-            <div className="max-md:hidden">
+            <div className="max-lg:hidden">
               <DataGrid
                 {...dataGridProps}
                 table={table}
-                aria-label="Planos de ação"
-                height={600}
+                aria-label="Ações do plano"
+                height={gridHeight}
                 stretchColumns
                 actionBar={actionBar}
                 className="rounded-none border-0"
@@ -1385,13 +1766,13 @@ export default function PlanoDeAcaoPage() {
       {/* Celular: criar fica sempre ao alcance do polegar, acima da barra. */}
       {canCreateAction ? (
         <>
-          <div aria-hidden="true" className="h-14 md:hidden" />
+          <div aria-hidden="true" className="h-14 lg:hidden" />
           <Button
-            onClick={() => setDialog({ action: null })}
-            className="fixed right-4 bottom-[calc(1rem+var(--bottom-nav-height))] z-40 h-12 gap-1.5 rounded-full bg-navy px-5 text-navy-foreground shadow-lg hover:bg-navy/90 md:hidden"
+            onClick={openNewAction}
+            className="fixed right-4 bottom-[calc(1rem+var(--bottom-nav-height))] z-40 h-12 gap-1.5 rounded-full bg-navy px-5 text-navy-foreground shadow-lg hover:bg-navy/90 lg:hidden"
           >
             <Plus className="size-5" />
-            Nova Ação
+            Nova ação
           </Button>
         </>
       ) : null}
@@ -1402,57 +1783,19 @@ export default function PlanoDeAcaoPage() {
           if (!open) setDialog(null);
         }}
         action={dialog?.action ?? null}
+        defaultAreaId={dialog?.defaults?.areaId}
+        defaultProcessId={dialog?.defaults?.processId}
+        onRequestReopen={reopenDialog}
+        onViewAction={viewAction}
       />
 
-      <AlertDialog
-        open={deleteTargets.length > 0}
+      <DeleteActionsDialog
+        request={deleteRequest}
         onOpenChange={(open) => {
-          if (!open) setDeleteTargets([]);
+          if (!open) setDeleteRequest(null);
         }}
-      >
-        <AlertDialogContent>
-          <AlertDialogHeader>
-            <AlertDialogTitle>
-              {deleteTargets.length > 1 ? "Excluir ações?" : "Excluir ação?"}
-            </AlertDialogTitle>
-            <AlertDialogDescription>
-              {deleteTargets.length > 1 ? (
-                <>
-                  As <strong>{deleteTargets.length} iniciativas</strong>{" "}
-                  selecionadas serão removidas do Plano de Ação. Esta ação não
-                  pode ser desfeita.
-                </>
-              ) : (
-                <>
-                  A iniciativa{" "}
-                  <strong>
-                    {deleteTargets[0]
-                      ? `${deleteTargets[0].id} · ${deleteTargets[0].problem}`
-                      : ""}
-                  </strong>{" "}
-                  será removida do Plano de Ação. Esta ação não pode ser
-                  desfeita.
-                </>
-              )}
-            </AlertDialogDescription>
-          </AlertDialogHeader>
-          <div className="flex flex-wrap justify-end gap-2">
-            <AlertDialogClose>Cancelar</AlertDialogClose>
-            <AlertDialogClose
-              onClick={() => {
-                if (deleteTargets.length === 0) return;
-                const ids = deleteTargets.map((action) => action.id);
-                removeActions(ids);
-                table.setRowSelection({});
-                setDeleteTargets([]);
-              }}
-              className="bg-destructive text-destructive-foreground hover:bg-destructive/90"
-            >
-              Excluir
-            </AlertDialogClose>
-          </div>
-        </AlertDialogContent>
-      </AlertDialog>
+        onConfirm={confirmDelete}
+      />
     </PanoramaShell>
   );
 }

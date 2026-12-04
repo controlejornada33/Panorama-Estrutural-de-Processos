@@ -57,6 +57,14 @@ export function FacetedFilter({
   className,
 }: FacetedFilterProps) {
   const isActive = value.length > 0;
+  // Nome acessível = campo + valor atual, para não esconder a seleção visível
+  // (ex.: "Áreas: Comercial, Operação" ou "Áreas: Todas as áreas").
+  const selectedLabels = options
+    .filter((option) => value.includes(option.value))
+    .map((option) => option.label);
+  const accessibleName = `${label}: ${
+    selectedLabels.length > 0 ? selectedLabels.join(", ") : allLabel
+  }`;
 
   return (
     <Faceted
@@ -69,7 +77,7 @@ export function FacetedFilter({
         render={
           <Button
             variant="outline"
-            aria-label={`Filtrar por ${label.toLowerCase()}`}
+            aria-label={accessibleName}
             data-active={isActive ? "" : undefined}
             className={cn(
               "justify-between font-normal",

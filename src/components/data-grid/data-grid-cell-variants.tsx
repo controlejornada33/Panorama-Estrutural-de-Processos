@@ -2,11 +2,11 @@
 
 import type { Popover as PopoverPrimitive } from "@base-ui/react/popover";
 import type { RowData } from "@tanstack/react-table";
-import type { ExternalToast } from "sonner";
+import type { AppToastOptions } from "@/lib/app-toast";
 
 import { cn } from "cn";
 import * as React from "react";
-import { toast } from "sonner";
+import { appToast as toast } from "@/lib/app-toast";
 
 import type {
   ColumnSelectOption,
@@ -1006,7 +1006,7 @@ export function FileCell<TData extends RowData>(
   React.useEffect(() => () => window.clearTimeout(errorTimeoutRef.current), []);
 
   const flashError = React.useCallback(
-    (message: string, toastOptions?: ExternalToast) => {
+    (message: string, toastOptions?: AppToastOptions) => {
       setError(message);
       toast(message, toastOptions);
       window.clearTimeout(errorTimeoutRef.current);
@@ -1056,8 +1056,8 @@ export function FileCell<TData extends RowData>(
         flashError(firstRejected.reason, {
           description:
             rejected.length === 1
-              ? `"${truncatedName}" has been rejected`
-              : `"${truncatedName}" and ${rejected.length - 1} more rejected`,
+              ? `"${truncatedName}" foi recusado`
+              : `"${truncatedName}" e mais ${rejected.length - 1} recusado${rejected.length - 1 !== 1 ? "s" : ""}`,
         });
       }
 

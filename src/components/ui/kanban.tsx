@@ -580,7 +580,7 @@ function Kanban<T>(props: KanbanProps<T>) {
     }
 
     function getPlace(id: UniqueIdentifier, position: KanbanPosition) {
-      const place = `position ${position.index + 1} of ${position.total}`;
+      const place = `posição ${position.index + 1} de ${position.total}`;
       if (id in value) return place;
       return `${getColumnLabel(position.column)}, ${place}`;
     }
@@ -592,10 +592,10 @@ function Kanban<T>(props: KanbanProps<T>) {
         announcedPositionRef.current = position;
         const label = getLabel(active.id);
         const message = position
-          ? `Grabbed ${label}, ${getPlace(active.id, position)}.`
-          : `Grabbed ${label}.`;
+          ? `Arrastando ${label}, ${getPlace(active.id, position)}.`
+          : `Arrastando ${label}.`;
         if (!isKeyboardDragRef.current) return message;
-        return `${message} Use the arrow keys to move it, Space or Enter to drop it, or Escape to cancel.`;
+        return `${message} Use as setas para mover, Espaço ou Enter para soltar, ou Esc para cancelar.`;
       },
       onDragOver({ active, over }) {
         const position = getPosition(active, over);
@@ -610,26 +610,26 @@ function Kanban<T>(props: KanbanProps<T>) {
         announcedPositionRef.current = position;
         const place =
           active.id in value || announced?.column === position.column
-            ? `position ${position.index + 1} of ${position.total}`
+            ? `posição ${position.index + 1} de ${position.total}`
             : getPlace(active.id, position);
         return `${getLabel(active.id)}, ${place}.`;
       },
       onDragEnd({ active, over }) {
         const position = getPosition(active, over);
         const label = getLabel(active.id);
-        if (!position) return `Dropped ${label}.`;
-        const place = `position ${position.index + 1} of ${position.total}`;
-        if (active.id in value) return `Dropped ${label} at ${place}.`;
-        return `Dropped ${label} in ${getColumnLabel(position.column)} at ${place}.`;
+        if (!position) return `Soltou ${label}.`;
+        const place = `posição ${position.index + 1} de ${position.total}`;
+        if (active.id in value) return `Soltou ${label} na ${place}.`;
+        return `Soltou ${label} em ${getColumnLabel(position.column)}, ${place}.`;
       },
       onDragCancel({ active }) {
         const position = startPositionRef.current;
         const label = getLabel(active.id);
-        if (!position) return `Cancelled. ${label} is back in place.`;
-        const place = `position ${position.index + 1} of ${position.total}`;
+        if (!position) return `Cancelado. ${label} voltou ao lugar.`;
+        const place = `posição ${position.index + 1} de ${position.total}`;
         if (active.id in value)
-          return `Cancelled. ${label} is back at ${place}.`;
-        return `Cancelled. ${label} is back in ${getColumnLabel(position.column)} at ${place}.`;
+          return `Cancelado. ${label} voltou à ${place}.`;
+        return `Cancelado. ${label} voltou para ${getColumnLabel(position.column)}, ${place}.`;
       },
     };
   }, [value, getColumn, getItemValue, getItemLabelProp, getColumnLabelProp]);
@@ -679,7 +679,7 @@ function Kanban<T>(props: KanbanProps<T>) {
           announcements,
           screenReaderInstructions: {
             draggable:
-              "To pick up an item or column, press Space or Enter. Use the arrow keys to move it, Space or Enter to drop it, or Escape to cancel.",
+              "Para pegar um item ou coluna, pressione Espaço ou Enter. Use as setas para mover, Espaço ou Enter para soltar, ou Esc para cancelar.",
           },
           ...accessibility,
         }}
