@@ -794,7 +794,7 @@ export default function PessoasPage() {
                 <div className="max-md:hidden">
                   <Table>
                     <TableHeader>
-                      <TableRow className="bg-navy text-navy-foreground hover:bg-navy">
+                      <TableRow className="surface-navy bg-navy text-navy-foreground hover:bg-navy">
                         <TableHead className={cn(STICKY, "bg-navy px-4")}>Processo</TableHead>
                         <TableHead>Pessoas por escala</TableHead>
                         <TableHead className="text-center">Atual</TableHead>

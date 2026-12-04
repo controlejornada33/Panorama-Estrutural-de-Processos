@@ -205,12 +205,12 @@
   /* Mistura cor da opção + texto nas tags do grid (ver data-grid-cell-variants). */
   --option-tint: 55%;
 
-  /* Marca: no escuro, `navy` vira o azul da marca clareado (botões, seleção,
-     barras de progresso) para não sumir sobre os cards. As superfícies que
-     usam navy (barra superior, cabeçalhos) levam `.surface-navy`, que volta
-     a um cinza escuro — ver regra logo abaixo do bloco `.dark`. */
-  --navy: oklch(0.6968 0.1364 254.26);
-  --navy-foreground: oklch(0.155 0.02 258);
+  /* Marca: no escuro, `navy` (botões principais, seleção, barras) vira um azul
+     profundo e saturado com texto branco (5.6:1; 3.1:1 sobre o card), em vez
+     do azul claro com texto escuro, que destoava da barra superior. As faixas
+     de cabeçalho levam `.surface-navy` (regra abaixo do bloco `.dark`). */
+  --navy: oklch(0.52 0.17 259);
+  --navy-foreground: oklch(1 0 0);
 
   /* Eixos do panorama */
   --comercial: oklch(0.72 0.1723 151.66);
@@ -250,10 +250,11 @@
   --sidebar-ring: oklch(0.6968 0.1364 254.26);
 }
 
-/* Superfícies pintadas com navy (cabeçalhos de seção, barra flutuante): no
-   escuro, um degrau acima do card, no mesmo matiz azulado do tema. */
+/* Faixas pintadas com navy (cabeçalhos de tabela/seção, barra flutuante): no
+   escuro, o azul-marinho da barra superior um degrau mais claro, para se
+   destacar do card (texto 13:1). */
 .dark .surface-navy {
-  --navy: oklch(0.29 0.04 258);
+  --navy: oklch(0.28 0.055 258);
   --navy-foreground: oklch(0.965 0.008 258);
 }
 
