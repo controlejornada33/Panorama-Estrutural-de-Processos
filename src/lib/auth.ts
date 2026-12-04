@@ -142,7 +142,8 @@ export const auth = betterAuth({
   },
   hooks: {
     // Quem não é admin (ex.: manager) só edita contas de `MANAGEABLE_ROLES`, e só
-    // registra, atribui perfil, ativa/desativa e redefine senha dentro de `ASSIGNABLE_ROLES`
+    // registra e atribui perfil dentro de `ASSIGNABLE_ROLES`, e só ativa/desativa e
+    // redefine senha dentro de `SUBORDINATE_ROLES`
     // (além da própria senha).
     // A lista de usuários vem de /api/admin/users (também `MANAGEABLE_ROLES`).
     before: createAuthMiddleware(async (ctx) => {

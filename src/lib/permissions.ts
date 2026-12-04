@@ -39,9 +39,9 @@ export const admin = ac.newRole({
 });
 
 /**
- * Todo o Panorama e gestão de contas: vê e edita managers e perfis abaixo
- * (`MANAGEABLE_ROLES.manager`); registra, ativa/desativa e redefine a senha só dos perfis abaixo
- * (`ASSIGNABLE_ROLES.manager`), além da própria senha.
+ * Todo o Panorama e gestão de contas: vê, edita e registra managers e perfis
+ * abaixo (`ASSIGNABLE_ROLES.manager`); ativa/desativa e redefine a senha só dos
+ * perfis abaixo (`SUBORDINATE_ROLES.manager`), além da própria senha.
  * As permissões de `user` abaixo valem para qualquer conta no Better Auth; o
  * hook em `auth.ts` e as APIs `/api/admin/users*` restringem o alvo a esses perfis.
  */
@@ -94,23 +94,29 @@ export const APP_ROLES: AppRole[] = [
 export const DEFAULT_ROLE: AppRole = "user";
 
 /**
- * Perfis que cada perfil pode atribuir (registro e troca de perfil) e cujas
+ * Perfis abaixo de cada perfil: cujas contas ele pode ativar/desativar e cujas
  * senhas pode redefinir. Admin: todos.
  */
-export const ASSIGNABLE_ROLES: Record<AppRole, AppRole[]> = {
+export const SUBORDINATE_ROLES: Record<AppRole, AppRole[]> = {
   admin: APP_ROLES,
-  // Só perfis abaixo do manager: ele não cria nem promove admin e managers.
+  // Manager não mexe em senha/status de admin nem de outros managers.
   manager: ["gerente", "supervisor", "user"],
   gerente: [],
   supervisor: [],
   user: [],
 };
 
-/** Perfis cujas contas cada perfil pode ver e editar (inclui o mesmo nível). */
-export const MANAGEABLE_ROLES: Record<AppRole, AppRole[]> = {
-  ...ASSIGNABLE_ROLES,
-  manager: ["manager", ...ASSIGNABLE_ROLES.manager],
+/**
+ * Perfis que cada perfil pode atribuir (registro e troca de perfil). Admin: todos.
+ * O manager registra outros managers e os perfis abaixo (nunca admin).
+ */
+export const ASSIGNABLE_ROLES: Record<AppRole, AppRole[]> = {
+  ...SUBORDINATE_ROLES,
+  manager: ["manager", ...SUBORDINATE_ROLES.manager],
 };
+
+/** Perfis cujas contas cada perfil pode ver e editar (inclui o mesmo nível). */
+export const MANAGEABLE_ROLES: Record<AppRole, AppRole[]> = ASSIGNABLE_ROLES;
 
 /**
  * Perfis que `viewer` pode escolher ao editar uma conta: os que ele atribui mais
@@ -123,15 +129,15 @@ export function editableRoles(viewer: AppRole, target: AppRole, isSelf: boolean)
   return APP_ROLES.filter((role) => role === target || ASSIGNABLE_ROLES[viewer].includes(role));
 }
 
-/** Pode redefinir a senha da conta: a própria ou as de perfis que `viewer` atribui. */
+/** Pode redefinir a senha da conta: a própria ou as de perfis abaixo de `viewer`. */
 export function canSetPassword(viewer: AppRole, target: AppRole, isSelf: boolean) {
-  return canManageUsers(viewer) && (isSelf || ASSIGNABLE_ROLES[viewer].includes(target));
+  return canManageUsers(viewer) && (isSelf || SUBORDINATE_ROLES[viewer].includes(target));
 }
 
-/** Pode ativar/desativar a conta: as de perfis que `viewer` atribui, nunca a própria. */
+/** Pode ativar/desativar a conta: as de perfis abaixo de `viewer`, nunca a própria. */
 export function canToggleActive(viewer: AppRole, target: AppRole, isSelf: boolean) {
   return (
-    !isSelf && roleCan(viewer, { user: ["ban"] }) && ASSIGNABLE_ROLES[viewer].includes(target)
+    !isSelf && roleCan(viewer, { user: ["ban"] }) && SUBORDINATE_ROLES[viewer].includes(target)
   );
 }
 
@@ -179,13 +185,13 @@ export const ROLE_CAPABILITIES: Record<AppRole, { can: string[]; cannot: string[
       "Todas as áreas: cria, edita e exclui áreas, processos e ações",
       "Altera o prazo de ações já cadastradas",
       "Pessoas: cadastra escalas, objetivos e pessoas",
-      "Vê e edita contas de managers e perfis abaixo",
-      "Registra usuários e redefine senhas dos perfis abaixo e a própria",
+      "Registra, vê e edita contas de managers e perfis abaixo",
+      "Redefine senhas dos perfis abaixo e a própria",
       "Ativa e desativa contas dos perfis abaixo",
     ],
     cannot: [
       "Ver ou editar contas admin",
-      "Registrar ou desativar managers e redefinir a senha de outros managers",
+      "Desativar outros managers ou redefinir a senha deles",
       "Gerenciar catálogos",
     ],
   },

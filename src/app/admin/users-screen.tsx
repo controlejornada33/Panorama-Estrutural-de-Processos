@@ -328,9 +328,10 @@ function UserRow({
 }
 
 /**
- * Lista de usuários + registro. O admin gerencia todas as contas; o manager vê e
- * edita as de `MANAGEABLE_ROLES` e só registra/redefine senha das de
- * `ASSIGNABLE_ROLES` (e a própria senha). O servidor revalida as duas regras.
+ * Lista de usuários + registro. O admin gerencia todas as contas; o manager vê,
+ * edita e registra as de `ASSIGNABLE_ROLES` (inclui managers) e só redefine
+ * senha/ativa/desativa as de `SUBORDINATE_ROLES` (e a própria senha). O servidor
+ * revalida as regras.
  */
 /** Linhas de carregamento no mesmo formato de `UserRow`. */
 function UserRowsSkeleton({ rows, canManage }: { rows: number; canManage: boolean }) {

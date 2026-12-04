@@ -468,17 +468,21 @@ describe("registro de usuários", () => {
     expect(canRegisterUsers("user")).toBe(false);
   });
 
-  test("manager não atribui o perfil admin", () => {
+  test("manager registra managers, mas não atribui o perfil admin", () => {
     expect(ASSIGNABLE_ROLES.manager).not.toContain("admin");
-    expect(ASSIGNABLE_ROLES.manager).not.toContain("manager");
-    expect(ASSIGNABLE_ROLES.manager).toEqual(["gerente", "supervisor", "user"]);
+    expect(ASSIGNABLE_ROLES.manager).toEqual(["manager", "gerente", "supervisor", "user"]);
     expect(ASSIGNABLE_ROLES.admin).toContain("admin");
   });
 
-  test("manager vê e edita contas do mesmo nível, sem promover ninguém a manager", () => {
+  test("manager vê e edita contas do mesmo nível e pode promover a manager", () => {
     expect(MANAGEABLE_ROLES.manager).toEqual(["manager", "gerente", "supervisor", "user"]);
     expect(editableRoles("manager", "manager", false)).toContain("manager");
-    expect(editableRoles("manager", "gerente", false)).toEqual(["gerente", "supervisor", "user"]);
+    expect(editableRoles("manager", "gerente", false)).toEqual([
+      "manager",
+      "gerente",
+      "supervisor",
+      "user",
+    ]);
     expect(editableRoles("manager", "manager", true)).toEqual(["manager"]);
     expect(editableRoles("admin", "admin", true)).toContain("manager");
   });
