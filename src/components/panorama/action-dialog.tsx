@@ -816,12 +816,10 @@ export function ActionDialog({
           type="range"
           min={0}
           max={100}
-          step={5}
+          step={1}
           value={progress}
-          disabled={hasSteps}
           aria-labelledby="action-progress-label"
           aria-valuetext={`${progress}%`}
-          aria-describedby={hasSteps ? "action-progress-auto" : undefined}
           onChange={(event) => {
             setProgressText(null);
             handleProgressChange(Number(event.target.value));
@@ -837,8 +835,6 @@ export function ActionDialog({
             max={100}
             step={1}
             value={progressText ?? String(progress)}
-            disabled={hasSteps}
-            aria-describedby={hasSteps ? "action-progress-auto" : undefined}
             onChange={(event) => {
               const raw = event.target.value;
               setProgressText(raw);
@@ -855,11 +851,6 @@ export function ActionDialog({
           </span>
         </div>
       </div>
-      {hasSteps ? (
-        <p id="action-progress-auto" className="text-xs text-muted-foreground">
-          Calculado pelas etapas concluídas.
-        </p>
-      ) : null}
     </div>
   );
 
@@ -1200,10 +1191,16 @@ export function ActionDialog({
         title="Execução"
         className={cn(collapsed && "max-sm:hidden")}
       >
-        <div className="grid gap-4 *:min-w-0 sm:grid-cols-2">
-          {statusBlock}
-          {progressBlock}
-        </div>
+        {/* Com etapas, o progresso vem delas e aparece só na barra das
+            etapas: nada de slider ou campo para arrastar e digitar. */}
+        {hasSteps ? (
+          <div className="grid gap-4 *:min-w-0 sm:grid-cols-2">{statusBlock}</div>
+        ) : (
+          <div className="grid gap-4 *:min-w-0 sm:grid-cols-2">
+            {statusBlock}
+            {progressBlock}
+          </div>
+        )}
         <ActionStepsField
           steps={steps}
           onChange={handleStepsChange}
@@ -1285,9 +1282,11 @@ export function ActionDialog({
               {overdueLabel ? <OverdueChip label={overdueLabel} /> : null}
             </span>
           </ReadField>
-          <ReadField label="% concluído">
-            <span className="tabular-nums">{progress}%</span>
-          </ReadField>
+          {hasSteps ? null : (
+            <ReadField label="% concluído">
+              <span className="tabular-nums">{progress}%</span>
+            </ReadField>
+          )}
         </dl>
         <ActionStepsField
           steps={steps}
@@ -1321,7 +1320,10 @@ export function ActionDialog({
       <DialogContent
         ref={contentRef}
         initialFocus={initialFocus}
-        className="sm:max-w-3xl [&>*]:min-w-0"
+        // O <form> é `display: contents`: as seções viram itens desta grade.
+        // Coluna `minmax(0,1fr)` para nenhum texto longo (ex.: o subtítulo
+        // truncado) alargar o diálogo além da tela.
+        className="grid-cols-[minmax(0,1fr)] sm:max-w-3xl [&>*]:min-w-0"
       >
         <form
           noValidate

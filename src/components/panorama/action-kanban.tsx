@@ -1,8 +1,24 @@
 "use client";
 
-import { useCallback, useMemo, useRef, useState } from "react";
+import {
+  useCallback,
+  useEffect,
+  useId,
+  useMemo,
+  useRef,
+  useState,
+  type ReactNode,
+} from "react";
 import type { UniqueIdentifier } from "@dnd-kit/core";
-import { CalendarClock, ListChecks, Lock, UserRound } from "lucide-react";
+import {
+  CalendarClock,
+  ChevronDown,
+  Circle,
+  CircleCheck,
+  ListChecks,
+  Lock,
+  UserRound,
+} from "lucide-react";
 import {
   Kanban,
   KanbanBoard,
@@ -76,6 +92,7 @@ export function ActionKanban({
   canMove,
   onMove,
   onOpenAction,
+  columnMaxHeight,
   className,
 }: {
   actions: Action[];
@@ -87,6 +104,11 @@ export function ActionKanban({
   /** Pedido de troca de status ao soltar em outra coluna. */
   onMove: (action: Action, status: ActionStatus) => void;
   onOpenAction: (action: Action) => void;
+  /**
+   * Altura máxima das colunas (px), calculada pela página com o espaço que
+   * sobra na janela: o quadro cabe na tela e só as colunas rolam.
+   */
+  columnMaxHeight?: number;
   className?: string;
 }) {
   const grouped = useMemo(() => groupByStatus(actions, today), [actions, today]);
@@ -168,9 +190,11 @@ export function ActionKanban({
               key={status}
               value={status}
               className={cn(
-                "flex size-auto max-h-[min(70vh,720px)] w-[min(85vw,20rem)] shrink-0 snap-start flex-col gap-0 rounded-xl border-0 bg-muted/60 p-0 ring-1 ring-foreground/8 transition-opacity duration-150 ease-out lg:w-auto lg:min-w-0 lg:flex-1 dark:bg-muted/45",
+                "flex size-auto w-[min(85vw,20rem)] shrink-0 snap-start flex-col gap-0 rounded-xl border-0 bg-muted/60 p-0 ring-1 ring-foreground/8 transition-opacity duration-150 ease-out lg:w-auto lg:min-w-0 lg:flex-1 dark:bg-muted/45",
+                !columnMaxHeight && "max-h-[min(70vh,720px)]",
                 readOnly && dragging && "opacity-60",
               )}
+              style={columnMaxHeight ? { maxHeight: columnMaxHeight } : undefined}
             >
               <div className="flex flex-wrap items-center gap-x-2 px-3 pt-3 pb-2">
                 <span
@@ -190,17 +214,16 @@ export function ActionKanban({
                   </p>
                 ) : null}
               </div>
-              <div className="flex min-h-24 flex-col gap-2 overflow-y-auto px-2 pb-2">
-                {items.length === 0 ? (
-                  <p className="m-1 flex flex-1 items-center justify-center rounded-lg border border-dashed px-3 py-6 text-center text-xs text-muted-foreground">
-                    {readOnly
-                      ? "Nenhuma ação com prazo vencido"
-                      : canMoveAny
-                        ? "Arraste ações para cá"
-                        : "Nenhuma ação"}
-                  </p>
-                ) : null}
-                {items.map((action) => {
+              <ColumnCards
+                items={items}
+                empty={
+                  readOnly
+                    ? "Nenhuma ação com prazo vencido"
+                    : canMoveAny
+                      ? "Arraste ações para cá"
+                      : "Nenhuma ação"
+                }
+                renderItem={(action) => {
                   const movable = canMove(action);
                   return (
                     <KanbanItem
@@ -222,8 +245,8 @@ export function ActionKanban({
                       />
                     </KanbanItem>
                   );
-                })}
-              </div>
+                }}
+              />
             </KanbanColumn>
           );
         })}
@@ -245,6 +268,202 @@ export function ActionKanban({
         }}
       </KanbanOverlay>
     </Kanban>
+  );
+}
+
+
+
+/** Cartões renderizados por vez em cada coluna (o resto entra ao rolar). */
+const CARDS_PER_PAGE = 20;
+
+/**
+ * Lista de uma coluna com renderização progressiva ("rolagem infinita"): os
+ * dados já estão todos no cliente, então em vez de paginar a consulta, monta
+ * 20 cartões e acrescenta mais 20 quando o fim da lista entra na área visível
+ * da coluna. Colunas grandes deixam de montar centenas de cartões de uma vez.
+ */
+function ColumnCards({
+  items,
+  empty,
+  renderItem,
+}: {
+  items: Action[];
+  empty: string;
+  renderItem: (action: Action) => ReactNode;
+}) {
+  const [limit, setLimit] = useState(CARDS_PER_PAGE);
+  const scrollRef = useRef<HTMLDivElement>(null);
+  const sentinelRef = useRef<HTMLDivElement>(null);
+  const shown = Math.min(limit, items.length);
+  const hasMore = shown < items.length;
+
+  useEffect(() => {
+    const root = scrollRef.current;
+    const sentinel = sentinelRef.current;
+    if (!hasMore || !root || !sentinel) return;
+    const observer = new IntersectionObserver(
+      (entries) => {
+        if (entries.some((entry) => entry.isIntersecting)) {
+          setLimit((value) => value + CARDS_PER_PAGE);
+        }
+      },
+      // Começa a montar um pouco antes do fim, para a rolagem não "bater".
+      { root, rootMargin: "0px 0px 400px 0px" },
+    );
+    observer.observe(sentinel);
+    return () => observer.disconnect();
+  }, [hasMore, shown]);
+
+  return (
+    <div
+      ref={scrollRef}
+      className="flex min-h-24 flex-col gap-2 overflow-y-auto overscroll-contain px-2 pb-2"
+    >
+      {items.length === 0 ? (
+        <p className="m-1 flex flex-1 items-center justify-center rounded-lg border border-dashed px-3 py-6 text-center text-xs text-muted-foreground">
+          {empty}
+        </p>
+      ) : null}
+      {items.slice(0, shown).map(renderItem)}
+      {hasMore ? (
+        <div
+          ref={sentinelRef}
+          className="py-2 text-center text-xs text-muted-foreground tabular-nums"
+        >
+          Mostrando {shown} de {items.length}
+        </div>
+      ) : null}
+    </div>
+  );
+}
+
+/**
+ * Etapas no cartão: "2 de 4 etapas" abre a lista com o que já foi feito (✓) e
+ * o que falta (○, com prazo; vermelho se venceu). O botão não inicia arraste
+ * nem abre o formulário.
+ */
+function CardSteps({
+  action,
+  today,
+  done,
+  nextLate,
+  lifted,
+}: {
+  action: Action;
+  today: string;
+  done: number;
+  nextLate: boolean;
+  lifted: boolean;
+}) {
+  const [expanded, setExpanded] = useState(false);
+  const listId = useId();
+  const total = action.steps.length;
+  const all = done === total;
+  const show = expanded && !lifted;
+
+  return (
+    <div className="-mx-1 grid gap-1">
+      <button
+        type="button"
+        aria-expanded={show}
+        aria-controls={listId}
+        // O cartão inteiro é a alça de arraste: o toque aqui não pode iniciar.
+        onPointerDown={(event) => event.stopPropagation()}
+        onKeyDown={(event) => event.stopPropagation()}
+        onClick={(event) => {
+          event.stopPropagation();
+          setExpanded((value) => !value);
+        }}
+        className={cn(
+          "flex min-h-7 w-full cursor-pointer items-center gap-1.5 rounded-md px-1 text-left text-xs tabular-nums outline-none transition-colors duration-150 ease-out hover:bg-muted focus-visible:ring-2 focus-visible:ring-ring/50 max-lg:min-h-9",
+          nextLate ? "font-semibold text-destructive" : "text-muted-foreground",
+        )}
+      >
+        <ListChecks aria-hidden="true" className="size-3.5 shrink-0" />
+        <span>
+          <span className={cn("font-semibold", !nextLate && "text-foreground")}>
+            {done}
+          </span>{" "}
+          de {total} etapas{all ? " concluídas" : ""}
+        </span>
+        {/* Uma marca por etapa: o que já foi e o que falta, num relance. */}
+        <span aria-hidden="true" className="ml-auto flex items-center gap-0.5">
+          {action.steps.slice(0, 12).map((step) => (
+            <span
+              key={step.id}
+              className={cn(
+                "size-1.5 rounded-full",
+                step.done
+                  ? "bg-success"
+                  : isStepLate(step, today)
+                    ? "bg-destructive"
+                    : "bg-foreground/20",
+              )}
+            />
+          ))}
+        </span>
+        <ChevronDown
+          aria-hidden="true"
+          className={cn(
+            "size-3.5 shrink-0 transition-transform duration-150 ease-out",
+            show && "rotate-180",
+          )}
+        />
+      </button>
+
+      {show ? (
+        <ol
+          id={listId}
+          aria-label={`Etapas da ação ${action.id}`}
+          className="grid gap-0.5 rounded-md bg-muted/50 p-1.5"
+        >
+          {action.steps.map((step) => {
+            const late = isStepLate(step, today);
+            return (
+              <li key={step.id} className="flex items-start gap-1.5 text-xs leading-snug">
+                {step.done ? (
+                  <CircleCheck
+                    aria-hidden="true"
+                    className="mt-px size-3.5 shrink-0 text-success"
+                  />
+                ) : (
+                  <Circle
+                    aria-hidden="true"
+                    className={cn(
+                      "mt-px size-3.5 shrink-0",
+                      late ? "text-destructive" : "text-muted-foreground",
+                    )}
+                  />
+                )}
+                <span
+                  className={cn(
+                    "min-w-0 flex-1 [overflow-wrap:anywhere]",
+                    step.done && "text-muted-foreground line-through",
+                  )}
+                >
+                  <span className="sr-only">
+                    {step.done ? "Concluída: " : late ? "Atrasada: " : "Em aberto: "}
+                  </span>
+                  {step.title.trim() || "Etapa sem nome"}
+                </span>
+                {!step.done && step.dueDate ? (
+                  <span
+                    className={cn(
+                      "shrink-0 tabular-nums",
+                      late ? "font-semibold text-destructive" : "text-muted-foreground",
+                    )}
+                  >
+                    {late
+                      ? deadlineLabel(daysUntil(step.dueDate, today))
+                      : formatDate(step.dueDate)}
+                  </span>
+                ) : null}
+              </li>
+            );
+          })}
+        </ol>
+      ) : null}
+    </div>
   );
 }
 
@@ -369,20 +588,17 @@ function ActionKanbanCard({
             {open && days <= 7 ? deadlineLabel(days) : formatDate(action.dueDate)}
           </span>
         ) : null}
-        {action.steps.length > 0 ? (
-          <span
-            className={cn(
-              "flex items-center gap-1 whitespace-nowrap tabular-nums",
-              nextLate && "font-semibold text-destructive",
-            )}
-            title={next ? `Próxima etapa: ${next.title}` : undefined}
-          >
-            <ListChecks aria-hidden="true" className="size-3.5 shrink-0" />
-            {stepsDone}/{action.steps.length}
-            <span className="sr-only"> etapas concluídas</span>
-          </span>
-        ) : null}
       </div>
+
+      {action.steps.length > 0 ? (
+        <CardSteps
+          action={action}
+          today={today}
+          done={stepsDone}
+          nextLate={nextLate}
+          lifted={lifted}
+        />
+      ) : null}
     </article>
   );
 }

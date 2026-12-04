@@ -43,7 +43,7 @@ describe("prazos das etapas", () => {
     const list = steps(false, false); // 10 e 11/12
     expect(stepsError({ steps: list, startDate: "2026-12-10", dueDate: "2026-12-11" })).toBeNull();
     expect(stepsError({ steps: list, startDate: "2026-12-11", dueDate: "" })).toContain("início");
-    expect(stepsError({ steps: list, startDate: "", dueDate: "2026-12-10" })).toContain("prazo limite");
+    expect(stepsError({ steps: list, startDate: "", dueDate: "2026-12-10" })).toContain("prazo da ação");
     expect(stepsError({ steps: list, startDate: "", dueDate: "" })).toBeNull();
   });
 

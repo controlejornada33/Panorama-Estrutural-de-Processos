@@ -17,7 +17,6 @@ import {
 import { Button } from "@/components/ui/button";
 import { Checkbox } from "@/components/ui/checkbox";
 import { DatePicker } from "@/components/ui/date-picker";
-import { Input } from "@/components/ui/input";
 import { Textarea } from "@/components/ui/textarea";
 import {
   daysUntil,
@@ -121,7 +120,7 @@ function StaticStep({
             className="mt-0.5 size-4 shrink-0 text-muted-foreground"
           />
         )}
-        <p className="min-w-0 flex-1 text-sm leading-snug font-medium break-words">
+        <p className="min-w-0 flex-1 text-sm leading-snug font-medium [overflow-wrap:anywhere]">
           {step.title.trim() || (
             <span className="text-muted-foreground">Etapa sem nome</span>
           )}
@@ -144,7 +143,7 @@ function StaticStep({
             <UserRound aria-hidden="true" className="size-3.5" />
             Responsável
           </dt>
-          <dd className="min-w-0 truncate">
+          <dd className="min-w-0 [overflow-wrap:anywhere]">
             {responsible ||
               (fallback ? (
                 <>
@@ -399,7 +398,7 @@ export function ActionStepsField({
             aria-invalid={Boolean(error)}
             aria-describedby={error ? errorId : undefined}
             className={cn(
-              "min-h-9 flex-1 resize-none py-1.5 leading-snug font-medium",
+              "min-h-9 w-auto min-w-0 flex-1 resize-none py-1.5 leading-snug font-medium [overflow-wrap:anywhere]",
               step.done && "text-muted-foreground line-through",
             )}
           />
@@ -422,60 +421,71 @@ export function ActionStepsField({
           )}
         </div>
 
-        {/* Linha 2: responsável · prazo · situação do prazo */}
-        <div className="flex flex-wrap items-center gap-x-3 gap-y-2 pl-7">
-          <label className="flex min-w-0 flex-[1_1_12rem] items-center gap-2 sm:max-w-64">
-            <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
+        {/* Linha 2: responsável · prazo. Rótulo acima do campo: cabe em
+            qualquer largura e as duas colunas só aparecem quando há espaço. */}
+        <div className="grid min-w-0 gap-x-3 gap-y-2 pl-7 @md/steps:grid-cols-2">
+          <label className="grid min-w-0 gap-1">
+            <span className="flex items-center gap-1 text-xs text-muted-foreground">
               <UserRound aria-hidden="true" className="size-3.5" />
               Responsável
             </span>
-            <Input
+            {/* Cresce com o nome: nome longo aparece inteiro, em mais linhas,
+                em vez de ser cortado. Enter não quebra linha. */}
+            <Textarea
+              rows={1}
               value={step.responsible}
               maxLength={200}
-              onChange={(event) =>
-                update(step.id, { responsible: event.target.value })
-              }
+              ref={autosize}
+              onChange={(event) => {
+                autosize(event.currentTarget);
+                update(step.id, {
+                  responsible: event.target.value.replace(/\s*\n\s*/g, " "),
+                });
+              }}
+              onKeyDown={(event) => {
+                if (event.key === "Enter") event.preventDefault();
+              }}
               placeholder={actionResponsible.trim() || "O da ação"}
               aria-label={`Responsável da ${label} (vazio = o da ação)`}
-              className="h-8 min-w-0 flex-1"
+              className="min-h-8 min-w-0 resize-none py-1 leading-snug [overflow-wrap:anywhere] max-sm:min-h-11 max-sm:py-2.5"
             />
           </label>
-          <div className="flex min-w-0 flex-[1_1_12rem] items-center gap-2 sm:max-w-60">
-            <span className="flex shrink-0 items-center gap-1 text-xs text-muted-foreground">
-              <CalendarClock aria-hidden="true" className="size-3.5" />
-              Prazo
-              {lockedSaved ? null : <span aria-hidden="true">*</span>}
+          <div className="grid min-w-0 gap-1">
+            <span className="flex flex-wrap items-center gap-x-2 gap-y-1 text-xs text-muted-foreground">
+              <span className="flex items-center gap-1">
+                <CalendarClock aria-hidden="true" className="size-3.5" />
+                Prazo
+                {lockedSaved ? null : <span aria-hidden="true">*</span>}
+              </span>
+              {deadline && !error ? <DeadlineBadge deadline={deadline} /> : null}
             </span>
             {lockedSaved ? (
               // Prazo travado pelo perfil: texto legível em vez de campo apagado.
               <span
                 className={cn(
-                  "min-w-0 flex-1 text-sm tabular-nums",
+                  "flex h-8 items-center text-sm tabular-nums",
                   deadline?.tone === "late" && "font-semibold text-critical",
                 )}
               >
                 {step.dueDate ? formatDate(step.dueDate) : "Sem prazo"}
               </span>
             ) : (
-              <div className="min-w-0 flex-1">
-                <DatePicker
-                  value={step.dueDate}
-                  min={minDate || undefined}
-                  max={maxDate || undefined}
-                  onValueChange={(dueDate) => update(step.id, { dueDate })}
-                  aria-label={`Prazo da ${label}`}
-                  aria-required="true"
-                  aria-invalid={Boolean(error)}
-                  aria-describedby={error ? errorId : undefined}
-                  className={cn(
-                    deadline?.tone === "late" &&
-                      "font-semibold text-critical",
-                  )}
-                />
-              </div>
+              <DatePicker
+                value={step.dueDate}
+                min={minDate || undefined}
+                max={maxDate || undefined}
+                onValueChange={(dueDate) => update(step.id, { dueDate })}
+                aria-label={`Prazo da ${label}`}
+                aria-required="true"
+                aria-invalid={Boolean(error)}
+                aria-describedby={error ? errorId : undefined}
+                className={cn(
+                  "min-w-0",
+                  deadline?.tone === "late" && "font-semibold text-critical",
+                )}
+              />
             )}
           </div>
-          {deadline && !error ? <DeadlineBadge deadline={deadline} /> : null}
         </div>
 
         {error ? (
@@ -490,7 +500,7 @@ export function ActionStepsField({
 
         {/* Observações: sempre à vista quando há texto; senão, um botão claro. */}
         {notesOpen ? (
-          <label className="grid gap-1 pl-7">
+          <label className="grid min-w-0 gap-1 pl-7">
             <span className="flex items-center gap-1 text-xs text-muted-foreground">
               <MessageSquareText aria-hidden="true" className="size-3.5" />
               Observações
@@ -517,7 +527,7 @@ export function ActionStepsField({
               }}
               placeholder="Observações ou evidências desta etapa"
               aria-label={`Observações da ${label}`}
-              className="min-h-14"
+              className="min-h-14 min-w-0 [overflow-wrap:anywhere]"
             />
           </label>
         ) : (
@@ -569,7 +579,7 @@ export function ActionStepsField({
       role="group"
       aria-labelledby={titleId}
       aria-describedby={!readOnly && showList ? helpId : undefined}
-      className="grid min-w-0 gap-2.5"
+      className="@container/steps grid min-w-0 gap-2.5"
     >
       <div className="flex flex-wrap items-center gap-x-3 gap-y-1.5">
         <h3
@@ -583,7 +593,14 @@ export function ActionStepsField({
           Etapas
         </h3>
         {steps.length > 0 ? (
-          <div className="ml-auto flex min-w-40 flex-1 items-center gap-2 sm:max-w-64">
+          <div
+            role="progressbar"
+            aria-label="Progresso das etapas"
+            aria-valuemin={0}
+            aria-valuemax={100}
+            aria-valuenow={percent}
+            className="ml-auto flex min-w-0 flex-[1_1_10rem] items-center gap-2 sm:max-w-72"
+          >
             <span
               aria-hidden="true"
               className="h-1.5 flex-1 overflow-hidden rounded-full bg-muted"
@@ -598,7 +615,7 @@ export function ActionStepsField({
             </span>
             <span className="text-xs whitespace-nowrap text-muted-foreground tabular-nums">
               <strong className="font-semibold text-foreground">{done}</strong>{" "}
-              de {steps.length} concluídas
+              de {steps.length} concluídas · {percent}%
             </span>
           </div>
         ) : null}

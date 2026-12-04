@@ -1734,6 +1734,7 @@ export default function PlanoDeAcaoPage() {
             canMove={canMoveAction}
             onMove={handleMoveStatus}
             onOpenAction={(action) => setDialog({ action })}
+            columnMaxHeight={gridHeight}
           />
         ) : (
           <>
