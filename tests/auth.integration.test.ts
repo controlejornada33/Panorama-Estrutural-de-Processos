@@ -1,6 +1,20 @@
 import { afterAll, beforeAll, describe, expect, test } from "bun:test";
-import { readFile, rm, writeFile } from "node:fs/promises";
+import { existsSync } from "node:fs";
+import { readFile } from "node:fs/promises";
 import { join } from "node:path";
+import { Client } from "pg";
+
+/**
+ * Integração de ponta a ponta: sobe o app (`next start`) contra um banco
+ * PostgreSQL temporário, criado e removido por este teste.
+ *
+ * Pré-requisitos:
+ *  - Postgres acessível: `bun run db:up` (docker-compose) ou TEST_DATABASE_URL
+ *    apontando para um servidor onde o usuário possa criar bancos;
+ *  - build de produção: `bun run build`.
+ * Sem eles o teste é pulado (com aviso), para não quebrar `bun test` em máquinas
+ * sem Docker.
+ */
 
 const port = 3107;
 const origin = `http://127.0.0.1:${port}`;
@@ -9,7 +23,69 @@ const codespaceDomain = "app.github.dev";
 const codespaceOrigin = `https://${codespaceName}-${port}.${codespaceDomain}`;
 const adminEmail = `admin-${crypto.randomUUID()}@example.com`;
 const adminPassword = "senha-admin-123";
-const testDb = join(process.cwd(), "test.db");
+const baseDatabaseUrl =
+  process.env.TEST_DATABASE_URL ??
+  "postgresql://panorama:panorama@localhost:5432/panorama?schema=public";
+const testDbName = `panorama_test_${crypto.randomUUID().replaceAll("-", "")}`;
+const testDatabaseUrl = withDatabase(baseDatabaseUrl, testDbName);
+
+function withDatabase(url: string, database: string) {
+  const parsed = new URL(url);
+  parsed.pathname = `/${database}`;
+  return parsed.toString();
+}
+
+/** Conexão administrativa (banco base) para criar/remover o banco de teste. */
+async function withAdminClient<T>(run: (client: Client) => Promise<T>) {
+  const client = new Client({ connectionString: baseDatabaseUrl });
+  await client.connect();
+  try {
+    return await run(client);
+  } finally {
+    await client.end();
+  }
+}
+
+async function postgresAvailable() {
+  try {
+    await withAdminClient((client) => client.query("select 1"));
+    return true;
+  } catch {
+    return false;
+  }
+}
+
+const hasBuild = existsSync(join(process.cwd(), ".next", "BUILD_ID"));
+const hasPostgres = await postgresAvailable();
+const skipReason = !hasPostgres
+  ? `Postgres indisponível em ${new URL(baseDatabaseUrl).host} (rode \`bun run db:up\` ou defina TEST_DATABASE_URL)`
+  : !hasBuild
+    ? "build de produção ausente (rode `bun run build`)"
+    : null;
+if (skipReason) console.warn(`[auth.integration] pulado: ${skipReason}`);
+
+/** Variáveis comuns ao seed, às migrations e ao servidor de teste. */
+const testEnv = {
+  ...process.env,
+  DATABASE_URL: testDatabaseUrl,
+  // Sem Redis no teste: cache e rate limit em memória.
+  REDIS_URL: "",
+};
+
+async function run(command: string[], env: Record<string, string | undefined>) {
+  const child = Bun.spawn(command, {
+    cwd: process.cwd(),
+    env,
+    stdout: "pipe",
+    stderr: "pipe",
+  });
+  const [exitCode, stdout, stderr] = await Promise.all([
+    child.exited,
+    new Response(child.stdout).text(),
+    new Response(child.stderr).text(),
+  ]);
+  return { exitCode, stdout, stderr };
+}
 
 let server: ReturnType<typeof Bun.spawn>;
 let requestIp = 1;
@@ -53,28 +129,26 @@ async function browserPost(
 }
 
 beforeAll(async () => {
-  await writeFile(testDb, await readFile(join(process.cwd(), "dev.db")));
+  if (skipReason) return;
+  await withAdminClient((client) => client.query(`CREATE DATABASE "${testDbName}"`));
+
+  const migrate = await run(
+    [process.execPath, "x", "prisma", "migrate", "deploy"],
+    testEnv,
+  );
+  if (migrate.exitCode !== 0) {
+    throw new Error(`Migrations falharam: ${migrate.stdout} ${migrate.stderr}`);
+  }
 
   // Seed cria o primeiro admin usando auth.api.createUser (sem sessão).
-  const seed = Bun.spawn([process.execPath, "prisma/seed.ts"], {
-    cwd: process.cwd(),
-    env: {
-      ...process.env,
-      DATABASE_URL: "file:./test.db",
-      ADMIN_EMAIL: adminEmail,
-      ADMIN_PASSWORD: adminPassword,
-      ADMIN_NAME: "Admin de Teste",
-    },
-    stdout: "pipe",
-    stderr: "pipe",
+  const seed = await run([process.execPath, "prisma/seed.ts"], {
+    ...testEnv,
+    ADMIN_EMAIL: adminEmail,
+    ADMIN_PASSWORD: adminPassword,
+    ADMIN_NAME: "Admin de Teste",
   });
-  const [exitCode, stdout, stderr] = await Promise.all([
-    seed.exited,
-    new Response(seed.stdout).text(),
-    new Response(seed.stderr).text(),
-  ]);
-  if (exitCode !== 0) throw new Error(`Seed falhou: ${stdout} ${stderr}`);
-  expect(stdout).toContain("Admin criado");
+  if (seed.exitCode !== 0) throw new Error(`Seed falhou: ${seed.stdout} ${seed.stderr}`);
+  expect(seed.stdout).toContain("Admin criado");
 
   server = Bun.spawn(
     [
@@ -87,13 +161,12 @@ beforeAll(async () => {
     {
       cwd: process.cwd(),
       env: {
-        ...process.env,
+        ...testEnv,
         // Better Auth desativa a checagem de origem com NODE_ENV=test.
         NODE_ENV: "production",
         BETTER_AUTH_URL: `http://localhost:${port}`,
         CODESPACE_NAME: codespaceName,
         GITHUB_CODESPACES_PORT_FORWARDING_DOMAIN: codespaceDomain,
-        DATABASE_URL: "file:./test.db",
       },
       stdout: "ignore",
       stderr: "ignore",
@@ -101,18 +174,18 @@ beforeAll(async () => {
   );
 
   await waitForServer();
-}, 30_000);
+}, 120_000);
 
 afterAll(async () => {
+  if (skipReason) return;
   server?.kill();
-  await Promise.allSettled([
-    rm(testDb, { force: true }),
-    rm(`${testDb}-shm`, { force: true }),
-    rm(`${testDb}-wal`, { force: true }),
-  ]);
-}, 10_000);
+  await server?.exited;
+  await withAdminClient((client) =>
+    client.query(`DROP DATABASE IF EXISTS "${testDbName}" WITH (FORCE)`),
+  );
+}, 30_000);
 
-describe("seed + admin (integração como browser)", () => {
+describe.skipIf(Boolean(skipReason))("seed + admin (integração como browser)", () => {
   test("health check responde", async () => {
     const response = await fetch(`${origin}/api/auth/ok`);
     expect(response.status).toBe(200);
@@ -292,24 +365,14 @@ describe("seed + admin (integração como browser)", () => {
   });
 
   test("seed é idempotente", async () => {
-    const seed = Bun.spawn([process.execPath, "prisma/seed.ts"], {
-      cwd: process.cwd(),
-      env: {
-        ...process.env,
-        DATABASE_URL: "file:./test.db",
-        ADMIN_EMAIL: adminEmail,
-        ADMIN_PASSWORD: adminPassword,
-        ADMIN_NAME: "Admin de Teste",
-      },
-      stdout: "pipe",
-      stderr: "pipe",
+    const seed = await run([process.execPath, "prisma/seed.ts"], {
+      ...testEnv,
+      ADMIN_EMAIL: adminEmail,
+      ADMIN_PASSWORD: adminPassword,
+      ADMIN_NAME: "Admin de Teste",
     });
-    const [exitCode, stdout] = await Promise.all([
-      seed.exited,
-      new Response(seed.stdout).text(),
-    ]);
-    expect(exitCode).toBe(0);
-    expect(stdout).toContain("já existe");
+    expect(seed.exitCode).toBe(0);
+    expect(seed.stdout).toContain("já existe");
   });
 
   test("admin autenticado acessa /admin", async () => {
