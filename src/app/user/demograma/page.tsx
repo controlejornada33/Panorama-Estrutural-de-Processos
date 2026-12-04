@@ -1055,10 +1055,9 @@ export default function PessoasPage() {
       titleActions={
         canManageShifts ? (
           <Button
-            variant="outline"
             onClick={() => setShiftsOpen(true)}
             disabled={!loaded}
-            className={cn("gap-1.5", TOUCH)}
+            className={cn("gap-1.5 bg-navy text-navy-foreground hover:bg-navy/90", TOUCH)}
           >
             <CalendarRange className="size-4" />
             Cadastro de escalas{loaded ? ` (${shifts.length})` : ""}
