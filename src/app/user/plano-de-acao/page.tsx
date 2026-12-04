@@ -137,12 +137,28 @@ function subscribeView(listener: () => void) {
   };
 }
 
+/** Celular (abaixo de md): só a lista de cartões; o Quadro não cabe na tela. */
+const PHONE_QUERY = "(width < 48rem)";
+
+function subscribePhone(listener: () => void) {
+  const query = window.matchMedia(PHONE_QUERY);
+  query.addEventListener("change", listener);
+  return () => query.removeEventListener("change", listener);
+}
+
 function usePlanView() {
-  return useSyncExternalStore(
+  const saved = useSyncExternalStore(
     subscribeView,
     () => memoryView ?? readView(),
     () => "grade" as PlanView,
   );
+  const phone = useSyncExternalStore(
+    subscribePhone,
+    () => window.matchMedia(PHONE_QUERY).matches,
+    () => false,
+  );
+  // A escolha salva continua valendo quando a tela volta a ser larga.
+  return phone ? "grade" : saved;
 }
 
 // "grade" é tabela a partir de lg e lista de cartões abaixo disso: o rótulo
@@ -1560,7 +1576,8 @@ export default function PlanoDeAcaoPage() {
               <ViewSwitch
                 value={view}
                 onValueChange={writeView}
-                className="flex-1 lg:order-last lg:flex-none"
+                // No celular não há Quadro: o alternador sai e fica só a lista.
+                className="flex-1 max-md:hidden lg:order-last lg:flex-none"
               />
 
               <Button
@@ -1568,7 +1585,7 @@ export default function PlanoDeAcaoPage() {
                 aria-expanded={filtersOpen}
                 aria-controls="action-filters"
                 onClick={() => setFiltersOpen((open) => !open)}
-                className="gap-1.5 lg:hidden"
+                className="gap-1.5 max-md:flex-1 lg:hidden"
               >
                 <SlidersHorizontal className="size-4" />
                 {/* Em telas de 320px, só o ícone (e a contagem): a linha cabe inteira. */}
