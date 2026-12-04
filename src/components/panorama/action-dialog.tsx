@@ -571,7 +571,7 @@ export function ActionDialog({
               onChange={(event) =>
                 handleProgressChange(Number(event.target.value))
               }
-              className="mt-2 h-2 w-full cursor-pointer accent-[#0f172a] disabled:cursor-not-allowed disabled:opacity-60"
+              className="mt-2 h-2 w-full cursor-pointer accent-primary disabled:cursor-not-allowed disabled:opacity-60"
             />
             <div className="flex justify-between text-[10px] text-muted-foreground">
               <span>0%</span>

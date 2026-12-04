@@ -75,7 +75,7 @@ function SheetContent({
         data-slot="sheet-content"
         data-side={side}
         className={cn(
-          "fixed z-50 flex flex-col gap-4 bg-popover bg-clip-padding text-sm text-popover-foreground shadow-xl outline-none duration-200 ease-in-out data-open:animate-in data-closed:animate-out",
+          "fixed z-50 flex flex-col gap-4 bg-popover bg-clip-padding text-sm text-popover-foreground shadow-2xl outline-none duration-300 ease-(--ease-drawer) data-closed:duration-200 data-open:animate-in data-closed:animate-out",
           side === "right" &&
             "top-0 right-0 bottom-(--bottom-nav-height) w-full border-l data-open:slide-in-from-right data-closed:slide-out-to-right sm:max-w-md",
           side === "left" &&
@@ -134,7 +134,7 @@ function SheetTitle({ className, ...props }: SheetPrimitive.Title.Props) {
     <SheetPrimitive.Title
       data-slot="sheet-title"
       className={cn(
-        "font-heading text-base leading-none font-medium text-foreground",
+        "font-heading text-base leading-tight font-semibold tracking-tight text-foreground",
         className
       )}
       {...props}

@@ -61,7 +61,7 @@ function KpiCard({
     <Link
       href={href}
       title={`Ver no Panorama: ${label}`}
-      className="group overflow-hidden rounded-xl bg-card no-underline shadow-xs ring-1 ring-foreground/10 transition-shadow hover:shadow-md focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
+      className="group overflow-hidden rounded-xl bg-card no-underline shadow-xs ring-1 ring-foreground/10 transition-[box-shadow,transform] duration-200 ease-out hover:shadow-md motion-safe:active:scale-[0.99] focus-visible:ring-3 focus-visible:ring-ring/50 focus-visible:outline-none"
     >
       <div
         className="flex items-center justify-between gap-2 px-3 py-2 text-xs font-bold tracking-wide uppercase sm:px-4"

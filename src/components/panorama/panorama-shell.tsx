@@ -22,7 +22,7 @@ export function PanoramaShell({
   children: ReactNode;
 }) {
   return (
-    <div className="flex flex-col gap-4">
+    <div className="flex flex-col gap-5">
       {title && titleHidden ? <h1 className="sr-only">{title}</h1> : null}
       {title && !titleHidden ? (
         <div className="flex flex-wrap items-end justify-between gap-3">
@@ -54,11 +54,17 @@ export function ManagePlanLink({ className }: { className?: string }) {
     <Link
       href="/user/plano-de-acao"
       className={cn(
-        "text-sm font-semibold text-primary no-underline hover:underline",
+        "group/link inline-flex items-center gap-1 text-sm font-semibold text-primary no-underline hover:underline underline-offset-4",
         className,
       )}
     >
-      Gerenciar Plano de Ação →
+      Gerenciar Plano de Ação
+      <span
+        aria-hidden
+        className="transition-transform duration-150 ease-out group-hover/link:translate-x-0.5"
+      >
+        →
+      </span>
     </Link>
   );
 }

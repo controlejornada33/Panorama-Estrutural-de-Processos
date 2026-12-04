@@ -1,7 +1,7 @@
 "use client";
 
 import { useState } from "react";
-import { EyeIcon, EyeOffIcon } from "lucide-react";
+import { EyeIcon, EyeOffIcon, Layers, Loader2 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import {
   Card,
@@ -92,7 +92,9 @@ export default function SignInPage() {
       // (o Next preserva telas visitadas em <Activity> na navegação client-side).
       navigating = true;
       window.location.replace(
-        sessionResult.data?.user?.role === "admin" ? "/admin" : "/user/dashboard",
+        sessionResult.data?.user?.role === "admin"
+          ? "/admin"
+          : "/user/dashboard",
       );
     } catch {
       setError("Não foi possível conectar ao servidor. Tente novamente.");
@@ -102,78 +104,125 @@ export default function SignInPage() {
   }
 
   return (
-    <main className="flex flex-1 items-center justify-center bg-background p-6">
-      <Card className="w-full max-w-md">
-        <CardHeader>
-          <CardTitle>Entrar</CardTitle>
-          <CardDescription>Acesse sua conta com e-mail e senha.</CardDescription>
-        </CardHeader>
-        <CardContent>
-          <form
-            onSubmit={handleSubmit}
-            noValidate
-            className="flex flex-col gap-4"
-          >
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="email">E-mail</Label>
-              <Input
-                id="email"
-                type="email"
-                autoComplete="email"
-                value={email}
-                onChange={(event) => setEmail(event.target.value)}
-                aria-invalid={Boolean(errors.email)}
-                aria-describedby={errors.email ? "email-error" : undefined}
-              />
-              {errors.email ? (
-                <p id="email-error" className="text-sm text-destructive">
-                  {errors.email}
-                </p>
-              ) : null}
-            </div>
-            <div className="flex flex-col gap-2">
-              <Label htmlFor="password">Senha</Label>
-              <div className="relative">
-                <Input
-                  id="password"
-                  type={showPassword ? "text" : "password"}
-                  autoComplete="current-password"
-                  value={password}
-                  onChange={(event) => setPassword(event.target.value)}
-                  aria-invalid={Boolean(errors.password)}
-                  aria-describedby={errors.password ? "password-error" : undefined}
-                  className="pr-10"
-                />
-                <Button
-                  type="button"
-                  variant="ghost"
-                  size="icon-sm"
-                  className="absolute top-1/2 right-1 -translate-y-1/2 text-muted-foreground"
-                  onClick={() => setShowPassword((visible) => !visible)}
-                  aria-label={showPassword ? "Ocultar senha" : "Mostrar senha"}
-                  aria-pressed={showPassword}
-                  aria-controls="password"
-                  title={showPassword ? "Ocultar senha" : "Mostrar senha"}
-                >
-                  {showPassword ? <EyeOffIcon /> : <EyeIcon />}
-                </Button>
-              </div>
-              {errors.password ? (
-                <p id="password-error" className="text-sm text-destructive">
-                  {errors.password}
-                </p>
-              ) : null}
-            </div>
-            {error ? <p className="text-sm text-destructive">{error}</p> : null}
-            <Button type="submit" disabled={isLoading}>
-              {isLoading ? "Entrando..." : "Entrar"}
-            </Button>
+    <main className="relative isolate flex flex-1 items-center justify-center overflow-hidden bg-background p-6">
+      {/* Fundo: brilho suave da marca, sem competir com o formulário. */}
+      <div
+        aria-hidden
+        className="pointer-events-none absolute inset-0 -z-10 bg-[radial-gradient(60rem_30rem_at_50%_-10%,color-mix(in_oklab,var(--primary)_16%,transparent),transparent)]"
+      />
+      <div className="flex w-full max-w-md flex-col items-center gap-6">
+        <div className="sign-in-enter flex flex-col items-center gap-3 text-center">
+          <span className="flex size-12 items-center justify-center rounded-2xl bg-navy text-navy-foreground shadow-lg shadow-navy/20 ring-1 ring-white/10 surface-navy-brand">
+            <Layers className="size-6" />
+          </span>
+          <div className="flex flex-col gap-1">
+            <h1 className="text-xl font-semibold tracking-tight">
+              Panorama Estrutural
+            </h1>
             <p className="text-sm text-muted-foreground">
-              As contas são criadas pelo administrador do sistema.
+              Processos · Status · Plano de ação
             </p>
-          </form>
-        </CardContent>
-      </Card>
+          </div>
+        </div>
+        <Card className="sign-in-enter w-full shadow-xl shadow-black/5 [--enter-delay:60ms]">
+          <CardHeader>
+            <CardTitle className="text-lg">Entrar</CardTitle>
+            <CardDescription>
+              Acesse sua conta com e-mail e senha.
+            </CardDescription>
+          </CardHeader>
+          <CardContent>
+            <form
+              onSubmit={handleSubmit}
+              noValidate
+              className="flex flex-col gap-4"
+            >
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="email">E-mail</Label>
+                <Input
+                  id="email"
+                  type="email"
+                  autoComplete="email"
+                  autoFocus
+                  placeholder="voce@empresa.com.br"
+                  value={email}
+                  onChange={(event) => setEmail(event.target.value)}
+                  aria-invalid={Boolean(errors.email)}
+                  aria-describedby={errors.email ? "email-error" : undefined}
+                />
+                {errors.email ? (
+                  <p id="email-error" className="text-sm text-destructive">
+                    {errors.email}
+                  </p>
+                ) : null}
+              </div>
+              <div className="flex flex-col gap-2">
+                <Label htmlFor="password">Senha</Label>
+                <div className="relative">
+                  <Input
+                    id="password"
+                    type={showPassword ? "text" : "password"}
+                    autoComplete="current-password"
+                    value={password}
+                    onChange={(event) => setPassword(event.target.value)}
+                    aria-invalid={Boolean(errors.password)}
+                    aria-describedby={
+                      errors.password ? "password-error" : undefined
+                    }
+                    className="pr-10"
+                  />
+                  <Button
+                    type="button"
+                    variant="ghost"
+                    size="icon-sm"
+                    className="absolute top-1/2 right-1 -translate-y-1/2 text-muted-foreground"
+                    onClick={() => setShowPassword((visible) => !visible)}
+                    aria-label={
+                      showPassword ? "Ocultar senha" : "Mostrar senha"
+                    }
+                    aria-pressed={showPassword}
+                    aria-controls="password"
+                    title={showPassword ? "Ocultar senha" : "Mostrar senha"}
+                  >
+                    {showPassword ? <EyeOffIcon /> : <EyeIcon />}
+                  </Button>
+                </div>
+                {errors.password ? (
+                  <p id="password-error" className="text-sm text-destructive">
+                    {errors.password}
+                  </p>
+                ) : null}
+              </div>
+              {error ? (
+                <p
+                  role="alert"
+                  className="rounded-lg bg-destructive/10 px-3 py-2 text-sm text-destructive"
+                >
+                  {error}
+                </p>
+              ) : null}
+              <Button
+                type="submit"
+                size="lg"
+                className="h-10"
+                disabled={isLoading}
+              >
+                {isLoading ? (
+                  <>
+                    <Loader2 className="animate-spin [animation-duration:600ms]" />
+                    Entrando...
+                  </>
+                ) : (
+                  "Entrar"
+                )}
+              </Button>
+              <p className="text-sm text-muted-foreground">
+                As contas são criadas pelo administrador do sistema.
+              </p>
+            </form>
+          </CardContent>
+        </Card>
+      </div>
     </main>
   );
 }

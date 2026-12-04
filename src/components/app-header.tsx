@@ -138,11 +138,11 @@ export function AppHeader({
           href={href}
           aria-current={active ? "page" : undefined}
           className={cn(
-            "inline-flex h-8 items-center gap-2 rounded-md px-3 text-sm font-medium whitespace-nowrap no-underline outline-none transition-colors focus-visible:ring-2 focus-visible:ring-white/40",
+            "inline-flex h-8 items-center gap-2 rounded-full px-3 text-sm font-medium whitespace-nowrap no-underline outline-none transition-[color,background-color,box-shadow,transform] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-white/40 motion-safe:active:scale-[0.97]",
             isApp && "px-2 min-[1400px]:px-3",
             active
-              ? "bg-white/15 text-navy-foreground"
-              : "text-navy-foreground/70 hover:bg-white/10 hover:text-navy-foreground",
+              ? "bg-white/15 text-navy-foreground shadow-[inset_0_0_0_1px_rgb(255_255_255/0.12)]"
+              : "text-navy-foreground/70 hover:bg-white/8 hover:text-navy-foreground",
           )}
         >
           <Icon className={cn("size-4", isApp && "hidden min-[1400px]:block")} />
@@ -183,8 +183,8 @@ export function AppHeader({
         >
           <span
             className={cn(
-              "flex h-7 w-full max-w-12 items-center justify-center rounded-full transition-colors",
-              active ? "bg-white/15" : "group-hover:bg-white/10",
+              "flex h-7 w-full max-w-14 items-center justify-center rounded-full transition-[background-color,transform] duration-150 ease-out motion-safe:group-active:scale-[0.92]",
+              active ? "bg-white/18" : "group-hover:bg-white/10",
             )}
           >
             <Icon className="size-5" />
@@ -199,7 +199,7 @@ export function AppHeader({
 
   return (
     <>
-      <header className="sticky top-0 z-40 border-b border-white/10 surface-navy-brand bg-navy text-navy-foreground">
+      <header className="sticky top-0 z-40 border-b border-white/10 surface-navy-brand bg-navy/95 text-navy-foreground shadow-[0_1px_0_0_rgb(0_0_0/0.04),0_4px_16px_-8px_rgb(0_0_0/0.25)] supports-backdrop-filter:bg-navy/90 supports-backdrop-filter:backdrop-blur-md">
         <div
           className={cn(
             "mx-auto flex h-14 w-full items-center gap-4 px-4 sm:px-6",
@@ -211,7 +211,7 @@ export function AppHeader({
             aria-label="Panorama Estrutural"
             className="flex min-w-0 shrink-0 items-center gap-2.5 rounded-md outline-none focus-visible:ring-2 focus-visible:ring-white/40"
           >
-            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-white/10 ring-1 ring-white/20">
+            <span className="flex size-8 shrink-0 items-center justify-center rounded-lg bg-linear-to-b from-white/20 to-white/5 ring-1 ring-white/20">
               <Layers className="size-4" />
             </span>
             <span
@@ -248,7 +248,7 @@ export function AppHeader({
             ) : (
               <Link
                 href="/sign-in"
-                className="inline-flex h-8 items-center gap-1.5 rounded-md px-2.5 text-sm font-medium text-navy-foreground/80 no-underline outline-none transition-colors hover:bg-white/10 hover:text-navy-foreground focus-visible:ring-2 focus-visible:ring-white/40"
+                className="inline-flex h-8 items-center gap-1.5 rounded-full px-3 text-sm font-medium text-navy-foreground/80 no-underline outline-none transition-colors hover:bg-white/10 hover:text-navy-foreground focus-visible:ring-2 focus-visible:ring-white/40"
               >
                 <LogIn className="size-4" />
                 Entrar
@@ -265,7 +265,7 @@ export function AppHeader({
         aria-label="Navegação principal"
         data-bottom-nav={variant}
         className={cn(
-          "fixed inset-x-0 bottom-0 z-60 h-(--bottom-nav-height) border-t border-white/10 surface-navy-brand bg-navy pb-[env(safe-area-inset-bottom)] text-navy-foreground",
+          "fixed inset-x-0 bottom-0 z-60 h-(--bottom-nav-height) border-t border-white/10 surface-navy-brand bg-navy/95 shadow-[0_-4px_16px_-8px_rgb(0_0_0/0.25)] supports-backdrop-filter:bg-navy/90 supports-backdrop-filter:backdrop-blur-md pb-[env(safe-area-inset-bottom)] text-navy-foreground",
           variant === "admin" ? "md:hidden" : "lg:hidden",
         )}
       >

@@ -12,6 +12,8 @@ import type { ColumnDef } from "@tanstack/react-table";
 import {
   FileSpreadsheet,
   Pencil,
+  SquareKanban,
+  Table2,
   Plus,
   Search,
   SignalHigh,
@@ -49,6 +51,7 @@ import { useDataGrid } from "@/hooks/use-data-grid";
 import type { DataGridFeatures } from "@/lib/data-grid-features";
 import { PanoramaShell } from "@/components/panorama/panorama-shell";
 import { ActionCards } from "@/components/panorama/action-cards";
+import { ActionKanban } from "@/components/panorama/action-kanban";
 import { ActionDialog } from "@/components/panorama/action-dialog";
 import { StepsAlert } from "@/components/panorama/steps-alert";
 import { FacetedFilter } from "@/components/panorama/faceted-filter";
@@ -79,6 +82,94 @@ import {
 } from "@/lib/panorama/types";
 
 type ActionDialogState = { action: Action | null } | null;
+
+/** Visão do plano: grade (padrão) ou quadro por status. Fica salva no navegador. */
+type PlanView = "grade" | "quadro";
+const VIEW_STORAGE_KEY = "plano-de-acao:visao";
+const viewListeners = new Set<() => void>();
+
+function readView(): PlanView {
+  try {
+    return localStorage.getItem(VIEW_STORAGE_KEY) === "quadro" ? "quadro" : "grade";
+  } catch {
+    return "grade";
+  }
+}
+
+function writeView(view: PlanView) {
+  try {
+    localStorage.setItem(VIEW_STORAGE_KEY, view);
+  } catch {
+    // Sem armazenamento (modo privado): a troca vale só nesta visita.
+  }
+  memoryView = view;
+  for (const listener of viewListeners) listener();
+}
+
+let memoryView: PlanView | null = null;
+
+function subscribeView(listener: () => void) {
+  viewListeners.add(listener);
+  return () => {
+    viewListeners.delete(listener);
+  };
+}
+
+function usePlanView() {
+  return useSyncExternalStore(
+    subscribeView,
+    () => memoryView ?? readView(),
+    () => "grade" as PlanView,
+  );
+}
+
+const VIEW_OPTIONS = [
+  { value: "grade", label: "Tabela", icon: Table2 },
+  { value: "quadro", label: "Quadro", icon: SquareKanban },
+] as const satisfies readonly { value: PlanView; label: string; icon: LucideIcon }[];
+
+/** Alternador Tabela | Quadro (controle segmentado). */
+function ViewSwitch({
+  value,
+  onValueChange,
+  className,
+}: {
+  value: PlanView;
+  onValueChange: (view: PlanView) => void;
+  className?: string;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label="Modo de visualização"
+      className={cn(
+        "inline-flex h-9 shrink-0 items-center gap-0.5 rounded-lg bg-muted p-0.5 ring-1 ring-foreground/8",
+        className,
+      )}
+    >
+      {VIEW_OPTIONS.map(({ value: option, label, icon: Icon }) => {
+        const active = value === option;
+        return (
+          <button
+            key={option}
+            type="button"
+            aria-pressed={active}
+            onClick={() => onValueChange(option)}
+            className={cn(
+              "inline-flex h-full flex-1 items-center justify-center gap-1.5 rounded-md px-3 text-sm font-medium outline-none transition-[color,background-color,box-shadow] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-ring/60",
+              active
+                ? "bg-card text-foreground shadow-xs ring-1 ring-foreground/10"
+                : "text-muted-foreground hover:text-foreground",
+            )}
+          >
+            <Icon aria-hidden="true" className="size-4" />
+            {label}
+          </button>
+        );
+      })}
+    </div>
+  );
+}
 
 // Mesmos obrigatórios do formulário de ação (ActionDialog).
 const REQUIRED_ACTION_FIELDS = [
@@ -196,6 +287,7 @@ export default function PlanoDeAcaoPage() {
 
   const searchParams = useSearchParams();
   const { toast } = useToast();
+  const view = usePlanView();
 
   const [search, setSearch] = useState("");
   // Seleção múltipla: lista vazia = todas as áreas / todos os processos.
@@ -527,6 +619,56 @@ export default function PlanoDeAcaoPage() {
       toast,
       updateAction,
     ],
+  );
+
+  const canMoveAction = useCallback(
+    (action: Action) =>
+      permissions.action.update && canEditProcess(action.processId),
+    [canEditProcess, permissions.action.update],
+  );
+
+  /** Quadro: soltar o cartão em outra coluna muda o status, com as regras da grade. */
+  const handleMoveStatus = useCallback(
+    (action: Action, status: ActionStatus) => {
+      const deny = (description: string) =>
+        toast({ title: "Status não alterado", description, type: "error" });
+
+      if (!canMoveAction(action)) {
+        deny(`A ação ${action.id} é de um processo que você só pode visualizar.`);
+        return;
+      }
+
+      const input = toActionInput(action);
+      input.status = status;
+      const { steps } = input;
+      if (steps.length > 0) {
+        const done = steps.filter((step) => step.done).length;
+        if (status === "concluida" && done < steps.length) {
+          const missing = steps.length - done;
+          deny(
+            `A ação ${action.id} só é concluída pelas etapas: ${missing === 1 ? "falta 1 etapa" : `faltam ${missing} etapas`}. Abra a ação para marcá-las.`,
+          );
+          return;
+        }
+        if (status !== "concluida" && done === steps.length) {
+          deny(
+            `Todas as etapas da ação ${action.id} estão concluídas. Reabra uma etapa para mudar o status.`,
+          );
+          return;
+        }
+        if (status === "pendente" && done > 0) {
+          deny(
+            `A ação ${action.id} já tem etapas concluídas, então fica em andamento.`,
+          );
+          return;
+        }
+      } else if (status === "concluida") {
+        input.progress = 100;
+      }
+
+      updateAction(action.id, input);
+    },
+    [canMoveAction, toast, updateAction],
   );
 
   const columns = useMemo<ColumnDef<DataGridFeatures, Action>[]>(
@@ -1050,6 +1192,12 @@ export default function PlanoDeAcaoPage() {
               />
             </div>
 
+            <ViewSwitch
+              value={view}
+              onValueChange={writeView}
+              className="w-full md:hidden"
+            />
+
             <div className="flex w-full gap-2 md:hidden">
               <Button
                 variant="outline"
@@ -1073,9 +1221,15 @@ export default function PlanoDeAcaoPage() {
             </div>
 
             <div className="ms-auto flex flex-wrap items-center justify-end gap-2 max-md:hidden">
-              <DataGridSortMenu table={table} />
-              <DataGridRowHeightMenu table={table} />
-              <DataGridViewMenu table={table} />
+              {view === "grade" ? (
+                <>
+                  <DataGridSortMenu table={table} />
+                  <DataGridRowHeightMenu table={table} />
+                  <DataGridViewMenu table={table} />
+                  <span aria-hidden="true" className="mx-0.5 h-6 w-px bg-border" />
+                </>
+              ) : null}
+              <ViewSwitch value={view} onValueChange={writeView} />
             </div>
           </div>
 
@@ -1173,7 +1327,7 @@ export default function PlanoDeAcaoPage() {
           </div>
         </div>
 
-        <DataGridKeyboardShortcuts />
+        {view === "grade" ? <DataGridKeyboardShortcuts /> : null}
 
         {filtered.length === 0 ? (
           <div className="flex flex-col items-center gap-3 px-4 py-16 text-center">
@@ -1194,6 +1348,16 @@ export default function PlanoDeAcaoPage() {
               </Button>
             ) : null}
           </div>
+        ) : view === "quadro" ? (
+          <ActionKanban
+            actions={filtered}
+            today={todayISO()}
+            areaById={areaById}
+            processById={processById}
+            canMove={canMoveAction}
+            onMove={handleMoveStatus}
+            onOpenAction={(action) => setDialog({ action })}
+          />
         ) : (
           <>
             <ActionCards

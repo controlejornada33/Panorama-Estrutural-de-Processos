@@ -514,7 +514,7 @@ export default function PanoramaPage() {
                       return (
                         <div
                           key={process.id}
-                          className="group flex items-center gap-2 rounded-lg border border-border border-l-4 border-l-(--process-accent) bg-card py-2 pr-1.5 pl-2 shadow-xs transition-shadow hover:shadow-sm"
+                          className="group flex items-center gap-2 rounded-lg border border-border border-l-4 border-l-(--process-accent) bg-card py-2 pr-1.5 pl-2 shadow-xs transition-shadow duration-200 ease-out hover:shadow-sm"
                           style={{
                             "--process-accent": area.color,
                           } as CSSProperties}

@@ -255,7 +255,7 @@ export function AreaDialog({
                     maxLength={7}
                     className="w-28 font-mono uppercase"
                   />
-                  <label className="relative inline-flex h-8 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-2.5 text-sm font-medium transition-colors hover:bg-muted">
+                  <label className="relative inline-flex h-8 cursor-pointer items-center gap-2 rounded-lg border border-border bg-card px-2.5 text-sm font-medium transition-[background-color,transform] duration-150 ease-out hover:bg-muted motion-safe:active:scale-[0.97]">
                     <span
                       aria-hidden="true"
                       className="size-4 rounded-sm ring-1 ring-black/10"

@@ -5,6 +5,20 @@
 @custom-variant dark (&:is(.dark *));
 
 /*
+  Curvas de movimento (filosofia de design-engineering de Emil Kowalski).
+  As curvas nativas do CSS são fracas demais: estas substituem `ease-out` e
+  `ease-in-out` do Tailwind em toda a aplicação.
+  - ease-out: entradas/saídas e feedback (começa rápido, parece responsivo)
+  - ease-in-out: elementos que se movem na tela
+  - ease-drawer: folhas e gavetas (curva estilo iOS)
+*/
+@theme {
+  --ease-out: cubic-bezier(0.23, 1, 0.32, 1);
+  --ease-in-out: cubic-bezier(0.77, 0, 0.175, 1);
+  --ease-drawer: cubic-bezier(0.32, 0.72, 0, 1);
+}
+
+/*
   Tema padrão "Panorama Estrutural de Processos".
   Referência visual: barra navy, cards brancos sobre fundo cinza-azulado,
   quatro eixos codificados por cor (Comercial, Operação, Tráfego,
@@ -157,32 +171,35 @@
   color-scheme: dark;
 
   /*
-    Superfícies neutras (croma ~0): o texto claro fica com contraste alto
-    e as cores de marca/status/eixos se destacam sem competir com fundo azul.
+    Superfícies com o mesmo matiz da barra navy (~258), em croma baixo: a página
+    e o cabeçalho passam a ser da mesma família, sem o "cinza puro" destoando
+    do azul. Degraus de luminosidade: página 0.155 → card 0.215 → popover 0.25.
+    Contrastes (WCAG): texto/fundo 17.7, texto/card 15.8, texto secundário/card
+    7.9, primária/card 6.5, borda de campo ≥ 3.3.
   */
-  --background: oklch(0.17 0 0);
-  --foreground: oklch(0.96 0 0);
-  --card: oklch(0.21 0 0);
+  --background: oklch(0.155 0.02 258);
+  --foreground: oklch(0.965 0.008 258);
+  --card: oklch(0.215 0.025 258);
   --card-foreground: var(--foreground);
-  --popover: oklch(0.24 0 0);
+  --popover: oklch(0.25 0.027 258);
   --popover-foreground: var(--foreground);
 
   /* Ação */
   --primary: oklch(0.6968 0.1364 254.26);
-  --primary-foreground: oklch(0.17 0 0);
-  --secondary: oklch(0.27 0 0);
+  --primary-foreground: oklch(0.155 0.02 258);
+  --secondary: oklch(0.275 0.027 258);
   --secondary-foreground: var(--foreground);
-  --muted: oklch(0.27 0 0);
-  --muted-foreground: oklch(0.72 0 0);
-  --accent: oklch(0.29 0 0);
+  --muted: oklch(0.275 0.027 258);
+  --muted-foreground: oklch(0.75 0.022 258);
+  --accent: oklch(0.3 0.032 258);
   --accent-foreground: var(--foreground);
   --destructive: oklch(0.7086 0.1699 26.47);
-  --destructive-foreground: oklch(0.17 0 0);
+  --destructive-foreground: oklch(0.155 0.02 258);
 
   /* Linhas */
-  --border: oklch(1 0 0 / 12%);
+  --border: oklch(0.85 0.04 258 / 14%);
   /* Borda de campos: ≥ 3:1 sobre card e fundo (componente de interface). */
-  --input: oklch(1 0 0 / 36%);
+  --input: oklch(0.9 0.03 258 / 42%);
   --ring: oklch(0.6968 0.1364 254.26);
 
   /* Mistura cor da opção + texto nas tags do grid (ver data-grid-cell-variants). */
@@ -193,58 +210,58 @@
      usam navy (barra superior, cabeçalhos) levam `.surface-navy`, que volta
      a um cinza escuro — ver regra logo abaixo do bloco `.dark`. */
   --navy: oklch(0.6968 0.1364 254.26);
-  --navy-foreground: oklch(0.17 0 0);
+  --navy-foreground: oklch(0.155 0.02 258);
 
   /* Eixos do panorama */
   --comercial: oklch(0.72 0.1723 151.66);
-  --comercial-foreground: oklch(0.17 0 0);
+  --comercial-foreground: oklch(0.155 0.02 258);
   --operacao: oklch(0.7294 0.1643 55.74);
-  --operacao-foreground: oklch(0.17 0 0);
+  --operacao-foreground: oklch(0.155 0.02 258);
   --trafego: oklch(0.8114 0.1656 84.96);
-  --trafego-foreground: oklch(0.17 0 0);
+  --trafego-foreground: oklch(0.155 0.02 258);
   --administracao: oklch(0.6968 0.1364 254.26);
-  --administracao-foreground: oklch(0.17 0 0);
+  --administracao-foreground: oklch(0.155 0.02 258);
 
   /* Status de processo */
   --success: oklch(0.72 0.1723 151.66);
-  --success-foreground: oklch(0.17 0 0);
+  --success-foreground: oklch(0.155 0.02 258);
   --warning: oklch(0.8114 0.1656 84.96);
-  --warning-foreground: oklch(0.17 0 0);
+  --warning-foreground: oklch(0.155 0.02 258);
   --info: oklch(0.6968 0.1364 254.26);
-  --info-foreground: oklch(0.17 0 0);
+  --info-foreground: oklch(0.155 0.02 258);
   --critical: oklch(0.7086 0.1699 26.47);
-  --critical-foreground: oklch(0.17 0 0);
+  --critical-foreground: oklch(0.155 0.02 258);
 
   /* Gráficos */
   --chart-1: oklch(0.72 0.1723 151.66);
   --chart-2: oklch(0.6968 0.1364 254.26);
   --chart-3: oklch(0.8114 0.1656 84.96);
   --chart-4: oklch(0.7086 0.1699 26.47);
-  --chart-5: oklch(0.72 0 0);
+  --chart-5: oklch(0.75 0.022 258);
 
   /* Navegação lateral */
-  --sidebar: oklch(0.205 0 0);
-  --sidebar-foreground: oklch(0.96 0 0);
+  --sidebar: oklch(0.215 0.025 258);
+  --sidebar-foreground: oklch(0.965 0.008 258);
   --sidebar-primary: oklch(0.6968 0.1364 254.26);
-  --sidebar-primary-foreground: oklch(0.17 0 0);
+  --sidebar-primary-foreground: oklch(0.155 0.02 258);
   --sidebar-accent: oklch(1 0 0 / 8%);
   --sidebar-accent-foreground: oklch(1 0 0);
   --sidebar-border: oklch(1 0 0 / 10%);
   --sidebar-ring: oklch(0.6968 0.1364 254.26);
 }
 
-/* Superfícies pintadas com navy (barra superior, cabeçalhos de seção, barra
-   flutuante): no escuro continuam cinza escuro, um degrau acima do card. */
+/* Superfícies pintadas com navy (cabeçalhos de seção, barra flutuante): no
+   escuro, um degrau acima do card, no mesmo matiz azulado do tema. */
 .dark .surface-navy {
-  --navy: oklch(0.255 0 0);
-  --navy-foreground: oklch(0.96 0 0);
+  --navy: oklch(0.29 0.04 258);
+  --navy-foreground: oklch(0.965 0.008 258);
 }
 
 /* Barra superior: mantém o azul-marinho da marca nos dois temas. No escuro
-   fica um pouco mais escura porque, ao lado da página quase preta, o mesmo
-   tom parece mais claro do que sobre a página branca. */
+   fica entre a página (0.155) e o popover, com mais croma que os cards:
+   lê como faixa da marca, mas da mesma família de cor das superfícies. */
 .dark .surface-navy-brand {
-  --navy: oklch(0.24 0.06 252.26);
+  --navy: oklch(0.24 0.06 258);
   --navy-foreground: oklch(0.9738 0.0086 247.91);
 }
 
@@ -283,6 +300,8 @@
   }
   body {
     @apply bg-background text-foreground;
+    /* Toque no celular: sem o flash azul padrão; o feedback vem do :active. */
+    -webkit-tap-highlight-color: transparent;
     text-rendering: optimizeLegibility;
     /* Celular deitado: conteúdo fora do recorte da tela (viewport-fit=cover). */
     padding-inline: env(safe-area-inset-left) env(safe-area-inset-right);
@@ -294,6 +313,11 @@
   }
   p {
     text-wrap: pretty;
+  }
+  /* Números alinhados em tabelas, cards e indicadores. */
+  table,
+  [data-slot="card"] {
+    font-variant-numeric: tabular-nums;
   }
   ::selection {
     background-color: var(--primary);
@@ -341,7 +365,10 @@
 @media (prefers-reduced-motion: no-preference) {
   [data-theme-toggle] [data-slot="swap-on"],
   [data-theme-toggle] [data-slot="swap-off"] {
-    transition: all 300ms cubic-bezier(0.4, 0, 0.2, 1) !important;
+    transition:
+      opacity 200ms var(--ease-out),
+      transform 200ms var(--ease-out),
+      filter 200ms var(--ease-out) !important;
   }
 }
 
@@ -359,4 +386,48 @@ input[type="password"]::-webkit-clear-button,
 input[type="password"]::-webkit-credentials-auto-fill-button,
 input[type="password"]::-webkit-textfield-decoration-container > * {
   display: none !important;
+}
+
+/*
+  Entrada da tela de login (vista raramente: pode ter um pouco de encanto).
+  Sobe 8px com fade; o segundo bloco entra 60ms depois.
+*/
+.sign-in-enter {
+  animation: sign-in-enter 400ms var(--ease-out) var(--enter-delay, 0ms) both;
+}
+@keyframes sign-in-enter {
+  from {
+    opacity: 0;
+    transform: translateY(8px);
+  }
+}
+@media (prefers-reduced-motion: reduce) {
+  .sign-in-enter {
+    animation-name: sign-in-fade;
+  }
+  @keyframes sign-in-fade {
+    from {
+      opacity: 0;
+    }
+  }
+}
+
+/*
+  Movimento reduzido: menos movimento, não zero. Mantém os fades (ajudam a
+  entender a mudança de estado) e remove deslocamento, escala e desfoque das
+  animações de entrada/saída (tw-animate-css).
+*/
+@media (prefers-reduced-motion: reduce) {
+  *,
+  ::before,
+  ::after {
+    --tw-enter-scale: 1 !important;
+    --tw-exit-scale: 1 !important;
+    --tw-enter-translate-x: 0 !important;
+    --tw-enter-translate-y: 0 !important;
+    --tw-exit-translate-x: 0 !important;
+    --tw-exit-translate-y: 0 !important;
+    --tw-enter-blur: 0 !important;
+    --tw-exit-blur: 0 !important;
+  }
 }
