@@ -263,3 +263,28 @@ model SupportDimension {
 
   @@map("support_dimension")
 }
+
+/// Histórico de alterações do documento do Panorama (ações, processos, áreas):
+/// uma linha por item criado, alterado ou excluído em cada gravação, com o
+/// antes e o depois para restaurar. Linhas mais antigas que a retenção
+/// (CHANGE_HISTORY_DAYS, padrão 30 dias) são apagadas nas gravações seguintes.
+model ChangeLog {
+  id        String   @id @default(cuid())
+  at        DateTime @default(now())
+  userId    String?
+  userName  String   @default("")
+  /// "action" | "process" | "area"
+  entity    String
+  entityId  String
+  /// "create" | "update" | "delete"
+  kind      String
+  /// Para recortar a leitura pelo escopo do usuário.
+  areaId    String?
+  processId String?
+  before    Json?
+  after     Json?
+
+  @@index([entity, entityId, at])
+  @@index([at])
+  @@map("change_log")
+}

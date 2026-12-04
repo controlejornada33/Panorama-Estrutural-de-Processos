@@ -286,6 +286,11 @@ type PanoramaContextValue = {
   /** `onSaved` recebe o resultado do envio ao servidor (a tela já mudou antes). */
   addAction: (input: ActionInput, onSaved?: SaveCallback) => Action;
   updateAction: (id: string, input: ActionInput, onSaved?: SaveCallback) => void;
+  /**
+   * Restaura uma versão do histórico: substitui a ação com o mesmo ID ou, se
+   * ela foi excluída, recria com o mesmo ID (e as etapas da versão).
+   */
+  restoreAction: (snapshot: Action, onSaved?: SaveCallback) => void;
   /** Exclui na hora (tela e servidor), sem desfazer. */
   removeAction: (id: string) => void;
   /** Exclui na hora (tela e servidor), sem desfazer. */
@@ -696,6 +701,29 @@ export function PanoramaProvider({
     [mutate],
   );
 
+  const restoreAction = useCallback(
+    (snapshot: Action, onSaved?: SaveCallback) => {
+      const restored: Action = {
+        ...snapshot,
+        ...cleanActionInput(snapshot),
+        id: snapshot.id,
+        createdAt: snapshot.createdAt || nowIso(),
+      };
+      mutate(
+        (previous) => ({
+          ...previous,
+          actions: previous.actions.some((action) => action.id === restored.id)
+            ? previous.actions.map((action) =>
+                action.id === restored.id ? restored : action,
+              )
+            : [...previous.actions, restored],
+        }),
+        onSaved,
+      );
+    },
+    [mutate],
+  );
+
   const removeActions = useCallback(
     (ids: string[]) => {
       const toRemove = new Set(ids);
@@ -932,6 +960,7 @@ export function PanoramaProvider({
       toggleDimension,
       addAction,
       updateAction,
+      restoreAction,
       removeAction,
       removeActions,
       scheduleRemoveActions,
@@ -969,6 +998,7 @@ export function PanoramaProvider({
       statuses,
       toggleDimension,
       updateAction,
+      restoreAction,
       updateArea,
       updateProcess,
       visibleActions,

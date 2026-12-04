@@ -9,6 +9,8 @@ import type { Action, ActionStep, PanoramaData, Process } from "@/lib/panorama/t
 
 export type PanoramaAccess = PanoramaPermissions & {
   userId: string;
+  /** Nome do usuário (autor no histórico de alterações). */
+  userName?: string;
   areaIds: Set<string>;
   /** Processos selecionados no cadastro do usuário. Área sem processo selecionado = todos os da área. */
   processIds: Set<string>;

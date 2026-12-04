@@ -4,6 +4,7 @@ import Link from "next/link";
 import { usePathname } from "next/navigation";
 import {
   Activity,
+  History,
   Home,
   Layers,
   LayoutDashboard,
@@ -95,6 +96,13 @@ const ADMIN_LINKS = [
     shortLabel: "Ícones",
     icon: Shapes,
   },
+  {
+    key: "history",
+    href: "/admin/historico",
+    label: "Histórico",
+    shortLabel: "Histórico",
+    icon: History,
+  },
 ];
 
 export function AppHeader({
@@ -104,7 +112,7 @@ export function AppHeader({
 }: {
   user: HeaderUser | null;
   variant?: "app" | "admin";
-  current?: "home" | "admin" | "status" | "dimensions";
+  current?: "home" | "admin" | "status" | "dimensions" | "history";
 }) {
   const pathname = usePathname();
   // Cadastro de áreas só aparece para perfis que podem gerenciar áreas.

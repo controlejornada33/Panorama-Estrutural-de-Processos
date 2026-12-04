@@ -52,6 +52,7 @@ import {
 } from "@/components/ui/select";
 import { Textarea } from "@/components/ui/textarea";
 import { ActionStepsField } from "@/components/panorama/action-steps-field";
+import { ActionHistory } from "@/components/panorama/history/action-history";
 import { cn } from "@/lib/utils";
 import { statusInfo } from "@/lib/panorama/lookup";
 import { UNDO_DELETE_MS, usePanorama } from "@/lib/panorama/store";
@@ -1224,6 +1225,14 @@ export function ActionDialog({
           className="min-h-20"
         />
       </div>
+
+      {action ? (
+        <ActionHistory
+          actionId={action.id}
+          canRestore={canSave}
+          onRestored={() => onOpenChange(false)}
+        />
+      ) : null}
     </>
   );
 
@@ -1304,6 +1313,14 @@ export function ActionDialog({
       <dl>
         <ReadField label="Observações / evidências">{notes || <Empty />}</ReadField>
       </dl>
+
+      {action ? (
+        <ActionHistory
+          actionId={action.id}
+          canRestore={false}
+          onRestored={() => onOpenChange(false)}
+        />
+      ) : null}
     </>
   );
 

@@ -21,6 +21,7 @@ import { duplicateDenied } from "@/lib/panorama/duplicates";
 import { applySteps } from "@/lib/panorama/steps";
 import type { PanoramaData } from "@/lib/panorama/types";
 import { emitRealtimeEvent } from "@/lib/realtime";
+import { recordDocumentChanges } from "@/lib/panorama/server/history";
 
 /** Estado que a tela guarda: o recorte do usuário e a versão dele. */
 function stateJson(document: PanoramaData, access: PanoramaAccess) {
@@ -250,6 +251,14 @@ export async function PUT(request: Request) {
       { status: 400 },
     );
   }
+
+  // Histórico de alterações (antes/depois por item), para consultar e restaurar.
+  await recordDocumentChanges(
+    current,
+    document,
+    { userId: access.userId, userName: access.userName ?? "" },
+    now,
+  );
 
   // Expira o cache na hora e responde com o que acabou de ser salvo.
   invalidatePanoramaDocument();

@@ -29,6 +29,7 @@ export async function getPanoramaAccess(): Promise<PanoramaAccess | null> {
   const user = await prisma.user.findUnique({
     where: { id: session.user.id },
     select: {
+      name: true,
       role: true,
       banned: true,
       areaScopes: { select: { areaId: true, access: true } },
@@ -40,6 +41,7 @@ export async function getPanoramaAccess(): Promise<PanoramaAccess | null> {
   return {
     ...panoramaPermissions(user.role),
     userId: session.user.id,
+    userName: user.name,
     areaIds: new Set(user.areaScopes.map((row) => row.areaId)),
     processIds: new Set(user.processScopes.map((row) => row.processId)),
     viewOnlyAreaIds: new Set(
