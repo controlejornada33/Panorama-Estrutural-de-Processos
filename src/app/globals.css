@@ -57,6 +57,8 @@
   --color-secondary: var(--secondary);
   --color-primary-foreground: var(--primary-foreground);
   --color-primary: var(--primary);
+  --color-action: var(--action);
+  --color-action-foreground: var(--action-foreground);
   --color-popover-foreground: var(--popover-foreground);
   --color-popover: var(--popover);
   --color-card-foreground: var(--card-foreground);
@@ -109,6 +111,10 @@
   /* Ação */
   --primary: oklch(0.555 0.1794 257.44);
   --primary-foreground: oklch(1 0 0);
+  /* Preenchimento do botão padrão. No claro é o próprio primary; no escuro
+     se separa dele (ver bloco .dark). */
+  --action: var(--primary);
+  --action-foreground: var(--primary-foreground);
   --secondary: oklch(0.9341 0.0132 251.56);
   --secondary-foreground: var(--foreground);
   --muted: oklch(0.944 0.0097 252.81);
@@ -187,6 +193,11 @@
   /* Ação */
   --primary: oklch(0.6968 0.1364 254.26);
   --primary-foreground: oklch(0.155 0.02 258);
+  /* Botões: um único azul de ação para `default` e `navy`. O primary claro
+     (0.70) fica para links, foco, seleção e controles pequenos, onde é texto
+     ou traço sobre o escuro; como preenchimento de botão ele lavava a tela. */
+  --action: var(--navy);
+  --action-foreground: var(--navy-foreground);
   --secondary: oklch(0.275 0.027 258);
   --secondary-foreground: var(--foreground);
   --muted: oklch(0.275 0.027 258);
@@ -205,12 +216,13 @@
   /* Mistura cor da opção + texto nas tags do grid (ver data-grid-cell-variants). */
   --option-tint: 55%;
 
-  /* Marca: no escuro, `navy` (botões principais, seleção, barras) vira um azul
-     profundo e saturado com texto branco (5.6:1; 3.1:1 sobre o card), em vez
-     do azul claro com texto escuro, que destoava da barra superior. As faixas
-     de cabeçalho levam `.surface-navy` (regra abaixo do bloco `.dark`). */
-  --navy: oklch(0.52 0.17 259);
-  --navy-foreground: oklch(1 0 0);
+  /* Marca: no escuro, `navy` (botões de ação e confirmação, seleção) vira um
+     azul médio de croma contido, no matiz das superfícies: texto 4.9:1, 3.4:1
+     sobre o card e 3.1:1 sobre o popover. O azul royal de croma 0.17 brilhava
+     contra as superfícies de croma 0.02–0.06. As faixas de cabeçalho levam
+     `.surface-navy` (regra abaixo do bloco `.dark`). */
+  --navy: oklch(0.54 0.13 258);
+  --navy-foreground: oklch(0.985 0.005 258);
 
   /* Eixos do panorama */
   --comercial: oklch(0.72 0.1723 151.66);
