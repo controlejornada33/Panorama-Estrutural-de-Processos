@@ -7,7 +7,9 @@ import {
   useMemo,
   useRef,
   useState,
+  type CSSProperties,
   type ReactNode,
+  type RefObject,
 } from "react";
 import type { UniqueIdentifier } from "@dnd-kit/core";
 import {
@@ -137,7 +139,32 @@ export function ActionKanban({
     [grouped],
   );
 
+  const rootRef = useRef<HTMLDivElement>(null);
+  const visibleColumns = useVisibleColumns(rootRef);
+
+  /** Celular/tablet: leva a coluna tocada no seletor para o início da faixa. */
+  const scrollToColumn = useCallback((status: ActionStatus) => {
+    const root = rootRef.current;
+    const board = root?.querySelector<HTMLElement>("[data-board-scroller]");
+    const column = root?.querySelector<HTMLElement>(`[data-column="${status}"]`);
+    if (!board || !column) return;
+    const reduce = window.matchMedia("(prefers-reduced-motion: reduce)").matches;
+    board.scrollTo({
+      left: column.offsetLeft - board.offsetLeft - parseFloat(getComputedStyle(board).paddingLeft),
+      behavior: reduce ? "auto" : "smooth",
+    });
+  }, []);
+
   return (
+    <div ref={rootRef} className={cn("flex min-w-0 flex-col", className)}>
+    <ColumnPager
+      columns={BOARD_COLUMNS.map((status) => ({
+        status,
+        count: (columns[status] ?? []).length,
+      }))}
+      visible={visibleColumns}
+      onSelect={scrollToColumn}
+    />
     <Kanban
       value={columns}
       onValueChange={handleValueChange}
@@ -175,10 +202,11 @@ export function ActionKanban({
     >
       <KanbanBoard
         aria-label="Quadro do Plano de Ação por status"
+        data-board-scroller=""
         className={cn(
-          // Celular: colunas lado a lado com rolagem e encaixe por coluna.
-          "items-start gap-3 overflow-x-auto p-3 max-lg:snap-x max-lg:snap-mandatory",
-          className,
+          // Celular/tablet: faixa que rola de lado, com encaixe por coluna; o
+          // seletor acima diz onde se está. Desktop: as 4 colunas lado a lado.
+          "items-start gap-3 overflow-x-auto p-3 max-lg:snap-x max-lg:snap-mandatory max-lg:scroll-px-3 max-lg:pt-1 max-lg:[scrollbar-width:none] max-lg:[&::-webkit-scrollbar]:hidden",
         )}
       >
         {BOARD_COLUMNS.map((status) => {
@@ -189,12 +217,25 @@ export function ActionKanban({
             <KanbanColumn
               key={status}
               value={status}
+              data-column={status}
               className={cn(
-                "flex size-auto w-[min(85vw,20rem)] shrink-0 snap-start flex-col gap-0 rounded-xl border-0 bg-muted/60 p-0 ring-1 ring-foreground/8 transition-opacity duration-150 ease-out lg:w-auto lg:min-w-0 lg:flex-1 dark:bg-muted/45",
-                !columnMaxHeight && "max-h-[min(70vh,720px)]",
+                // Celular: uma coluna e a borda da próxima (convite a deslizar).
+                // Tablet: duas inteiras. Desktop: as quatro dividem a largura.
+                "flex size-auto w-[calc(100%-2.5rem)] shrink-0 snap-start flex-col gap-0 rounded-xl border-0 bg-muted/60 p-0 ring-1 ring-foreground/8 transition-opacity duration-150 ease-out sm:w-[calc(50%-0.375rem)] lg:w-auto lg:min-w-0 lg:flex-1 dark:bg-muted/45",
+                // Abaixo de lg a coluna cabe entre o cabeçalho fixo (3.5rem + 1px)
+                // e a barra do rodapé, com o seletor (4rem) e as margens do quadro
+                // e da página (2.5rem): rolando até o fim, seletor e coluna enchem a tela.
+                "max-lg:max-h-[calc(100dvh-var(--bottom-nav-height)-3.5rem-1px-6.5rem)]",
+                columnMaxHeight
+                  ? "lg:max-h-(--column-max-h)"
+                  : "lg:max-h-[min(70vh,720px)]",
                 readOnly && dragging && "opacity-60",
               )}
-              style={columnMaxHeight ? { maxHeight: columnMaxHeight } : undefined}
+              style={
+                columnMaxHeight
+                  ? ({ "--column-max-h": `${columnMaxHeight}px` } as CSSProperties)
+                  : undefined
+              }
             >
               <div className="flex flex-wrap items-center gap-x-2 px-3 pt-3 pb-2">
                 <span
@@ -268,8 +309,106 @@ export function ActionKanban({
         }}
       </KanbanOverlay>
     </Kanban>
+    </div>
   );
 }
+
+/**
+ * Colunas visíveis na faixa (celular/tablet). Observa as colunas dentro da
+ * área que rola de lado; no desktop todas cabem e o seletor fica oculto.
+ */
+function useVisibleColumns(rootRef: RefObject<HTMLDivElement | null>) {
+  const [visible, setVisible] = useState<ActionStatus[]>([BOARD_COLUMNS[0]]);
+
+  useEffect(() => {
+    const root = rootRef.current;
+    const board = root?.querySelector<HTMLElement>("[data-board-scroller]");
+    if (!board) return;
+    const shown = new Set<ActionStatus>();
+    const observer = new IntersectionObserver(
+      (entries) => {
+        for (const entry of entries) {
+          const status = (entry.target as HTMLElement).dataset.column as ActionStatus;
+          if (entry.isIntersecting) shown.add(status);
+          else shown.delete(status);
+        }
+        const next = BOARD_COLUMNS.filter((status) => shown.has(status));
+        if (next.length > 0) setVisible(next);
+      },
+      // Conta só a coluna que está de fato na faixa, não a borda da vizinha.
+      { root: board, threshold: 0.6 },
+    );
+    board
+      .querySelectorAll<HTMLElement>("[data-column]")
+      .forEach((column) => observer.observe(column));
+    return () => observer.disconnect();
+  }, [rootRef]);
+
+  return visible;
+}
+
+/**
+ * Seletor de colunas do quadro abaixo de lg: as quatro com a contagem,
+ * marcando as que estão na tela. Tocar leva até a coluna; deslizar o quadro
+ * atualiza a marca. No desktop, as colunas já estão todas à vista.
+ */
+function ColumnPager({
+  columns,
+  visible,
+  onSelect,
+}: {
+  columns: { status: ActionStatus; count: number }[];
+  visible: ActionStatus[];
+  onSelect: (status: ActionStatus) => void;
+}) {
+  return (
+    <div
+      role="group"
+      aria-label="Ir para a coluna"
+      className="flex gap-1 px-2 pt-3 pb-2 max-[360px]:gap-0 max-[360px]:px-1.5 lg:hidden"
+    >
+      {columns.map(({ status, count }) => {
+        const meta = ACTION_STATUS_META[status];
+        const current = visible.includes(status);
+        return (
+          <button
+            key={status}
+            type="button"
+            aria-current={current ? "true" : undefined}
+            aria-label={`${meta.label}: ${count} ${count === 1 ? "ação" : "ações"}`}
+            onClick={() => onSelect(status)}
+            className={cn(
+              "flex h-11 min-w-0 flex-auto flex-col items-center justify-center gap-0.5 rounded-lg px-1.5 max-[360px]:px-0.5 outline-none transition-[background-color,color,box-shadow] duration-150 ease-out focus-visible:ring-2 focus-visible:ring-ring/60",
+              current
+                ? "bg-muted text-foreground ring-1 ring-foreground/10"
+                : "text-muted-foreground active:bg-muted/60",
+            )}
+          >
+            <span className="flex items-center gap-1.5 text-sm leading-none font-semibold tabular-nums">
+              <span
+                aria-hidden="true"
+                className="size-2 shrink-0 rounded-full"
+                style={{ backgroundColor: meta.color }}
+              />
+              {count}
+            </span>
+            <span className="max-w-full truncate text-[11px] leading-tight">
+              {PAGER_LABELS[status]}
+            </span>
+          </button>
+        );
+      })}
+    </div>
+  );
+}
+
+/** Rótulos curtos do seletor (os quatro cabem numa tela de 320px). */
+const PAGER_LABELS: Record<ActionStatus, string> = {
+  pendente: "Pendente",
+  "em-andamento": "Andamento",
+  atrasada: "Atrasada",
+  concluida: "Concluída",
+};
 
 
 
@@ -317,7 +456,9 @@ function ColumnCards({
   return (
     <div
       ref={scrollRef}
-      className="flex min-h-24 flex-col gap-2 overflow-y-auto overscroll-contain px-2 pb-2"
+      // Celular: sem overscroll-contain, chegar ao topo da coluna devolve a
+      // rolagem à página (senão o dedo fica "preso" no quadro).
+      className="flex min-h-24 flex-col gap-2 overflow-y-auto px-2 pb-2 lg:overscroll-contain"
     >
       {items.length === 0 ? (
         <p className="m-1 flex flex-1 items-center justify-center rounded-lg border border-dashed px-3 py-6 text-center text-xs text-muted-foreground">
@@ -332,6 +473,10 @@ function ColumnCards({
         >
           Mostrando {shown} de {items.length}
         </div>
+      ) : null}
+      {/* Celular: o último cartão sobe acima do botão "Nova ação". */}
+      {items.length > 2 ? (
+        <div aria-hidden="true" className="h-14 shrink-0 lg:hidden" />
       ) : null}
     </div>
   );

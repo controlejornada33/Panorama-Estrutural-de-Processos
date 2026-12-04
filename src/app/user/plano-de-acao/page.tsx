@@ -204,7 +204,8 @@ function ViewSwitch({
                 : "text-muted-foreground hover:text-foreground",
             )}
           >
-            <MobileIcon aria-hidden="true" className="size-4 lg:hidden" />
+            {/* Abaixo de sm só o texto: com Filtros e Exportar, cabe em 320px. */}
+            <MobileIcon aria-hidden="true" className="size-4 max-sm:hidden lg:hidden" />
             <Icon aria-hidden="true" className="size-4 max-lg:hidden" />
             <span className="lg:hidden">{mobileLabel}</span>
             <span className="max-lg:hidden">{label}</span>
@@ -1493,6 +1494,8 @@ export default function PlanoDeAcaoPage() {
 
       {/* Resumo por urgência que também filtra (tiles no celular, chips no desktop). */}
       <StatusSummary
+        // No Quadro, abaixo de lg, o seletor de colunas já mostra estas contagens.
+        className={view === "quadro" ? "max-lg:hidden" : undefined}
         counts={statusCounts}
         value={statusFilter}
         onValueChange={(next) =>
@@ -1568,7 +1571,11 @@ export default function PlanoDeAcaoPage() {
                 className="gap-1.5 lg:hidden"
               >
                 <SlidersHorizontal className="size-4" />
-                Filtros{panelFilterCount > 0 ? ` (${panelFilterCount})` : ""}
+                {/* Em telas de 320px, só o ícone (e a contagem): a linha cabe inteira. */}
+                <span className="max-[360px]:sr-only">Filtros</span>
+                {panelFilterCount > 0 ? (
+                  <span className="tabular-nums">({panelFilterCount})</span>
+                ) : null}
               </Button>
 
               <Button
@@ -1767,7 +1774,10 @@ export default function PlanoDeAcaoPage() {
       {/* Celular: criar fica sempre ao alcance do polegar, acima da barra. */}
       {canCreateAction ? (
         <>
-          <div aria-hidden="true" className="h-14 lg:hidden" />
+          {/* No Quadro, as colunas já reservam o espaço do botão. */}
+          {view === "quadro" ? null : (
+            <div aria-hidden="true" className="h-14 lg:hidden" />
+          )}
           <Button
             onClick={openNewAction}
             className="fixed right-4 bottom-[calc(1rem+var(--bottom-nav-height))] z-40 h-12 gap-1.5 rounded-full bg-navy px-5 text-navy-foreground shadow-lg hover:bg-navy/90 lg:hidden"
